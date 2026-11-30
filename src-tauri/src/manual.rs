@@ -13,8 +13,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult};
 use crate::{AppState, Library};
 
-/// Raised whenever the manual's text changes, so libraries take the new one.
-pub const VERSION: i64 = 26;
+/// The manual's edition: one more with each public release of Digitify (0.12.0 is the 7th), shown on
+/// its cover. A library whose copy is of another edition takes this one.
+pub const VERSION: i64 = 7;
 const TITLE: &str = "Digitify Manual";
 const FILE: &str = "Digitify-Manual.pdf";
 /// Its own book-shaped cover (D-150), so Books shows it whole.
@@ -100,7 +101,9 @@ fn sync(library: &Library, file: &Path, cover: Option<&Path>) -> AppResult<bool>
                 library.db.with(|conn| write(conn, Kept::Removed))?;
                 return Ok(false);
             }
-            if version >= VERSION {
+            // Another edition (editions counted changes until 0.11.1, 27 then; now they count releases,
+            // so an older copy can have a higher number): this one replaces it.
+            if version == VERSION {
                 return Ok(false);
             }
             crate::import::replace_bundled(library, item, file)?;

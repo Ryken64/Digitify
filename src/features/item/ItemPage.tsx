@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
-import { BookOpen, ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Star, Trash, Eye } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Trash, Eye, Heart } from "lucide-react";
 import { photoContext, viewList } from "../../lib/routes";
 import { isTyping } from "../../lib/shortcuts";
 import { BackButton } from "../../components/BackButton";
@@ -15,7 +15,8 @@ import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../components/Sou
 import { CoverPreview } from "../../components/CoverPreview";
 import { coverShapeOf, SHAPE_ASPECT, usePreferences } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
-import { HomePath, OrganizePanel } from "../organize/OrganizePanel";
+import { HomePath } from "./HomePath";
+import { CollectionButton, PlaylistButton } from "../../components/ItemQuick";
 import { canRead } from "../reader/ReaderPage";
 import { ChaptersPanel, SeriesPanel } from "./SeriesPanels";
 import { canWatch, EpisodesPanel, ReadButton, WatchButton, WatchedButton } from "./WatchPanels";
@@ -299,8 +300,9 @@ export function ItemPage() {
         <div className="hero-cover" data-shape={shape} style={heroSize} {...sourceProps(onlineOnly && source?.provider !== "web" ? source?.service : null)}>
           <Cover item={item} size="cover" />
           <CoverPreview item={item} />
-          <SourceTag service={onlineOnly && source?.provider !== "web" ? source?.service : null} />
-          <FormatTag item={item} />
+          <SourceTag service={onlineOnly && source?.provider !== "web" ? source?.service : null} online={onlineOnly} />
+          {/* Online, its service's tag stands where the format's would (D-185). */}
+          {!onlineOnly && <FormatTag item={item} />}
           <FilmTag item={{ category: item.category, kind: (item.metadata as Record<string, unknown>).kind as string | undefined }} />
         </div>
         <div className="hero-body">
@@ -384,15 +386,25 @@ export function ItemPage() {
                 <ExternalLink size={16} /> Open on {source.service}
               </button>
             )}
+            {/* Online media is never a favorite or in a playlist (D-185). */}
+            {!onlineOnly && (
             <button
               type="button"
               className="btn"
               aria-pressed={item.isFavorite}
               onClick={() => void run(() => api.itemSetFavorite(item.id, !item.isFavorite))}
             >
-              <Star size={16} fill={item.isFavorite ? "currentColor" : "none"} />
+              <Heart size={16} fill={item.isFavorite ? "currentColor" : "none"} />
               {item.isFavorite ? "Favorite" : "Add to favorites"}
             </button>
+            )}
+            {/* Beside favorites (D-185), instead of the Organize panel: a song's playlists, or the
+                item's collection. */}
+            {item.handler === "audio" ? (
+              !onlineOnly && <PlaylistButton tracks={item.parts.filter((part) => part.kind === "track").map((part) => part.id)} />
+            ) : (
+              !onlineOnly && <CollectionButton item={item} />
+            )}
             {/* Details, artwork, cover shape and color, background, a series' episodes: all in Edit details (D-175). */}
             <button type="button" className="btn" onClick={() => setEditing(true)}>
               <Pencil size={16} /> Edit details
@@ -442,7 +454,6 @@ export function ItemPage() {
           </section>
         </div>
         <aside>
-          <OrganizePanel item={item} />
           {file && <FilePanel item={item} version={file} />}
           {onlineOnly && source && (
             <section className="panel">

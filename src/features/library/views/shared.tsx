@@ -1,0 +1,127 @@
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Cloud } from "lucide-react";
+import { api, type ItemCard, type QueryParams } from "../../../lib/api";
+import { coverShapeOf, FILMS, SHAPE_ASPECT, usePreferences } from "../../../lib/preferences";
+import type { CoverShape } from "../../../lib/api";
+
+export const GAP = 22;
+
+export function useSize(ref: React.RefObject<HTMLElement | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Measured at once (not only when the observer first reports), so a new layout draws complete
+    // in its first frame, which is what a view transition captures.
+    const style = getComputedStyle(el);
+    const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    setSize({ width: el.clientWidth - padX, height: el.clientHeight - padY });
+    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+export function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  return useSize(ref).width;
+}
+
+/** What a view shows, by position: a page cache, possibly led by collections. */
+export interface CardSource {
+  get(index: number): ItemCard | undefined;
+  ensure(first: number, last: number): void;
+}
+
+/** Item aspects with the collections' (square, as playlists and artists, D-185) put in at their places. */
+export function withSlots(slots: number[], total: number, itemAspects: number[], leadAspect = 1): number[] {
+  const out: number[] = [];
+  const places = new Set(slots);
+  let next = 0;
+  for (let i = 0; i < total; i++) out.push(places.has(i) ? leadAspect : (itemAspects[next++] ?? itemAspects[itemAspects.length - 1] ?? 2 / 3));
+  return out;
+}
+
+/** Keeps the pages for the rendered rows loaded. */
+export function useEnsureRows(cache: CardSource, total: number, perRow: number, rows: { index: number }[]) {
+  const first = rows.length ? rows[0].index * perRow : 0;
+  const last = rows.length ? Math.min(total, (rows[rows.length - 1].index + 1) * perRow) - 1 : -1;
+  useEffect(() => {
+    if (last >= first) cache.ensure(first, last);
+  }, [cache, first, last]);
+}
+
+export interface ViewProps {
+  cache: CardSource;
+  total: number;
+  /** How many collections the view holds. */
+  lead: number;
+  /** Where they stand (D-036). */
+  slots: number[];
+  square: boolean;
+  /** The view's usual cover shape (an item may have its own). */
+  shape: CoverShape | "book";
+  params: Omit<QueryParams, "offset" | "limit">;
+  /** Where the online items start, below a line (Music and Videos under All, D-183). */
+  onlineFrom?: number | null;
+  /** The lead cards' proportions: collections, playlists and artists square (D-185). */
+  leadAspect?: number;
+}
+
+/** The height of the line above the online items. */
+export const ONLINE_HEAD = 46;
+
+export function OnlineDivider({ top, label }: { top: number; label: string }) {
+  return (
+    <div className="online-divider" style={{ transform: `translateY(${top}px)` }} role="heading" aria-level={2}>
+      <Cloud size={16} strokeWidth={2.4} aria-hidden />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/** Marks a cover with its item, so a layout change can move it from its old place to its new one. */
+export const vt = (id: number) => ({ "data-vt": id });
+
+export const SHAPE_CODES: Record<string, CoverShape> = { s: "square", d: "disc", p: "poster", l: "landscape" };
+export const HANDLER_CODES: Record<string, string> = { b: "book", c: "comic", v: "video", m: "video", a: "audio", g: "generic", i: "image" };
+
+/** The aspect of each item in a view, in view order, from the core's two-letter codes (`m` is Movies & Series). */
+export function aspectsOf(codes: string, total: number, fallback: number, defaults: Parameters<typeof coverShapeOf>[1]): number[] {
+  const aspects: number[] = [];
+  for (let i = 0; i < total; i++) {
+    const code = codes[i * 2];
+    const handler = HANDLER_CODES[code];
+    aspects.push(
+      handler ? SHAPE_ASPECT[coverShapeOf({ handler, category: code === "m" ? FILMS : null, coverShape: SHAPE_CODES[codes[i * 2 + 1]] ?? null }, defaults)] : fallback,
+    );
+  }
+  return aspects;
+}
+
+/**
+ * Every card's proportions in view order (collections at their places): its kind's cover shape, or
+ * a photo's own width / height (D-073). `onlyPhotos` when the view holds photos and nothing else,
+ * so they can be laid out in justified rows.
+ */
+export function useAspects(params: ViewProps["params"], slots: number[], total: number, lead: number, shape: ViewProps["shape"], leadAspect?: number) {
+  const { preferences } = usePreferences();
+  const shapes = useQuery({ queryKey: ["shapes", params], queryFn: () => api.queryShapes(params), staleTime: 30_000 });
+  const photos = useQuery({ queryKey: ["aspects", params], queryFn: () => api.queryAspects(params), staleTime: 30_000 });
+  return useMemo(() => {
+    const codes = shapes.data ?? "";
+    const count = total - lead;
+    const base = aspectsOf(codes, count, SHAPE_ASPECT[shape], preferences.coverShapes);
+    const own = photos.data ?? [];
+    const merged = base.map((a, i) => (own[i] > 0 ? own[i] : a));
+    let onlyPhotos = count > 0 && codes.length >= count * 2;
+    let hasPhotos = false;
+    for (let i = 0; i < count; i++) {
+      if (codes[i * 2] === "i") hasPhotos = true;
+      else onlyPhotos = false;
+    }
+    return { aspects: withSlots(slots, total, merged, leadAspect), onlyPhotos, hasPhotos };
+  }, [shapes.data, photos.data, total, lead, slots, shape, preferences.coverShapes, leadAspect]);
+}

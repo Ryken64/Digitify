@@ -1,5 +1,5 @@
-//! Organizing beyond categories (decision D-004): nested collections, which give an item its
-//! single home inside a category; shelves, hand-picked lists that cut across categories; and
+//! Organizing beyond categories (decision D-004): collections inside a category, an item in as
+//! many as it likes (D-185); shelves, hand-picked lists that cut across categories; and
 //! tags. Also the edits applied to many selected items at once.
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -23,8 +23,18 @@ fn named(row: &Row<'_>) -> rusqlite::Result<NamedRef> {
     Ok(NamedRef { id: row.get(0)?, name: row.get(1)? })
 }
 
+/// A cover for a collection's card, framed as it was set for its item (D-185).
 fn cover(row: &Row<'_>) -> rusqlite::Result<TileCover> {
-    Ok(TileCover { key: row.get(0)?, color: row.get(1)?, handler: row.get(2)?, category: None, cover_shape: None, aspect: None, gif: None })
+    Ok(TileCover {
+        key: row.get(0)?,
+        color: row.get(1)?,
+        handler: row.get(2)?,
+        category: None,
+        cover_shape: None,
+        aspect: None,
+        gif: None,
+        view: crate::library::CoverView::from_json(row.get(3)?),
+    })
 }
 
 /// A name as typed: trimmed, inner whitespace collapsed, at most `max` characters.
@@ -102,7 +112,27 @@ fn collection_category(conn: &Connection, id: i64) -> AppResult<i64> {
 }
 
 fn subtree_items(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
-    item_ids(conn, &format!("{SUBTREE} SELECT i.id FROM items i WHERE i.collection_id IN subtree"), id)
+    item_ids(conn, &format!("{SUBTREE} SELECT DISTINCT ic.item_id FROM item_collections ic WHERE ic.collection_id IN subtree"), id)
+}
+
+/// The collections an item is in, by name: it can be in several of its category's (D-185).
+pub fn item_collections(conn: &Connection, item: i64) -> AppResult<Vec<NamedRef>> {
+    let rows = conn
+        .prepare("SELECT c.id, c.name FROM item_collections ic JOIN collections c ON c.id = ic.collection_id WHERE ic.item_id = ?1 ORDER BY c.sort_name, c.id")?
+        .query_map([item], named)?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// Puts an item in one more collection of its category (D-185), keeping the others. Online media
+/// goes in none (D-185): false when it's left out.
+fn collect(conn: &Connection, item: i64, collection: i64) -> AppResult<bool> {
+    if crate::library::is_online(conn, item)? {
+        return Ok(false);
+    }
+    conn.execute("INSERT OR IGNORE INTO item_collections (item_id, collection_id) VALUES (?1, ?2)", params![item, collection])?;
+    conn.execute(&format!("UPDATE items SET updated_at = {NOW} WHERE id = ?1"), [item])?;
+    Ok(true)
 }
 
 /// The collections directly inside `parent` (or at the root of `category`), with the path to it.
@@ -129,14 +159,14 @@ pub fn collections(conn: &Connection, category: &str, parent: Option<i64>) -> Ap
             })
         })?
         .collect::<Result<_, _>>()?;
-    let mut count = conn.prepare(&format!("{SUBTREE} SELECT count(*) FROM items WHERE collection_id IN subtree"))?;
+    let mut count = conn.prepare(&format!("{SUBTREE} SELECT count(DISTINCT item_id) FROM item_collections WHERE collection_id IN subtree"))?;
     let mut covers = conn.prepare(&format!(
-        "{SUBTREE} SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END FROM items i JOIN categories c ON c.id = i.category_id \
-         WHERE i.collection_id IN subtree AND i.cover_key IS NOT NULL ORDER BY i.sort_title LIMIT 3"
+        "{SUBTREE} SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, json_extract(i.metadata, '$.coverView') FROM items i JOIN categories c ON c.id = i.category_id \
+         WHERE i.id IN (SELECT item_id FROM item_collections WHERE collection_id IN subtree) AND i.cover_key IS NOT NULL ORDER BY i.sort_title LIMIT 4"
     ))?;
     // A cover picked for the collection (an album's, D-033) is shown alone instead of the collage.
     let mut chosen = conn.prepare(
-        "SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END FROM collections k JOIN items i ON i.cover_key = k.cover_key \
+        "SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, json_extract(i.metadata, '$.coverView') FROM collections k JOIN items i ON i.cover_key = k.cover_key \
          JOIN categories c ON c.id = i.category_id WHERE k.id = ?1 LIMIT 1",
     )?;
     for child in &mut children {
@@ -267,7 +297,9 @@ pub fn delete_collection(conn: &mut Connection, id: i64) -> AppResult<()> {
         .query_row("SELECT parent_id FROM collections WHERE id = ?1", [id], |row| row.get(0))
         .optional()?
         .ok_or_else(|| AppError::msg("That collection no longer exists."))?;
-    tx.execute("UPDATE items SET collection_id = ?2 WHERE collection_id = ?1", params![id, parent])?;
+    if let Some(parent) = parent {
+        tx.execute("INSERT OR IGNORE INTO item_collections (item_id, collection_id) SELECT item_id, ?2 FROM item_collections WHERE collection_id = ?1", params![id, parent])?;
+    }
     tx.execute("UPDATE collections SET parent_id = ?2 WHERE parent_id = ?1", params![id, parent])?;
     tx.execute("DELETE FROM collections WHERE id = ?1", [id])?;
     reindex_all(&tx, &ids)?;
@@ -282,8 +314,13 @@ pub fn delete_collection(conn: &mut Connection, id: i64) -> AppResult<()> {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum BulkOp {
     Favorite { favorite: bool },
-    /// A new home: a category, optionally inside one of its collections.
+    /// Into one more of the category's collections, keeping the others (an item can be in several,
+    /// D-185); none takes the items out of every collection.
     Move { category: String, collection: Option<i64> },
+    /// Into this collection too (D-185).
+    AddToCollection { collection: i64 },
+    /// Out of this collection; the others stay (D-185).
+    RemoveFromCollection { collection: i64 },
     SetYear { year: Option<i64> },
     SetSeries { series: Option<String> },
     /// `ltr` or `rtl`: how comics and manga turn their pages.
@@ -319,12 +356,15 @@ pub struct BulkActions {
 pub fn bulk_actions(conn: &Connection, ids: &[i64]) -> AppResult<BulkActions> {
     let list = serde_json::to_string(ids).map_err(|e| AppError::msg(e.to_string()))?;
     let (total, tracks, videos, music, books, comics, download): (i64, i64, i64, i64, i64, i64, i64) = conn.query_row(
+        concat!(
         "SELECT count(*), \
-           coalesce(sum(c.handler = 'audio' AND EXISTS (SELECT 1 FROM parts p WHERE p.item_id = i.id AND p.kind = 'track')), 0), \
+           coalesce(sum(c.handler = 'audio' AND EXISTS (SELECT 1 FROM parts p WHERE p.item_id = i.id AND p.kind = 'track') \
+                        AND NOT ", crate::library::online_only!(), "), 0), \
            coalesce(sum(c.handler = 'video'), 0), coalesce(sum(c.handler = 'audio'), 0), \
            coalesce(sum(c.handler IN ('book', 'comic')), 0), coalesce(sum(c.handler = 'comic' OR json_extract(i.metadata, '$.kind') IN ('comic', 'manga')), 0), \
            coalesce(sum(EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider <> 'spotify' AND o.kind NOT IN ('playlist', 'album'))), 0) \
-         FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id IN (SELECT value FROM json_each(?1))",
+         FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id IN (SELECT value FROM json_each(?1))"
+        ),
         [list],
         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?)),
     )?;
@@ -382,6 +422,10 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
         match op {
             BulkOp::Favorite { favorite } => {
                 for id in ids {
+                    // Online media is never a favorite (D-185): left as it is.
+                    if *favorite && crate::library::is_online(&tx, *id)? {
+                        continue;
+                    }
                     tx.execute(&format!("UPDATE items SET is_favorite = ?2, updated_at = {NOW} WHERE id = ?1"), params![id, favorite])?;
                     tx.execute("UPDATE parts SET is_favorite = ?2 WHERE item_id = ?1 AND kind = 'track'", params![id, favorite])?;
                 }
@@ -400,11 +444,32 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                         return Err(AppError::msg("Items stay in their category; they can move into one of its collections."));
                     }
                 }
+                match collection {
+                    Some(collection) => collect_all(&tx, ids, *collection)?,
+                    None => {
+                        for id in ids {
+                            tx.execute("DELETE FROM item_collections WHERE item_id = ?1", [id])?;
+                            tx.execute(&touch, [id])?;
+                        }
+                    }
+                }
+                searchable = true;
+            }
+            BulkOp::AddToCollection { collection } => {
+                let category = collection_category(&tx, *collection)?;
                 for id in ids {
-                    tx.execute(
-                        &format!("UPDATE items SET category_id = ?2, collection_id = ?3, updated_at = {NOW} WHERE id = ?1"),
-                        params![id, category, collection],
-                    )?;
+                    let own: i64 = tx.query_row("SELECT category_id FROM items WHERE id = ?1", [id], |row| row.get(0))?;
+                    if own != category {
+                        return Err(AppError::msg("That collection belongs to another category."));
+                    }
+                }
+                collect_all(&tx, ids, *collection)?;
+                searchable = true;
+            }
+            BulkOp::RemoveFromCollection { collection } => {
+                for id in ids {
+                    tx.execute("DELETE FROM item_collections WHERE item_id = ?1 AND collection_id = ?2", params![id, collection])?;
+                    tx.execute(&touch, [id])?;
                 }
                 searchable = true;
             }
@@ -489,6 +554,21 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
     Ok(ids.len())
 }
 
+/// Puts every item in `collection` too. Online media stays out of collections (D-185), as out of
+/// favorites and playlists: with items of one's own it's left out, alone it's refused.
+fn collect_all(tx: &Connection, ids: &[i64], collection: i64) -> AppResult<()> {
+    let mut added = 0;
+    for id in ids {
+        if collect(tx, *id, collection)? {
+            added += 1;
+        }
+    }
+    if added == 0 && !ids.is_empty() {
+        return Err(AppError::msg("Online media can't go in a collection: it plays in its service's player, not from a copy of your own."));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,9 +619,43 @@ mod tests {
 
         // Deleting a collection leaves its items in the category.
         delete_collection(&mut conn, piece).unwrap();
-        let home: Option<i64> = conn.query_row("SELECT collection_id FROM items WHERE id = ?1", [volume], |row| row.get(0)).unwrap();
-        assert_eq!(home, None);
+        assert!(item_collections(&conn, volume).unwrap().is_empty());
         assert_eq!(search(&conn, "one piece"), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn an_item_can_be_in_several_collections() {
+        let mut conn = db::memory();
+        let favourites = create_collection(&conn, "videos", None, "Favourites").unwrap();
+        let summer = create_collection(&conn, "videos", None, "Summer").unwrap();
+        let clip = item(&conn, "videos", "Beach day");
+        // In two collections (D-185): each counts it and lists it, and search finds it by either.
+        apply_bulk(&mut conn, &[clip], &[BulkOp::AddToCollection { collection: favourites }]).unwrap();
+        apply_bulk(&mut conn, &[clip], &[BulkOp::Move { category: "videos".into(), collection: Some(summer) }]).unwrap();
+        let names: Vec<String> = item_collections(&conn, clip).unwrap().into_iter().map(|c| c.name).collect();
+        assert_eq!(names, ["Favourites", "Summer"]);
+        let level = collections(&conn, "videos", None).unwrap();
+        assert!(level.children.iter().all(|c| c.item_count == 1));
+        assert_eq!(search(&conn, "summer"), vec![clip]);
+        // Adding it again changes nothing; out of one, it stays in the other.
+        apply_bulk(&mut conn, &[clip], &[BulkOp::AddToCollection { collection: summer }]).unwrap();
+        apply_bulk(&mut conn, &[clip], &[BulkOp::RemoveFromCollection { collection: favourites }]).unwrap();
+        assert_eq!(item_collections(&conn, clip).unwrap().into_iter().map(|c| c.id).collect::<Vec<_>>(), [summer]);
+        // Deleting a collection takes it out of that one only.
+        apply_bulk(&mut conn, &[clip], &[BulkOp::AddToCollection { collection: favourites }]).unwrap();
+        delete_collection(&mut conn, summer).unwrap();
+        assert_eq!(item_collections(&conn, clip).unwrap().into_iter().map(|c| c.id).collect::<Vec<_>>(), [favourites]);
+        // None takes it out of every collection; another category's collection is refused.
+        apply_bulk(&mut conn, &[clip], &[BulkOp::Move { category: "videos".into(), collection: None }]).unwrap();
+        assert!(item_collections(&conn, clip).unwrap().is_empty());
+        let books = create_collection(&conn, "books", None, "Shelf").unwrap();
+        assert!(apply_bulk(&mut conn, &[clip], &[BulkOp::AddToCollection { collection: books }]).is_err());
+        // Online media goes in none.
+        let link = item(&conn, "videos", "A link");
+        conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (?1, 'youtube', 'YouTube', 'video', 'v1', 'https://example.com/v')", [link]).unwrap();
+        assert!(apply_bulk(&mut conn, &[link], &[BulkOp::AddToCollection { collection: favourites }]).is_err());
+        apply_bulk(&mut conn, &[link, clip], &[BulkOp::AddToCollection { collection: favourites }]).unwrap();
+        assert!(item_collections(&conn, link).unwrap().is_empty());
     }
 
     #[test]

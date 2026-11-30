@@ -74,7 +74,15 @@ export interface ItemCard {
   /** How its cover is framed, when adjusted (D-184). */
   coverView?: CoverView | null;
   /** Set when this stands for a collection among a view's items (D-030); its id is then negative. */
-  collection?: { id: number; covers: TileCover[]; itemCount: number; childCount: number };
+  collection?: {
+    id: number;
+    covers: TileCover[];
+    itemCount: number;
+    childCount: number;
+    /** Music's playlists and artists, drawn as collections in every view (D-185): square, their kind's
+     *  badge, and they open their own page (`key`: a playlist's id or an artist's name). */
+    set?: { kind: "playlist" | "artist"; key: string };
+  };
 }
 
 /** Where an item imported from a link lives (D-028). */
@@ -408,6 +416,8 @@ export interface TileCover {
   gif?: number | null;
   /** A game's box shape (width ÷ height), kept on Arcade's tile (D-183). */
   box?: number | null;
+  /** How the item's cover is framed (D-184), shown the same on Home's shortcuts (D-185). */
+  view?: CoverView | null;
 }
 
 export interface Dashboard {
@@ -578,6 +588,10 @@ export interface Track {
   coverKey: string | null;
   favorite: boolean;
   genre: string | null;
+  /** How the cover is framed (D-184), shown the same in the players (D-185). */
+  coverView?: CoverView | null;
+  /** Saved online, not downloaded: never a favorite or in a playlist (D-185). */
+  online?: boolean;
 }
 
 export interface TrackFilter {
@@ -600,6 +614,8 @@ export interface QueueEntry {
 export interface Artist {
   name: string;
   tracks: number;
+  /** A few of the artist's songs' covers, for its card (D-185). */
+  covers: TileCover[];
 }
 
 export interface Playlist {
@@ -608,9 +624,20 @@ export interface Playlist {
   tracks: number;
   durationMs: number;
   updatedAt: string;
+  /** Its first songs' covers, for its card (D-185). */
+  covers: TileCover[];
 }
 
 /** What the video player opened: a film, or an episode of a series (D-018). */
+/** What Discord shows Digitify playing (D-186): listening or watching, its lines and time bar. */
+export interface DiscordPresence {
+  kind: "listening" | "watching";
+  details: string | null;
+  state: string | null;
+  startMs: number | null;
+  endMs: number | null;
+}
+
 export interface WatchTarget {
   itemId: number;
   partId: number | null;
@@ -710,8 +737,8 @@ export interface ItemDetail {
   people: Person[];
   versions: VersionInfo[];
   parts: PartInfo[];
-  /** From the category root down; empty when the item isn't in a collection. */
-  collectionPath: NamedRef[];
+  /** The collections it's in, by name; empty when none. It can be in several (D-185). */
+  collections: NamedRef[];
   progress: number | null;
   /** Where it was imported from, if from a link (D-028). */
   online: OnlineSource | null;
@@ -744,7 +771,10 @@ export interface CollectionNode {
 
 export type BulkOp =
   | { op: "favorite"; favorite: boolean }
+  /** Into one more of the category's collections (keeping the others); null: out of every one (D-185). */
   | { op: "move"; category: string; collection: number | null }
+  | { op: "addToCollection"; collection: number }
+  | { op: "removeFromCollection"; collection: number }
   | { op: "setYear"; year: number | null }
   | { op: "setSeries"; series: string | null }
   | { op: "setDirection"; direction: "ltr" | "rtl" }
@@ -1006,7 +1036,6 @@ export const api = {
     invoke<number>("import_start", { request: { paths, mode, category } }),
   importCancel: (jobId: number) => invoke<void>("import_cancel", { jobId }),
 
-  playerOpen: (path: string) => invoke<void>("player_open", { path }),
   playerCommand: (args: unknown[]) => invoke<void>("player_command", { args }),
   playerSetRect: (rect: Rect) => invoke<void>("player_set_rect", { ...rect }),
   /** A still of the video window's picture, as JPEG bytes (D-185). */
@@ -1056,6 +1085,10 @@ export const api = {
   repositoryOpen: () => invoke<void>("repository_open"),
   /** Updates (D-181): the newest release when it's newer than this one; `loud` reports a failed check. */
   updateCheck: (loud: boolean) => invoke<AppUpdate | null>("update_check", { loud }),
+  /** Whether this build can show an activity on Discord (D-186). */
+  discordAvailable: () => invoke<boolean>("discord_available"),
+  /** What Discord shows Digitify playing, or null to clear it (D-186). */
+  discordPresence: (presence: DiscordPresence | null) => invoke<void>("discord_presence", { presence }),
   updateDownload: (update: AppUpdate) => invoke<string>("update_download", { update: { url: update.url, file: update.file, size: update.size, sums: update.sums, deb: update.deb } }),
   updateInstall: (path: string) => invoke<void>("update_install", { path }),
   updatePageOpen: (page: string) => invoke<void>("update_page_open", { page }),

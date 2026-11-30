@@ -61,7 +61,7 @@ struct Job {
 
 impl Job {
     /// Puts what it brought in into its collection (D-146): what it added, and what was already in
-    /// Videos without a collection; nothing in another category or collection is moved.
+    /// Videos (it keeps any other collections, D-185); nothing in another category goes in.
     fn file_in_collection(&self, library: &Library) {
         let (Some(collection), Some(item)) = (self.collection, self.item) else { return };
         let fresh = self.state == JobState::Done;
@@ -69,9 +69,14 @@ impl Job {
             return;
         }
         let result = library.db.with(|conn| {
+            // One more collection for it (D-185): it keeps any others. Online media goes in none.
             let moved = conn.execute(
-                "UPDATE items SET collection_id = ?1 WHERE id = ?2 AND category_id = (SELECT category_id FROM collections WHERE id = ?1) AND (collection_id IS NULL OR ?3)",
-                rusqlite::params![collection, item, fresh],
+                concat!(
+                    "INSERT OR IGNORE INTO item_collections (item_id, collection_id) SELECT ?2, ?1 FROM items i \
+                     WHERE i.id = ?2 AND i.category_id = (SELECT category_id FROM collections WHERE id = ?1) AND NOT ",
+                    crate::library::online_only!()
+                ),
+                rusqlite::params![collection, item],
             )?;
             if moved > 0 {
                 crate::library::reindex(conn, item)?;

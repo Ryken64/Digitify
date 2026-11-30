@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DiscordPresence } from "../lib/discord";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { api } from "../lib/api";
 import { AmbientProvider } from "../lib/ambient/AmbientProvider";
@@ -90,6 +91,7 @@ export function Root() {
         <SleepTimerRunner />
         <TrayHold />
         <SteamHoursAuto />
+        <DiscordPresence />
         <ProgramPicker />
         <ControllerSync />
         <CloseConfirm />

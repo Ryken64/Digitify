@@ -143,8 +143,11 @@ function CollectionOptions({ nodes, exclude }: { nodes: CollectionNode[]; exclud
     ));
 }
 
-/** A new home for items: a category, optionally inside one of its collections (D-004). */
-export function MoveDialog({
+/**
+ * Items into one more collection of their category (D-185; they keep the others), or out of every
+ * one; with collections among what's picked, those go to the top of their category.
+ */
+export function AddToCollectionDialog({
   open,
   onOpenChange,
   ids,
@@ -184,7 +187,9 @@ export function MoveDialog({
   const createCollection = async () => {
     setError(null);
     try {
-      const id = await api.collectionCreate(category, collection, newName.trim());
+      // Collections are one level (D-090, D-185): a new one is always made at the category's top,
+      // never inside the selected one.
+      const id = await api.collectionCreate(category, null, newName.trim());
       setNewName("");
       await queryClient.invalidateQueries({ queryKey: ["collection-tree"] });
       setCollection(id);
@@ -200,7 +205,11 @@ export function MoveDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description="Into a collection of this category, or out of every collection. Items stay in their category: each category keeps its own kind of media."
+      description={
+        collections.length
+          ? "Collections go to the top of their category. Items stay in their category: each category keeps its own kind of media."
+          : "Into one more collection of this category (it keeps the others), or out of every collection. Items stay in their category."
+      }
       footer={
         <>
           <button type="button" className="btn" onClick={() => onOpenChange(false)}>
@@ -212,8 +221,10 @@ export function MoveDialog({
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                for (const id of collections) await api.collectionMove(id, collection);
-                if (ids.length) await api.itemsBulk(ids, [{ op: "move", category, collection }]);
+                // With collections among what's moved, everything goes to the top (D-185).
+                const target = collections.length ? null : collection;
+                for (const id of collections) await api.collectionMove(id, target);
+                if (ids.length) await api.itemsBulk(ids, [{ op: "move", category, collection: target }]);
                 libraryChanged(queryClient);
                 void queryClient.invalidateQueries({ queryKey: ["collections"] });
                 void queryClient.invalidateQueries({ queryKey: ["collection-tree"] });
@@ -221,7 +232,7 @@ export function MoveDialog({
               })
             }
           >
-            Move
+            {collections.length ? "Move" : collection == null ? "Take out of all" : "Add to collection"}
           </button>
         </>
       }
@@ -231,9 +242,16 @@ export function MoveDialog({
           <p className="field-static">{categoryName}</p>
         </Field>
         <Field label="Collection">
-          <select className="select" value={collection ?? ""} onChange={(event) => setCollection(event.target.value ? Number(event.target.value) : null)}>
-            <option value="">Not in a collection</option>
-            <CollectionOptions nodes={tree.data ?? []} />
+          {/* Collections can only be taken out of another one, never put inside one (D-185). */}
+          <select
+            className="select"
+            value={collections.length ? "" : (collection ?? "")}
+            disabled={collections.length > 0}
+            title={collections.length ? "Collections can't go inside another collection" : undefined}
+            onChange={(event) => setCollection(event.target.value ? Number(event.target.value) : null)}
+          >
+            <option value="">{collections.length ? "Not in a collection" : "Out of every collection"}</option>
+            {collections.length === 0 && <CollectionOptions nodes={tree.data ?? []} />}
           </select>
         </Field>
       </div>
@@ -246,7 +264,7 @@ export function MoveDialog({
       >
         <input
           className="input"
-          placeholder={collection == null ? `New collection in ${categoryName}` : "New collection inside the selected one"}
+          placeholder={`New collection in ${categoryName}`}
           aria-label="New collection name"
           value={newName}
           onChange={(event) => setNewName(event.target.value)}

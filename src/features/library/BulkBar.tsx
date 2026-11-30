@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { Download, FolderInput, ImagePlus, ListMusic, Pencil, Plus, Trash } from "lucide-react";
+import { Download, FolderPlus, ImagePlus, ListMusic, Pencil, Plus, Trash } from "lucide-react";
 import { api, errorText, type BulkActions, type BulkOp, type CoverShape, type QueryParams } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { libraryChanged } from "../../lib/queries";
 import { useSelection } from "../../lib/selection";
 import { Dialog, Field } from "../../components/common";
-import { MoveDialog } from "../organize/dialogs";
+import { AddToCollectionDialog } from "../organize/dialogs";
 import { NewPlaylistDialog, usePlaylists } from "../music/Tracks";
 import { DownloadDialog } from "../online/DownloadDialog";
 
@@ -359,15 +359,15 @@ export function BulkBar({
         )}
         <span className="bulk-sep" aria-hidden />
         {fits?.playlist && <PlaylistMenu ids={ids} onError={setError} />}
-        {/* Items stay in their category (D-126): Move puts them in one of its collections, from the category's own view. */}
+        {/* Items stay in their category (D-126): they go in one more of its collections (D-185), from the category's own view. */}
         <button
           type="button"
           className="btn btn-sm"
           disabled={nothing || !base.category}
-          title={base.category ? "Into one of this category's collections" : "Open their category to move them into one of its collections"}
+          title={base.category ? "Into one more of this category's collections" : "Open their category to add them to one of its collections"}
           onClick={() => setDialog("move")}
         >
-          <FolderInput size={15} /> Move…
+          <FolderPlus size={15} /> {collectionIds.length ? "Move…" : "Add to collection…"}
         </button>
         <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("edit")}>
           <Pencil size={15} /> Edit…
@@ -392,12 +392,16 @@ export function BulkBar({
       <CoverDialog ids={ids} actions={fits} open={dialog === "cover"} onOpenChange={close} />
       <DownloadDialog ids={ids} music={!!fits?.coverShapes.includes("square")} open={dialog === "download"} onOpenChange={close} />
       <RemoveDialog ids={ids} collections={collectionIds} open={dialog === "remove"} onOpenChange={close} onRemoved={() => selection.set([])} />
-      <MoveDialog
+      <AddToCollectionDialog
         open={dialog === "move"}
         onOpenChange={close}
         ids={ids}
         collections={collectionIds}
-        title={`Move ${[ids.length ? plural(ids.length, "item") : null, collectionIds.length ? plural(collectionIds.length, "collection") : null].filter(Boolean).join(" and ")}`}
+        title={
+          collectionIds.length
+            ? `Move ${[ids.length ? plural(ids.length, "item") : null, plural(collectionIds.length, "collection")].filter(Boolean).join(" and ")}`
+            : `Add ${plural(ids.length, "item")} to a collection`
+        }
         initialCategory={base.category ?? ""}
         initialCollection={base.collection ?? null}
       />

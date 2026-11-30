@@ -1,5 +1,5 @@
 import { usePreferences } from "./preferences";
-import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api, type ItemCard, type QueryParams } from "./api";
@@ -38,7 +38,17 @@ export function useLibraryVersion(): number {
 export function libraryChanged(queryClient: QueryClient) {
   libraryVersion++;
   versionListeners.forEach((listener) => listener());
-  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"]]) {
+  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["collection-items"], ["online-count"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"]]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/**
+ * Call after any change to a playlist (D-185): its card, its songs, and which playlists each song is
+ * in all refresh at once, wherever they show (before, each change refreshed some of them only).
+ */
+export function playlistsChanged(queryClient: QueryClient) {
+  for (const queryKey of [["playlists"], ["tracks"], ["track-playlists"], ["artists"]]) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }
@@ -62,14 +72,19 @@ export class PageCache {
   private pending = new Set<number>();
   private readonly params: Omit<QueryParams, "offset" | "limit">;
   private readonly onChange: () => void;
+  /** The same view's pages from before the library changed, shown until this one has its own
+   *  (D-185): emptied at once, the covers blinked out and back after every change, a favorite too. */
+  private stale: Map<number, ItemCard[]> | null;
 
-  constructor(params: Omit<QueryParams, "offset" | "limit">, onChange: () => void) {
+  constructor(params: Omit<QueryParams, "offset" | "limit">, onChange: () => void, previous?: PageCache) {
     this.params = params;
     this.onChange = onChange;
+    this.stale = previous ? new Map([...(previous.stale ?? []), ...previous.pages]) : null;
   }
 
   get(index: number): ItemCard | undefined {
-    return this.pages.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE];
+    const page = Math.floor(index / PAGE_SIZE);
+    return (this.pages.get(page) ?? this.stale?.get(page))?.[index % PAGE_SIZE];
   }
 
   ensure(first: number, last: number): void {
@@ -86,6 +101,7 @@ export class PageCache {
     try {
       const result = await api.query({ ...this.params, offset: page * PAGE_SIZE, limit: PAGE_SIZE });
       this.pages.set(page, result.items);
+      this.stale?.delete(page);
       this.onChange();
       return result.total;
     } finally {
@@ -101,7 +117,14 @@ export function usePagedItems(params: Omit<QueryParams, "offset" | "limit">) {
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A new cache per query and per library version; `signature` stands in for `params`.
-  const cache = useMemo(() => new PageCache(JSON.parse(signature), rerender), [signature, version]);
+  // After a change to the library the same view keeps its pages on screen until the new ones are in.
+  const last = useRef<{ signature: string; cache: PageCache } | null>(null);
+  const cache = useMemo(
+    () => new PageCache(JSON.parse(signature), rerender, last.current?.signature === signature ? last.current.cache : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signature, version],
+  );
+  last.current = { signature, cache };
 
   useEffect(() => {
     let alive = true;

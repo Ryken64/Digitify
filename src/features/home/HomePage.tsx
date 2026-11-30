@@ -4,45 +4,7 @@ import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DEFAULT_VIEW, PictureAdjuster, viewStyle } from "../profile/Picture";
 import { useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  FilePlus,
-  FolderPlus,
-  FolderSearch,
-  GripVertical,
-  LayoutDashboard,
-  LibraryBig,
-  Moon,
-  Music,
-  Plus,
-  RotateCcw,
-  Sun,
-  TriangleAlert,
-  Volume2,
-  VolumeOff,
-  Joystick,
-  Award,
-  ImagePlus,
-  Move,
-  Gamepad2,
-  Disc3,
-  LayoutGrid,
-  ListVideo,
-  Heart,
-  Star,
-  Clapperboard,
-  BookOpen,
-  CirclePlus,
-  History,
-  ChartColumn,
-  ChevronDown,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Eye, EyeOff, FilePlus, FolderPlus, FolderSearch, GripVertical, LayoutDashboard, LibraryBig, Moon, Music, Plus, RotateCcw, Sun, TriangleAlert, Volume2, VolumeOff, Joystick, Award, ImagePlus, Move, Gamepad2, Disc3, LayoutGrid, ListVideo, Heart, Clapperboard, BookOpen, CirclePlus, History, ChartColumn, ChevronDown, Trash2 } from "lucide-react";
 import { api, artworkUrl, errorText, type Category, type ArcadeGame, type ItemCard, type TileCover, pictureUrl } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useImporter } from "../../lib/importer";
@@ -424,8 +386,8 @@ const SECTION_ICONS: Record<HomeSection, typeof Award> = {
   featuredGame: Gamepad2,
   upNext: ListVideo,
   because: Heart,
-  favorites: Star,
-  favoriteGames: Star,
+  favorites: Heart,
+  favoriteGames: Heart,
   continueWatching: Clapperboard,
   continuePlaying: Gamepad2,
   continueReading: BookOpen,

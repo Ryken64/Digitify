@@ -6,7 +6,9 @@ import type { ArcadeGame } from "../../lib/api";
 import { usePad } from "../../lib/gamepad";
 import { usePreferences } from "../../lib/preferences";
 import { BpCollectionCard } from "../bigpicture/BpCollectionCard";
-import { allCollections, belongsTo, defaultCollection, gamesOf, isCompleted, isDefault, isFavorites, useCollections } from "./Collections";
+import { coverViewOf } from "../../components/common";
+import { arcadeTag } from "./Collections";
+import { allCollections, belongsTo, defaultCollection, gamesOf, isCompleted, isFavorites, useCollections } from "./Collections";
 import { LogoMark } from "./logos";
 import { consoleKey, consoleOf, GameBadge, GameMarks, FILTER_LABELS, GameCover, gameAspect, playTime, useArcade, useArcadeFilters, useLaunch, useShownGames } from "./shared";
 
@@ -54,9 +56,13 @@ export function ArcadeScreen({ scope }: { scope?: string }) {
       <div className="bp-tabs" role="tablist">
         <span className="bp-hint-key">LB</span>
         {tabs.map((tab) => (
-          <button key={tab} type="button" role="tab" aria-selected={tab === currentTab} className="bp-tab" data-bp-focus onClick={() => chooseTab(tab)}>
-            {tab === "collections" ? "Collections" : FILTER_LABELS[tab]}
-          </button>
+          <Fragment key={tab}>
+            <button type="button" role="tab" aria-selected={tab === currentTab} className="bp-tab" data-bp-focus onClick={() => chooseTab(tab)}>
+              {tab === "collections" ? "Collections" : FILTER_LABELS[tab]}
+            </button>
+            {/* A line between the collections and the console views (D-185). */}
+            {tab === "collections" && tabs.length > 1 && <span className="bp-tab-sep" aria-hidden />}
+          </Fragment>
         ))}
         <span className="bp-hint-key">RB</span>
       </div>
@@ -71,9 +77,9 @@ export function ArcadeScreen({ scope }: { scope?: string }) {
                 key={collection.id}
                 name={collection.name}
                 detail={`${inIt.length.toLocaleString()} ${inIt.length === 1 ? "game" : "games"}`}
-                covers={inIt.filter((g) => g.coverKey).map((g) => g.coverKey!)}
+                covers={inIt.filter((g) => g.coverKey).map((g) => ({ key: g.coverKey!, view: coverViewOf(g) }))}
                 icon={isFavorites(collection) ? <Heart size={40} /> : isCompleted(collection) ? <BadgeCheck size={40} /> : collection.dynamic ? <ListFilter size={40} /> : <Joystick size={40} />}
-                badge={collection.dynamic ? <span className="bp-collection-chip">Dynamic</span> : isDefault(collection) ? <span className="bp-collection-chip">Default</span> : undefined}
+                tag={arcadeTag(collection, 16)}
                 autofocus={index === 0}
                 onOpen={() => void navigate({ to: "/bp", search: { screen: "arcade", scope: `collection:${collection.id}` } })}
               />

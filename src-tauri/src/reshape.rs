@@ -4,7 +4,8 @@
 use rusqlite::{params, Connection};
 
 use crate::error::{AppError, AppResult};
-use crate::library::{reindex, sort_key, upsert_person};
+// Before D-185's collections table: these steps run on the schema of their own version.
+use crate::library::{reindex_before_d185 as reindex, sort_key, upsert_person};
 
 /// Runs the Rust half of migration `version`, if it has one.
 pub fn after(conn: &Connection, version: i64) -> AppResult<()> {

@@ -326,18 +326,6 @@ body:has(.import-panel) .online-queue {
   white-space: nowrap;
 }
 
-/* An online item's cloud on its cover. */
-.online-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(10, 16, 24, 0.72);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-
 /* The online player: the service's own player inside Digitify's page. */
 .online-page {
   display: grid;
@@ -564,7 +552,6 @@ body:has(.import-panel) .online-queue {
   opacity: 1;
 }
 /* The cover's badges stay above it. */
-.card-badges,
 .bp-tile-fav {
   z-index: 3;
 }
@@ -576,9 +563,6 @@ body:has(.import-panel) .online-queue {
 /* Below a disc's case band, and below a Missing chip, when the cover has one. */
 .card-art:has(.card-case) .film-tag {
   top: 30px;
-}
-.card-art:has(.card-badges .chip.warning) .film-tag {
-  top: 42px;
 }
 .hero-cover:has(.film-tag) {
   position: relative;
@@ -612,6 +596,24 @@ body:has(.import-panel) .online-queue {
   background: var(--screen-gloss);
   pointer-events: none;
 }
+/* The items' covers as a mosaic (the shared .mosaic, D-187), filling the card. */
+.cover-mosaic {
+  position: absolute;
+  inset: 0;
+  gap: 3px;
+  background: var(--raised);
+}
+.cover-mosaic .mosaic-cell > img {
+  transition: scale 0.25s var(--ease);
+}
+/* `scale`, not `transform`: a framed cover's own zoom stays under it. */
+.collection-card:hover .cover-mosaic .mosaic-cell > img,
+.collection-card:focus-visible .cover-mosaic .mosaic-cell > img {
+  scale: 1.05;
+}
+.collection-art:has(.cover-mosaic)::after {
+  display: none;
+}
 .collection-empty {
   position: absolute;
   inset: 0;
@@ -620,9 +622,10 @@ body:has(.import-panel) .online-queue {
   color: var(--accent-bright);
 }
 .collection-badge {
+  /* At the top left, where every cover's kind tag is (D-185). */
   position: absolute;
   left: 8px;
-  bottom: 8px;
+  top: 8px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -951,14 +954,6 @@ body:has(.import-panel) .online-queue {
   -webkit-line-clamp: 2;
   font-size: 14px;
   line-height: 1.45;
-}
-.featured-actions {
-  margin-top: 4px;
-}
-.featured-actions .btn {
-  min-height: 34px;
-  padding: 0 14px;
-  font-size: 13.5px;
 }
 /* The blurred backdrop fills the slimmer card whatever the art's shape (a photo's wrapper too). */
 .featured-backdrop > * {
@@ -1811,7 +1806,6 @@ body:has(.import-panel) .online-queue {
   color: var(--muted);
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
-.achievement-list li.reached .achievement-medal,
 .achievement-notice .achievement-medal {
   color: #fff;
   background: var(--gel, var(--accent));

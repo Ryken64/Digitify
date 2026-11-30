@@ -9,7 +9,7 @@ use std::process::Child;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
-use rusqlite::{params, params_from_iter, Connection};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
@@ -51,14 +51,19 @@ pub struct Track {
     pub cover_key: Option<String>,
     pub favorite: bool,
     pub genre: Option<String>,
+    /// How the cover is framed (D-184), so the players show it as the library does (D-185).
+    pub cover_view: Option<crate::library::CoverView>,
+    /// Saved online, not downloaded: no favorite, no playlist (D-185).
+    pub online: bool,
 }
 
-const TRACK_SELECT: &str = "SELECT p.id, p.item_id, i.title, \
+const TRACK_SELECT: &str = concat!("SELECT p.id, p.item_id, i.title, \
      coalesce(json_extract(p.metadata, '$.artist'), \
               (SELECT group_concat(pe.name, ', ') FROM item_people ip JOIN people pe ON pe.id = ip.person_id \
                WHERE ip.item_id = i.id AND ip.role = 'artist')), \
-     json_extract(i.metadata, '$.album'), p.number, p.duration_ms, i.cover_key, p.is_favorite, json_extract(i.metadata, '$.genre') \
-     FROM parts p JOIN items i ON i.id = p.item_id JOIN categories c ON c.id = i.category_id";
+     json_extract(i.metadata, '$.album'), p.number, p.duration_ms, i.cover_key, p.is_favorite, json_extract(i.metadata, '$.genre'),      json_extract(i.metadata, '$.coverView'), \
+     ", crate::library::online_only!(), " \
+     FROM parts p JOIN items i ON i.id = p.item_id JOIN categories c ON c.id = i.category_id");
 
 fn track(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
     Ok(Track {
@@ -72,6 +77,8 @@ fn track(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         cover_key: row.get(7)?,
         favorite: row.get(8)?,
         genre: row.get(9)?,
+        cover_view: crate::library::CoverView::from_json(row.get(10)?),
+        online: row.get(11)?,
     })
 }
 
@@ -160,6 +167,32 @@ pub async fn music_tracks(state: State<'_, AppState>, filter: TrackFilter) -> Ap
 pub struct Artist {
     pub name: String,
     pub tracks: i64,
+    /// A few of the artist's songs' covers (their newest), for the artist's card (D-185).
+    pub covers: Vec<crate::library::TileCover>,
+}
+
+/// How many covers an artist's or a playlist's card shows (D-185).
+const CARD_COVERS: usize = 4;
+
+/// A song's cover for an artist's or a playlist's card.
+fn song_cover(key: String, color: Option<String>, view: Option<String>) -> crate::library::TileCover {
+    crate::library::TileCover {
+        key,
+        color,
+        handler: "audio".into(),
+        category: None,
+        cover_shape: None,
+        aspect: None,
+        gif: None,
+        view: crate::library::CoverView::from_json(view),
+    }
+}
+
+/// Adds a cover to a card's few, unless it's there already or the card has enough.
+fn add_cover(list: &mut Vec<crate::library::TileCover>, cover: crate::library::TileCover) {
+    if list.len() < CARD_COVERS && !list.iter().any(|c| c.key == cover.key) {
+        list.push(cover);
+    }
 }
 
 /// The artists of the library's tracks, with how many tracks each has.
@@ -177,8 +210,31 @@ pub async fn music_artists(state: State<'_, AppState>) -> AppResult<Vec<Artist>>
                      SELECT name, count(DISTINCT part_id) FROM credits WHERE name IS NOT NULL \
                      GROUP BY lower(name) ORDER BY lower(name)",
                 )?
-                .query_map([], |row| Ok(Artist { name: row.get(0)?, tracks: row.get(1)? }))?
-                .collect::<Result<_, _>>()?;
+                .query_map([], |row| Ok(Artist { name: row.get(0)?, tracks: row.get(1)?, covers: Vec::new() }))?
+                .collect::<Result<Vec<Artist>, _>>()?;
+            // Their songs' covers, newest first.
+            let mut covers: std::collections::HashMap<String, Vec<crate::library::TileCover>> = std::collections::HashMap::new();
+            let mut stmt = conn.prepare(
+                "SELECT lower(coalesce(json_extract(p.metadata, '$.artist'), pe.name)), i.cover_key, i.cover_color, json_extract(i.metadata, '$.coverView') \
+                 FROM parts p JOIN items i ON i.id = p.item_id JOIN categories c ON c.id = i.category_id \
+                 LEFT JOIN item_people ip ON ip.item_id = i.id AND ip.role = 'artist' LEFT JOIN people pe ON pe.id = ip.person_id \
+                 WHERE p.kind = 'track' AND c.handler = 'audio' AND i.cover_key IS NOT NULL \
+                 ORDER BY i.added_at DESC, i.id DESC",
+            )?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, String>(1)?, row.get::<_, Option<String>>(2)?, row.get::<_, Option<String>>(3)?)))?;
+            for row in rows {
+                let (name, key, color, view) = row?;
+                if let Some(name) = name {
+                    add_cover(covers.entry(name).or_default(), song_cover(key, color, view));
+                }
+            }
+            let artists = artists
+                .into_iter()
+                .map(|mut artist| {
+                    artist.covers = covers.remove(&artist.name.to_lowercase()).unwrap_or_default();
+                    artist
+                })
+                .collect();
             Ok(artists)
         })
     })
@@ -189,6 +245,10 @@ pub async fn music_artists(state: State<'_, AppState>) -> AppResult<Vec<Artist>>
 pub async fn music_set_favorite(state: State<'_, AppState>, id: i64, favorite: bool) -> AppResult<()> {
     with_library(&state, move |library| {
         library.db.with(|conn| {
+            let item: Option<i64> = conn.query_row("SELECT item_id FROM parts WHERE id = ?1", [id], |row| row.get(0)).optional()?;
+            if favorite && item.map(|item| crate::library::is_online(conn, item)).transpose()?.unwrap_or(false) {
+                return Err(AppError::msg(crate::library::ONLINE_NOT_FAVORITE));
+            }
             conn.execute("UPDATE parts SET is_favorite = ?2 WHERE id = ?1 AND kind = 'track'", params![id, favorite])?;
             // The track's item carries the same mark, for the library's Favorites.
             conn.execute(
@@ -265,6 +325,8 @@ pub struct Playlist {
     pub tracks: i64,
     pub duration_ms: i64,
     pub updated_at: String,
+    /// Its first songs' covers, in its order, for its card (D-185).
+    pub covers: Vec<crate::library::TileCover>,
 }
 
 #[tauri::command]
@@ -277,8 +339,26 @@ pub async fn playlists_list(state: State<'_, AppState>) -> AppResult<Vec<Playlis
                      LEFT JOIN playlist_tracks pt ON pt.playlist_id = pl.id LEFT JOIN parts p ON p.id = pt.part_id \
                      GROUP BY pl.id ORDER BY lower(pl.name)",
                 )?
-                .query_map([], |row| Ok(Playlist { id: row.get(0)?, name: row.get(1)?, tracks: row.get(2)?, duration_ms: row.get(3)?, updated_at: row.get(4)? }))?
-                .collect::<Result<_, _>>()?;
+                .query_map([], |row| Ok(Playlist { id: row.get(0)?, name: row.get(1)?, tracks: row.get(2)?, duration_ms: row.get(3)?, updated_at: row.get(4)?, covers: Vec::new() }))?
+                .collect::<Result<Vec<Playlist>, _>>()?;
+            let mut covers: std::collections::HashMap<i64, Vec<crate::library::TileCover>> = std::collections::HashMap::new();
+            let mut stmt = conn.prepare(
+                "SELECT pt.playlist_id, i.cover_key, i.cover_color, json_extract(i.metadata, '$.coverView') \
+                 FROM playlist_tracks pt JOIN parts p ON p.id = pt.part_id JOIN items i ON i.id = p.item_id \
+                 WHERE i.cover_key IS NOT NULL ORDER BY pt.playlist_id, pt.position",
+            )?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, Option<String>>(2)?, row.get::<_, Option<String>>(3)?)))?;
+            for row in rows {
+                let (list, key, color, view) = row?;
+                add_cover(covers.entry(list).or_default(), song_cover(key, color, view));
+            }
+            let lists = lists
+                .into_iter()
+                .map(|mut list| {
+                    list.covers = covers.remove(&list.id).unwrap_or_default();
+                    list
+                })
+                .collect();
             Ok(lists)
         })
     })
@@ -354,6 +434,22 @@ pub fn append_to_playlist(tx: &Connection, id: i64, tracks: &[i64]) -> AppResult
     if !exists {
         return Err(AppError::msg("That playlist no longer exists."));
     }
+    // Online songs stay out of playlists (D-185): they play in their service's player.
+    let mut kept = Vec::with_capacity(tracks.len());
+    for part in tracks {
+        let online: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM parts p JOIN online_sources o ON o.item_id = p.item_id WHERE p.id = ?1 AND o.downloaded = 0)",
+            [part],
+            |row| row.get(0),
+        )?;
+        if !online {
+            kept.push(*part);
+        }
+    }
+    if !tracks.is_empty() && kept.is_empty() {
+        return Err(AppError::msg("Online songs can't go in a playlist: they play in their service's player, not from a copy of your own."));
+    }
+    let tracks = &kept[..];
     let mut position: i64 = tx.query_row("SELECT coalesce(max(position) + 1, 0) FROM playlist_tracks WHERE playlist_id = ?1", [id], |row| row.get(0))?;
     let mut seen = std::collections::HashSet::new();
     for part in tracks {
@@ -641,6 +737,26 @@ mod tests {
 #[cfg(test)]
 mod playlist_tests {
     use super::*;
+
+    /// Online songs stay out of playlists (D-185): with songs of one's own they're left out, alone
+    /// they're refused.
+    #[test]
+    fn online_songs_stay_out_of_playlists() {
+        let mut conn = crate::db::memory();
+        for (id, title) in [(1, "Own"), (2, "Streamed")] {
+            conn.execute("INSERT INTO items (id, category_id, title, sort_title) VALUES (?1, (SELECT id FROM categories WHERE key = 'music'), ?2, ?2)", params![id, title]).unwrap();
+            conn.execute("INSERT INTO parts (id, item_id, kind, number, title) VALUES (?1, ?1, 'track', 1, ?2)", params![id, title]).unwrap();
+        }
+        conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (2, 'youtube', 'YouTube', 'track', 'x', 'https://example.org/x')", []).unwrap();
+        conn.execute("INSERT INTO playlists (name) VALUES ('Mix')", []).unwrap();
+        let list = conn.last_insert_rowid();
+        add_to_playlist(&mut conn, list, &[1, 2]).unwrap();
+        let parts: Vec<i64> = conn.prepare("SELECT part_id FROM playlist_tracks WHERE playlist_id = ?1").unwrap().query_map([list], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(parts, vec![1]);
+        assert!(add_to_playlist(&mut conn, list, &[2]).is_err());
+        let all = tracks(&conn, &TrackFilter::default()).unwrap();
+        assert_eq!(all.iter().map(|t| (t.title.as_str(), t.online)).collect::<Vec<_>>(), vec![("Own", false), ("Streamed", true)]);
+    }
 
     #[test]
     fn a_track_is_in_a_playlist_once() {

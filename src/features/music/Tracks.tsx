@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, type ReactNode } from "react";
+import { playlistsChanged } from "../../lib/queries";
+import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { DropdownMenu } from "radix-ui";
-import { AudioLines, Check, ChevronDown, ChevronUp, Disc3, GripVertical, Heart, ListEnd, ListMusic, ListPlus, MoreHorizontal, Pencil, Play, Plus, Shuffle, X } from "lucide-react";
-import { api, errorText, type Playlist, type Track, type TrackFilter } from "../../lib/api";
+import { AudioLines, Check, ChevronDown, ChevronUp, Disc3, GripVertical, ListEnd, ListMusic, ListPlus, MoreHorizontal, Pencil, Play, Plus, Shuffle, X, Heart } from "lucide-react";
+import { api, errorText, type Track, type TrackFilter } from "../../lib/api";
 import { duration } from "../../lib/format";
 import { usePreferences } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { usePlayAndShow } from "./playAndShow";
-import { Dialog, Field } from "../../components/common";
+import { Cover, Dialog, Field } from "../../components/common";
 import { arrayMove, useVirtualReorder } from "../../lib/reorder";
 
 const BASE_ROW = 46;
@@ -45,7 +47,7 @@ export function NewPlaylistDialog({ tracks, open, onOpenChange }: { tracks: numb
   const create = async () => {
     try {
       await api.playlistCreate(name, tracks);
-      void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      playlistsChanged(queryClient);
       onOpenChange(false);
     } catch (reason) {
       setError(errorText(reason));
@@ -71,38 +73,6 @@ export function NewPlaylistDialog({ tracks, open, onOpenChange }: { tracks: numb
         <input className="input" autoFocus value={name} maxLength={120} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && name.trim() && void create()} />
       </Field>
       {error && <div className="dialog-error">{error}</div>}
-    </Dialog>
-  );
-}
-
-/** A track picked for a playlist it's already in: take it out, or leave it. */
-export function AlreadyInPlaylistDialog({ track, playlist, onClose }: { track: { id: number; title: string }; playlist: { id: number; name: string }; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const remove = async () => {
-    await api.playlistRemove(playlist.id, track.id);
-    void queryClient.invalidateQueries({ queryKey: ["playlists"] });
-    void queryClient.invalidateQueries({ queryKey: ["tracks"] });
-    void queryClient.invalidateQueries({ queryKey: ["track-playlists"] });
-    onClose();
-  };
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title="Already in this playlist"
-      description={`“${track.title}” is already in “${playlist.name}”. A track can be in a playlist only once.`}
-      footer={
-        <>
-          <button type="button" className="btn btn-danger" onClick={() => void remove()}>
-            <X size={15} /> Remove from playlist
-          </button>
-          <button type="button" className="btn btn-primary" autoFocus onClick={onClose}>
-            Keep it
-          </button>
-        </>
-      }
-    >
-      <span />
     </Dialog>
   );
 }
@@ -172,12 +142,10 @@ function EditTrackDialog({ track, open, onOpenChange }: { track: Track; open: bo
 }
 
 /** Play next, add to the queue or a playlist, edit, and (in a playlist) move or remove. */
-function TrackMenu({ track, onEdit, onNewPlaylist, onAlready, playlist }: {
+function TrackMenu({ track, onEdit, onNewPlaylist, playlist }: {
   track: Track;
   onEdit: () => void;
   onNewPlaylist: () => void;
-  /** The track was picked for a playlist it's already in. */
-  onAlready: (playlist: Playlist) => void;
   playlist?: { move: (step: number) => void; remove: () => void; first: boolean; last: boolean };
 }) {
   const music = useMusic();
@@ -202,6 +170,7 @@ function TrackMenu({ track, onEdit, onNewPlaylist, onAlready, playlist }: {
           <DropdownMenu.Item className="menu-item" onSelect={() => void music.enqueue([track.id], false)}>
             <ListEnd size={17} /> Add to queue
           </DropdownMenu.Item>
+          {!track.online && (
           <DropdownMenu.Sub>
             <DropdownMenu.SubTrigger className="menu-item">
               <ListMusic size={17} /> Add to playlist
@@ -213,15 +182,11 @@ function TrackMenu({ track, onEdit, onNewPlaylist, onAlready, playlist }: {
                     key={list.id}
                     className="menu-item"
                     onSelect={() =>
-                      inList.has(list.id)
-                        ? onAlready(list)
-                        : void api.playlistAdd(list.id, [track.id]).then(() => {
-                            void queryClient.invalidateQueries({ queryKey: ["playlists"] });
-                            void queryClient.invalidateQueries({ queryKey: ["track-playlists"] });
-                          })
+                      // Ticked, it comes out of that playlist; unticked, it goes in (D-185), as an item's collection.
+                      void (inList.has(list.id) ? api.playlistRemove(list.id, track.id) : api.playlistAdd(list.id, [track.id])).then(() => playlistsChanged(queryClient))
                     }
                   >
-                    <span className="menu-check">{inList.has(list.id) && <Check size={15} strokeWidth={3} aria-label="Already in this playlist" />}</span>
+                    <span className="menu-check">{inList.has(list.id) && <Check size={15} strokeWidth={3} aria-label="In this playlist" />}</span>
                     {list.name}
                   </DropdownMenu.Item>
                 ))}
@@ -232,6 +197,7 @@ function TrackMenu({ track, onEdit, onNewPlaylist, onAlready, playlist }: {
               </DropdownMenu.SubContent>
             </DropdownMenu.Portal>
           </DropdownMenu.Sub>
+          )}
           <DropdownMenu.Item className="menu-item" onSelect={onEdit}>
             <Pencil size={17} /> Edit details…
           </DropdownMenu.Item>
@@ -264,8 +230,12 @@ function TrackMenu({ track, onEdit, onNewPlaylist, onAlready, playlist }: {
  * A list of tracks to play: "Play" and "Shuffle" for all of them, and per track play, favorite and
  * a menu. Long lists are virtualized. In a playlist, tracks can be moved and removed.
  */
-export function TrackList({ filter, empty, playlistId, showAlbum = true, compact = false, find = "", sort = "" }: {
+export function TrackList({ filter, empty, playlistId, showAlbum = true, compact = false, find = "", sort = "", lead, extra }: {
   filter: TrackFilter;
+  /** An artist's or a playlist's Back and name, first in the bar (D-185), as Recently played has its Play first. */
+  lead?: ReactNode;
+  /** A playlist's own buttons, after Play and Shuffle. */
+  extra?: ReactNode;
   empty: string;
   playlistId?: number;
   showAlbum?: boolean;
@@ -279,8 +249,9 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
   const playAndShow = usePlayAndShow();
   const queryClient = useQueryClient();
   const { preferences } = usePreferences();
-  // Rows as big as the Size slider says (D-184), from 38 to 66 px; a playlist's rows keep theirs.
-  const ROW = playlistId != null || compact ? BASE_ROW : Math.round(38 + ((preferences.cardSize - 110) / 150) * 28);
+  // Rows as big as the Size slider says (D-184), from 38 to 66 px; a playlist's too (D-185), as
+  // Recently played and Favorites.
+  const ROW = compact ? BASE_ROW : Math.round(38 + ((preferences.cardSize - 110) / 150) * 28);
   const fetched = useTracks(filter);
   const tracks = useMemo(() => {
     if (!fetched.data || playlistId != null) return fetched;
@@ -295,7 +266,6 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
   }, [fetched, find, sort, playlistId]);
   const [editing, setEditing] = useState<Track | null>(null);
   const [creating, setCreating] = useState<number[] | null>(null);
-  const [already, setAlready] = useState<{ track: Track; playlist: Playlist } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const list = tracks.data ?? [];
   const ids = list.map((t) => t.id);
@@ -326,8 +296,7 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
     const byId = new Map(list.map((t) => [t.id, t]));
     queryClient.setQueryData(["tracks", filter], next.map((id) => byId.get(id)).filter(Boolean));
     await api.playlistSet(playlistId, next);
-    void queryClient.invalidateQueries({ queryKey: ["tracks"] });
-    void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+    playlistsChanged(queryClient);
   };
 
   const row = (track: Track, index: number, style?: React.CSSProperties) => {
@@ -336,7 +305,7 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
       <div
         key={`${track.id}:${index}`}
         className={`track-row${playing ? " playing" : ""}${playlistId != null ? " reorderable" : ""}`}
-        style={playlistId != null ? { ...style, ...reorder.style(index) } : { ...style, "--row": `${ROW}px` } as React.CSSProperties}
+        style={playlistId != null ? ({ ...style, ...reorder.style(index), "--row": `${ROW}px` } as React.CSSProperties) : ({ ...style, "--row": `${ROW}px` } as React.CSSProperties)}
         onDoubleClick={() => void playAndShow(ids, index)}
       >
         {playlistId != null && !compact && (
@@ -348,20 +317,31 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
           <span className="track-no">{playing ? <AudioLines size={15} /> : (track.number ?? index + 1)}</span>
           <Play size={15} className="track-play-icon" />
         </button>
+        {/* The song's cover between its number and its title (D-185), framed as it was set. */}
+        <span className="track-cover" aria-hidden>
+          <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} iconOnly />
+        </span>
         <div className="track-title">
           <strong>{track.title}</strong>
-          <span>{[track.artist, showAlbum ? track.album : null].filter(Boolean).join(" · ")}</span>
+          <span>
+            <Marquee hover text={[track.artist, showAlbum ? track.album : null].filter(Boolean).join(" · ")} />
+          </span>
         </div>
         <span className="track-genre">{track.genre ?? ""}</span>
         <span className="track-time">{duration(track.durationMs)}</span>
-        <button type="button" className="icon-btn" aria-pressed={track.favorite} aria-label={track.favorite ? "Remove from favorites" : "Add to favorites"} onClick={() => void favorite(track)}>
-          <Heart size={16} fill={track.favorite ? "currentColor" : "none"} />
-        </button>
+        {track.online ? (
+          // Online songs are never favorites (D-185); the cell stays, so the rows line up.
+          <span aria-hidden />
+        ) : (
+          <button type="button" className="icon-btn" aria-pressed={track.favorite} aria-label={track.favorite ? "Remove from favorites" : "Add to favorites"} onClick={() => void favorite(track)}>
+            {/* A heart, as favorites are everywhere in the library (D-185). */}
+            <Heart size={16} fill={track.favorite ? "currentColor" : "none"} />
+          </button>
+        )}
         <TrackMenu
           track={track}
           onEdit={() => setEditing(track)}
           onNewPlaylist={() => setCreating([track.id])}
-          onAlready={(playlist) => setAlready({ track, playlist })}
           playlist={
             playlistId != null
               ? {
@@ -384,17 +364,19 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
   return (
     <div className="track-list">
       <div className="track-actions">
+        {lead}
         <button type="button" className="btn btn-primary btn-sm" disabled={list.length === 0} onClick={() => void playAndShow(ids, 0)}>
           <Play size={15} /> Play
         </button>
         <button type="button" className="btn btn-sm" disabled={list.length < 2} onClick={() => void playAndShow(shuffled(ids), 0)}>
           <Shuffle size={15} /> Shuffle
         </button>
-        {list.length > 0 && playlistId == null && (
-          <button type="button" className="btn btn-sm" onClick={() => setCreating(ids)}>
+        {list.some((t) => !t.online) && playlistId == null && (
+          <button type="button" className="btn btn-sm" onClick={() => setCreating(list.filter((t) => !t.online).map((t) => t.id))}>
             <ListMusic size={15} /> Save as playlist
           </button>
         )}
+        {extra}
         <span className="hint">{tracks.isLoading ? "" : `${list.length} track${list.length === 1 ? "" : "s"}`}</span>
       </div>
       {music.error && <div className="dialog-error">{music.error}</div>}
@@ -411,7 +393,6 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
       )}
       {editing && <EditTrackDialog track={editing} open onOpenChange={(open) => !open && setEditing(null)} />}
       <NewPlaylistDialog tracks={creating ?? []} open={creating !== null} onOpenChange={(open) => !open && setCreating(null)} />
-      {already && <AlreadyInPlaylistDialog track={already.track} playlist={already.playlist} onClose={() => setAlready(null)} />}
     </div>
   );
 }

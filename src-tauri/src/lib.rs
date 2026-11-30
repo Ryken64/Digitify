@@ -33,6 +33,7 @@ mod optical;
 mod organize;
 mod pages;
 mod pdf;
+mod discord;
 mod pictures;
 mod previews;
 mod updates;
@@ -336,6 +337,8 @@ pub fn run() {
             watch::watch_mark,
             watch::read_mark,
             previews::video_preview,
+            discord::discord_available,
+            discord::discord_presence,
             updates::update_check,
             updates::update_download,
             updates::update_install,
@@ -372,7 +375,6 @@ pub fn run() {
             categories::categories_arrange,
             import::import_start,
             import::import_cancel,
-            player::player_open,
             player::player_command,
             player::player_set_rect,
             player::player_snapshot,

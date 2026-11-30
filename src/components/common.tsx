@@ -109,7 +109,7 @@ export function CategoryIcon({ icon, size = 18, strokeWidth = 2.2 }: { icon: str
   return <Icon size={size} strokeWidth={strokeWidth} aria-hidden />;
 }
 
-interface CoverSource {
+export interface CoverSource {
   title: string;
   coverKey: string | null;
   handler: Handler;

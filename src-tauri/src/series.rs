@@ -82,7 +82,9 @@ pub async fn series_get(state: State<'_, AppState>, id: i64) -> AppResult<Option
         library.db.with(|conn| {
             let Some((category, collection, series)) = conn
                 .query_row(
-                    "SELECT category_id, collection_id, json_extract(metadata, '$.series') FROM items WHERE id = ?1",
+                    // With no series, its first collection stands in (it can be in several, D-185).
+                    "SELECT category_id, (SELECT ic.collection_id FROM item_collections ic JOIN collections c ON c.id = ic.collection_id \
+                       WHERE ic.item_id = items.id ORDER BY c.sort_name LIMIT 1), json_extract(metadata, '$.series') FROM items WHERE id = ?1",
                     [id],
                     |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Option<i64>>(1)?, row.get::<_, Option<String>>(2)?)),
                 )
@@ -104,7 +106,7 @@ pub async fn series_get(state: State<'_, AppState>, id: i64) -> AppResult<Option
                 ),
                 (None, Some(collection)) => (
                     conn.query_row("SELECT name FROM collections WHERE id = ?1", [collection], |row| row.get(0))?,
-                    format!("{select} WHERE i.collection_id = ?1 LIMIT {MAX_ENTRIES}"),
+                    format!("{select} WHERE i.id IN (SELECT item_id FROM item_collections WHERE collection_id = ?1) LIMIT {MAX_ENTRIES}"),
                     SqlValue::Integer(collection),
                 ),
                 (None, None) => return Ok(None),

@@ -5,4 +5,5 @@
 @import "./app/shell.css";
 @import "./app/pages.css";
 @import "./app/readers.css";
-@import "./app/viewer-and-arcade.css";
+@import "./app/viewer.css";
+@import "./app/arcade.css";

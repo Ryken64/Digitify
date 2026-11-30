@@ -430,8 +430,8 @@ fn record_source(conn: &Connection, item: i64, entry: &Entry, downloaded: bool) 
 fn take_over(conn: &Connection, old: i64, new: i64) -> AppResult<()> {
     conn.execute("UPDATE items SET is_favorite = is_favorite OR (SELECT is_favorite FROM items WHERE id = ?1) WHERE id = ?2", params![old, new])?;
     conn.execute(
-        "UPDATE items SET collection_id = (SELECT o.collection_id FROM items o WHERE o.id = ?1 AND o.category_id = items.category_id) \
-         WHERE id = ?2 AND collection_id IS NULL",
+        "INSERT OR IGNORE INTO item_collections (item_id, collection_id) SELECT ?2, ic.collection_id FROM item_collections ic \
+         JOIN collections c ON c.id = ic.collection_id WHERE ic.item_id = ?1 AND c.category_id = (SELECT category_id FROM items WHERE id = ?2)",
         params![old, new],
     )?;
     conn.execute("DELETE FROM items_fts WHERE rowid = ?1", [old])?;

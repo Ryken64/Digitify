@@ -108,6 +108,42 @@ export const SETTINGS_TABS = [
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
 
+/**
+ * Discord (D-186): what plays in Digitify on the person's Discord profile, off unless turned on.
+ * Digitify only talks to the Discord app on this computer; nothing when Discord isn't open.
+ */
+function DiscordPanel() {
+  const { preferences, update } = usePreferences();
+  const available = useQuery({ queryKey: ["discord-available"], queryFn: api.discordAvailable, staleTime: Infinity });
+  const discord = preferences.discord;
+  const set = (next: Partial<typeof discord>) => update((c) => ({ discord: { ...c.discord, ...next } }));
+  if (available.data === false) return null;
+  return (
+    <section className="panel">
+      <h2>Discord</h2>
+      <Setting
+        title="Show what's playing on Discord"
+        text="Your Discord profile shows the song or video playing in Digitify, for your friends to see, as other apps do. Digitify only tells the Discord app on this computer: nothing goes online from Digitify, and nothing shows while Discord is closed, while paused, or for online media."
+      >
+        <Switch checked={discord.enabled} label="Show what's playing on Discord" onChange={(enabled) => set({ enabled })} />
+      </Setting>
+      <Setting title="Share" text={discord.share === "all" ? "Songs, and the movies, episodes and videos you watch." : "Only the songs you listen to."}>
+        <div className="segmented" role="group" aria-label="What Discord shows">
+          <button type="button" aria-pressed={discord.share === "music"} disabled={!discord.enabled} onClick={() => set({ share: "music" })}>
+            Music
+          </button>
+          <button type="button" aria-pressed={discord.share === "all"} disabled={!discord.enabled} onClick={() => set({ share: "all" })}>
+            Music and videos
+          </button>
+        </div>
+      </Setting>
+      <Setting title="Hide titles" text={discord.hideTitles ? "Discord only says you're listening to or watching something in Digitify." : "Discord shows the title, and who it's by or which episode."}>
+        <Switch checked={discord.hideTitles} label="Hide titles" onChange={(hideTitles) => set({ hideTitles })} />
+      </Setting>
+    </section>
+  );
+}
+
 export function SettingsPage() {
   const search = useSearch({ from: "/settings" });
   const navigate = useNavigate();
@@ -311,6 +347,7 @@ export function SettingsPage() {
                 <Switch checked={preferences.whatsNew.show} label="Show what's new after updates" onChange={(show) => update((c) => ({ whatsNew: { ...c.whatsNew, show } }))} />
               </Setting>
             </section>
+            <DiscordPanel />
           </>
         )}
         {tab === "library" && (

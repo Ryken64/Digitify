@@ -1034,9 +1034,7 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
   display: grid;
   gap: 12px;
 }
-.now-meta .icon-btn[aria-pressed="true"],
-.track-row .icon-btn[aria-pressed="true"],
-.now-controls .icon-btn[aria-pressed="true"] {
+.track-row .icon-btn[aria-pressed="true"] {
   color: var(--accent-text);
 }
 .now-queue-head {
@@ -1058,11 +1056,6 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
 .music-page {
   padding: 16px 40px 40px;
 }
-.music-sub {
-  margin: 10px 0;
-  font-size: 22px;
-  font-weight: 900;
-}
 .track-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1076,7 +1069,9 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
 }
 .track-row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 140px) 56px 36px 36px;
+  /* The number, the cover (D-185), the title and artist, the genre, the time and the buttons. */
+  grid-template-columns: 44px var(--cover-cell) minmax(0, 1fr) minmax(0, 140px) 56px 36px 36px;
+  --cover-cell: calc(var(--row, 46px) - 10px);
   align-items: center;
   gap: 8px;
   /* Music's tabs size their rows with the Size slider (D-184). */
@@ -1086,6 +1081,24 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
 }
 .track-row:hover {
   background: var(--field);
+}
+.track-cover {
+  display: block;
+  width: var(--cover-cell);
+  height: var(--cover-cell);
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--field);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.track-cover > * {
+  width: 100%;
+  height: 100%;
+}
+.track-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .track-row.playing {
   background: var(--accent-soft);
@@ -1141,57 +1154,6 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
 .track-time {
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-/* Artists and playlists scroll on their own (D-183): the view is the window's height, so a long
-   list would otherwise run off its bottom. */
-.artist-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 170px), 1fr));
-  align-content: start;
-  gap: 14px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px 4px 24px;
-}
-.artist-card {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 16px 12px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  text-align: center;
-  box-shadow: var(--raise-sm);
-  cursor: pointer;
-}
-.artist-card:hover {
-  border-color: var(--accent-edge);
-}
-.artist-card span:last-child {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.artist-avatar {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--gel);
-  color: var(--accent-ink);
-  font-size: 26px;
-  font-weight: 900;
-}
-.playlist-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
 }
 
 /* Discs (Phase 4, D-022): drives, what's in them, and the notice when one is inserted. */

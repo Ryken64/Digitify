@@ -1,4 +1,4 @@
-import { BookOpen, BookOpenText, Clapperboard, Image, ImagePlay, Music, PanelsTopLeft, Tv, Video } from "lucide-react";
+import { BookOpen, BookOpenText, Clapperboard, Image, ImagePlay, Music, PanelsTopLeft, Tv, Video, Cloud } from "lucide-react";
 
 /** The service an item was added from by link (D-029): its key for the colored border, and a tag. */
 export function sourceKey(service: string | null | undefined): "youtube" | "youtube-music" | "spotify" | "soundcloud" | undefined {
@@ -77,12 +77,15 @@ export function FilmTag({ item }: { item: { category?: string | null; kind?: str
 }
 
 /** The service's name on a cover, in its color. */
-export function SourceTag({ service }: { service: string | null | undefined }) {
+export function SourceTag({ service, online = false }: { service: string | null | undefined; online?: boolean }) {
   const key = sourceKey(service);
-  if (!key) return null;
+  if (!key && !online) return null;
+  // Online (D-185): the cloud inside the tag that says where it's from, at the top left where the
+  // other kind tags are (it was a cloud of its own at the top right, the service at the bottom).
   return (
-    <span className="source-tag" data-source={key}>
-      {service}
+    <span className="source-tag" data-source={key ?? "web"} title={online ? `Online: plays in ${service ?? "its site"}'s player and needs a connection` : undefined}>
+      {online && <Cloud size={12} strokeWidth={2.8} aria-label="Online" />}
+      {service ?? "Online"}
     </span>
   );
 }

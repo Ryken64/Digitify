@@ -688,6 +688,18 @@
 :root[data-look="minimal"] .round-btn:hover {
   background: var(--surface-hover);
 }
+/* Home's Add keeps the accent, flat, as the minimal look's primary buttons (D-185). */
+:root[data-look="minimal"] .round-btn.round-btn-primary {
+  border-color: var(--accent);
+  background: var(--gel);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+:root[data-look="minimal"] .round-btn.round-btn-primary:hover {
+  background: var(--gel);
+  filter: brightness(1.1);
+  box-shadow: none;
+}
 :root[data-look="minimal"] .tile-screen,
 :root[data-look="minimal"] .tile-cover {
   box-shadow: var(--cover-shadow);

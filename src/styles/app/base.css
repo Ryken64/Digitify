@@ -467,3 +467,35 @@ input[type="radio"],
 input[type="checkbox"] {
   accent-color: var(--accent-bright);
 }
+
+/* A few covers as a mosaic (D-185, D-187), wherever collections, playlists and artists show theirs
+   (Library, Arcade, Big Picture): one fills it, two side by side, three as one tall and two stacked,
+   four in a grid; each cut to its cell, so a framed one's zoom stays inside it. Each place adds its
+   own size, corners and spacing. */
+.mosaic {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.mosaic.n1 .mosaic-cell {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.mosaic.n2 .mosaic-cell,
+.mosaic.n3 .mosaic-cell:first-child {
+  grid-row: 1 / -1;
+}
+.mosaic-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.mosaic-cell > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

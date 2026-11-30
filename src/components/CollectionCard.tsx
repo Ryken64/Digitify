@@ -1,13 +1,15 @@
 import type { CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Folder } from "lucide-react";
+import { Check, Folder, ListMusic, Mic2 } from "lucide-react";
+import { PlaylistQuick } from "../features/music/PlaylistQuick";
+import { CollectionQuick } from "../features/organize/CollectionPage";
 import { useSelectable } from "../lib/selection";
 import type { Collection, ItemCard } from "../lib/api";
-import { Collage } from "./Collage";
+import { CoverMosaic } from "./Collage";
 
 /**
- * A collection shown among a view's items (D-030): first in "All", alone in "Collections", as wide
- * as a horizontal video. It stands in a view's list as an `ItemCard` with `collection` set (and a
+ * A collection shown among a view's items (D-030): first in "All", alone in "Collections", square
+ * as a playlist's (D-185). It stands in a view's list as an `ItemCard` with `collection` set (and a
  * negative id), so every layout can place it like any cover.
  */
 export function collectionCard(collection: Collection, category: string): ItemCard {
@@ -26,7 +28,7 @@ export function collectionCard(collection: Collection, category: string): ItemCa
     hasDigital: false,
     missing: false,
     progress: null,
-    coverShape: "landscape",
+    coverShape: "square",
     online: false,
     source: null,
     discFormat: null,
@@ -34,25 +36,39 @@ export function collectionCard(collection: Collection, category: string): ItemCa
   };
 }
 
+/** A playlist's or an artist's kind (D-185), or none for a collection. */
+const setOf = (item: ItemCard) => item.collection?.set ?? null;
+/** Collections, playlists and artists are square (D-185), as Arcade's collections; collections were horizontal (D-030). */
+const shapeOf = (_item: ItemCard) => ({ shape: "square", aspect: 1 });
+const labelOf = (item: ItemCard) => (setOf(item)?.kind === "playlist" ? "Playlist" : setOf(item)?.kind === "artist" ? "Artist" : "Collection");
+
 function Art({ item }: { item: ItemCard }) {
   const c = item.collection!;
+  const set = setOf(item);
+  const Icon = set?.kind === "playlist" ? ListMusic : set?.kind === "artist" ? Mic2 : Folder;
   return (
-    <span className={`collection-art screen-${c.id % 5}`}>
+    <span className={`collection-art${set ? " music-set-art" : ""} screen-${Math.abs(c.id) % 5}`}>
       {c.covers.length > 0 ? (
-        <Collage covers={c.covers} />
+        <CoverMosaic covers={c.covers} />
       ) : (
         <span className="collection-empty">
-          <Folder size={34} strokeWidth={2.2} aria-hidden />
+          <Icon size={34} strokeWidth={2.2} aria-hidden />
         </span>
       )}
       <span className="collection-badge">
-        <Folder size={13} strokeWidth={2.6} aria-hidden /> Collection
+        <Icon size={13} strokeWidth={2.6} aria-hidden /> {labelOf(item)}
       </span>
     </span>
   );
 }
 
-const to = (item: ItemCard) => ({ to: "/library/$scope" as const, params: { scope: item.category }, search: { tab: "collections", collection: item.collection!.id } });
+const to = (item: ItemCard) => {
+  const set = setOf(item);
+  // A playlist or an artist opens its page in Music (D-185); a collection, its own.
+  if (set?.kind === "playlist") return { to: "/library/$scope" as const, params: { scope: item.category }, search: { tab: "playlists", playlist: Number(set.key) } };
+  if (set?.kind === "artist") return { to: "/library/$scope" as const, params: { scope: item.category }, search: { tab: "artists", artist: set.key } };
+  return { to: "/library/$scope" as const, params: { scope: item.category }, search: { tab: "collections", collection: item.collection!.id } };
+};
 
 /** The tick on a selected collection, like an item's (D-036). */
 function Tick({ selecting, checked }: { selecting: boolean; checked: boolean }) {
@@ -69,9 +85,13 @@ export function CollectionCard({ item, width, index }: { item: ItemCard; width?:
   const { selecting, checked, props } = useSelectable(item.id, index);
   return (
     <Link {...to(item)} className="card collection-card" style={width ? { width } : undefined} data-blip {...props}>
-      <div className="card-art" data-shape="landscape" data-vt={`c${item.collection!.id}`} style={{ aspectRatio: 16 / 9, position: "relative" }}>
+      <div className="card-art" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
+        {/* A playlist's ⋯, as a song's (D-185). */}
+        {setOf(item)?.kind === "playlist" && !selecting && <PlaylistQuick id={Number(setOf(item)!.key)} />}
+        {/* A collection's ⋯, as a playlist's (D-185). */}
+        {!setOf(item) && !selecting && <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} />}
       </div>
       <div className="card-title">{item.title}</div>
       <div className="card-sub">{item.subtitle}</div>
@@ -84,7 +104,7 @@ export function CollectionRowItem({ item, top, index }: { item: ItemCard; top: n
   const { selecting, checked, props } = useSelectable(item.id, index);
   return (
     <Link {...to(item)} className="list-row collection-list-row" style={{ top, height: 54 }} {...props}>
-      <span className="thumb" data-shape="landscape" data-vt={`c${item.collection!.id}`} style={{ position: "relative" }}>
+      <span className="thumb" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
       </span>
@@ -92,7 +112,7 @@ export function CollectionRowItem({ item, top, index }: { item: ItemCard; top: n
       <span className="cell">{item.subtitle}</span>
       <span className="cell" />
       <span className="cell" />
-      <span className="cell">Collection</span>
+      <span className="cell">{labelOf(item)}</span>
     </Link>
   );
 }
@@ -102,7 +122,7 @@ export function CollectionShelfItem({ item, height, index }: { item: ItemCard; h
   const { selecting, checked, props } = useSelectable(item.id, index);
   return (
     <Link {...to(item)} className="shelf-item" title={item.title} data-blip {...props}>
-      <div className="shelf-cover collection-shelf" data-shape="landscape" data-vt={`c${item.collection!.id}`} style={{ width: height * (16 / 9), aspectRatio: 16 / 9, position: "relative" }}>
+      <div className="shelf-cover collection-shelf" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ width: height * shapeOf(item).aspect, aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
       </div>
@@ -115,7 +135,7 @@ export function CollectionDetailRow({ item, top, height, index }: { item: ItemCa
   const { selecting, checked, props } = useSelectable(item.id, index);
   return (
     <Link {...to(item)} className="detail-row" style={{ top, height }} data-blip {...props}>
-      <div className="detail-cover" data-shape="landscape" data-vt={`c${item.collection!.id}`} style={{ height: height - 26, aspectRatio: 16 / 9, position: "relative" }}>
+      <div className="detail-cover" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ height: height - 26, aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
       </div>
@@ -124,7 +144,7 @@ export function CollectionDetailRow({ item, top, height, index }: { item: ItemCa
           <strong>{item.title}</strong>
         </div>
         <div className="detail-facts">
-          <span className="chip">Collection</span>
+          <span className="chip">{labelOf(item)}</span>
           <span className="detail-fact">{item.subtitle}</span>
         </div>
       </div>
@@ -139,7 +159,7 @@ export function CollectionCarouselItem({ item, front, style, onPick }: { item: I
       {...to(item)}
       className={`carousel-item collection-carousel${front ? " front" : ""}`}
       data-vt={`c${item.collection!.id}`}
-      data-shape="landscape"
+      data-shape={shapeOf(item).shape}
       style={style}
       title={item.title}
       draggable={false}

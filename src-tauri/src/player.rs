@@ -62,17 +62,6 @@ struct Session {
     commands: mpsc::UnboundedSender<String>,
 }
 
-/// Opens any file in the player (the Phase 0 video lab only; library videos use `watch_open`).
-#[tauri::command]
-pub async fn player_open(
-    app: AppHandle,
-    window: WebviewWindow,
-    state: State<'_, PlayerState>,
-    path: String,
-) -> AppResult<()> {
-    start(&app, &window, &state, Path::new(&path), 0.0, 100.0).await
-}
-
 /// Starts mpv on `path` under the WebView, `start` seconds in, at `volume` (0–100). Subtitles next
 /// to the video whose names contain its name load with it.
 pub async fn start(app: &AppHandle, window: &WebviewWindow, state: &PlayerState, path: &Path, start: f64, volume: f64) -> AppResult<()> {

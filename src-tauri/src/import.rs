@@ -877,7 +877,7 @@ fn save(library: &Library, draft: Draft, mode: ImportMode, category_id: i64, cat
         let item = insert(conn, &draft, &stored, category_id, art.as_ref())?;
         if !draft.album.is_empty() {
             let album = ensure_album(conn, category_id, &draft.album)?;
-            conn.execute("UPDATE items SET collection_id = ?2 WHERE id = ?1", params![item, album])?;
+            conn.execute("INSERT OR IGNORE INTO item_collections (item_id, collection_id) VALUES (?1, ?2)", params![item, album])?;
         }
         Ok(item)
     });

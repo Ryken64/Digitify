@@ -27,7 +27,7 @@ export function useHomeGames() {
     .filter((g) => g.coverKey)
     .sort((a, b) => (b.lastPlayedAt ?? b.addedAt).localeCompare(a.lastPlayedAt ?? a.addedAt))
     .slice(0, 15)
-    .map((g) => ({ key: g.coverKey!, color: g.coverColor, handler: "book", box: gameAspect(g) }));
+    .map((g) => ({ key: g.coverKey!, color: g.coverColor, handler: "book", box: gameAspect(g), view: g.coverView }));
   return { count: list.length, recent, favorites, featured, covers, starting, running: status.data?.running ?? null, loaded: games.isSuccess };
 }
 
@@ -53,7 +53,10 @@ export function GameCard({ game, running, onPlay }: { game: ArcadeGame; running:
         <strong>
           <Marquee hover text={game.title} />
         </strong>
-        <span>{game.playSeconds > 0 ? `${consoleOf(game)} · ${playTime(game.playSeconds)}${when ? ` · ${when}` : ""}` : consoleOf(game)}</span>
+        {/* Slides on hover when it doesn't fit, as in Arcade (D-185). */}
+        <span className="arcade-tile-sub">
+          <Marquee hover text={game.playSeconds > 0 ? `${consoleOf(game)} · ${playTime(game.playSeconds)}${when ? ` · ${when}` : ""}` : consoleOf(game)} />
+        </span>
       </div>
     </div>
   );

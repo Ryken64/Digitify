@@ -22,7 +22,8 @@ const NO_VIEW: PictureView = { rotate: 0, flipH: false, flipV: false };
 function useNeighbors(item: ItemDetail | undefined) {
   const params = useMemo<Omit<QueryParams, "offset" | "limit"> | null>(() => {
     if (!item) return null;
-    const album = item.collectionPath.at(-1)?.id ?? null;
+    // In several albums (D-185), the first steps through.
+    const album = item.collections[0]?.id ?? null;
     return { category: item.category, collection: album, sort: "takenDesc" };
   }, [item]);
   return useQuery({
@@ -75,7 +76,7 @@ export function PictureViewerPage() {
   const prevId = index > 0 ? ids[index - 1] : null;
   const nextId = index >= 0 && index < ids.length - 1 ? ids[index + 1] : null;
   const view = viewOf(item.data);
-  const album = item.data?.collectionPath.at(-1) ?? null;
+  const album = item.data?.collections[0] ?? null;
 
   const close = useCallback(() => {
     if (window.history.length > 1) window.history.back();
@@ -438,7 +439,7 @@ function InfoPanel({ item, meta }: { item: ItemDetail; meta: Record<string, unkn
     ["Size", width && height ? `${width} × ${height} (${((width * height) / 1e6).toFixed(1)} MP)` : null],
     ["File", file ? `${file.path.split(/[\\/]/).pop()}${file.size ? ` · ${formatBytes(file.size)}` : ""}` : null],
     ["Location", location?.lat != null && location.lon != null ? `${location.lat.toFixed(5)}, ${location.lon.toFixed(5)}` : null],
-    ["Album", item.collectionPath.map((c) => c.name).join(" › ") || null],
+    [item.collections.length > 1 ? "Albums" : "Album", item.collections.map((c) => c.name).join(", ") || null],
     ["Added", new Date(item.addedAt).toLocaleDateString(undefined, { dateStyle: "medium" })],
   ];
   return (

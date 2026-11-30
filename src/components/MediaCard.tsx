@@ -2,10 +2,11 @@ import { memo } from "react";
 import { Marquee } from "./Marquee";
 import { Link } from "@tanstack/react-router";
 import { itemPath } from "../lib/routes";
-import { Check, Cloud, FileWarning, Star } from "lucide-react";
+import { Check, FileWarning, Heart } from "lucide-react";
 import type { ItemCard } from "../lib/api";
 import { useSelectable } from "../lib/selection";
 import { Cover } from "./common";
+import { ItemQuickMenu } from "./ItemQuick";
 import { useCoverShape } from "../lib/preferences";
 import { FilmTag, FormatTag, SourceTag, sourceProps } from "./SourceTag";
 import { CoverPreview } from "./CoverPreview";
@@ -19,7 +20,16 @@ export function caseBand(item: ItemCard): "bluray" | "dvd" | null {
 /** Finished: watched, read or marked so (D-178). */
 export const isFinished = (item: { progress?: number | null; completed?: boolean }) => !!item.completed || (item.progress ?? 0) >= 0.999;
 
-/** The small check on a finished item's cover, bottom right, in the progress bar's color (D-178). */
+/** A favorite's heart (D-185): Arcade's mark, at the cover's bottom right, the same in the whole library. */
+export function FavMark() {
+  return (
+    <span className="arcade-fav lib-fav" title="Favorite">
+      <Heart size={13} fill="currentColor" strokeWidth={2.4} aria-label="Favorite" />
+    </span>
+  );
+}
+
+/** The small check on a finished item's cover, bottom left (the heart has the right, D-185), in the progress bar's color (D-178). */
 export function DoneBadge({ size = 13 }: { size?: number }) {
   return (
     <span className="done-badge" title="Finished" aria-label="Finished">
@@ -65,24 +75,10 @@ export function MissingMark() {
 export function CoverMarks({ item }: { item: ItemCard }) {
   return (
     <>
-      <SourceTag service={item.source} />
+      <SourceTag service={item.source} online={item.online} />
       <FilmTag item={item} />
-      <FormatTag item={item} />
-      {(item.isFavorite || item.online) && (
-        <div className="card-badges">
-          
-          {item.online && (
-            <span className="online-badge" title="Online: plays in its service's player and needs a connection" aria-label="Online">
-              <Cloud size={13} strokeWidth={2.6} />
-            </span>
-          )}
-          {item.isFavorite && (
-            <span className="fav" aria-label="Favorite">
-              <Star size={14} fill="currentColor" strokeWidth={0} />
-            </span>
-          )}
-        </div>
-      )}
+      {!item.online && <FormatTag item={item} />}
+      {item.isFavorite && <FavMark />}
       <ProgressMark item={item} />
       {item.missing && <MissingMark />}
     </>
@@ -100,27 +96,16 @@ export const MediaCard = memo(function MediaCard({ item, width, index, transitio
       <div className="card-art" data-shape={shape} data-vt={transitionId} style={{ aspectRatio: aspect }} {...sourceProps(item.source)}>
         <Cover item={item} />
         <CoverPreview item={item} />
-        <SourceTag service={item.source} />
+        {/* Online: where it's from, with the cloud, at the top left as the kind tags are (D-185). */}
+        <SourceTag service={item.source} online={item.online} />
         <FilmTag item={item} />
-        <FormatTag item={item} />
+        {!item.online && <FormatTag item={item} />}
         {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}
-        {(item.isFavorite || item.online) && (
-          <div className="card-badges" style={band ? { top: 28 } : undefined}>
-            
-            {item.online && (
-              <span className="online-badge" title="Online: plays in its service's player and needs a connection" aria-label="Online">
-                <Cloud size={13} strokeWidth={2.6} />
-              </span>
-            )}
-            {item.isFavorite && (
-              <span className="fav" aria-label="Favorite">
-                <Star size={14} fill="currentColor" strokeWidth={0} />
-              </span>
-            )}
-          </div>
-        )}
+        {item.isFavorite && <FavMark />}
         <ProgressMark item={item} />
         {item.missing && <MissingMark />}
+        {/* What fits the item, from its ⋯ (D-185), as a game's; not while selecting. */}
+        {!selecting && <ItemQuickMenu item={item} />}
         {selecting && (
           <span className={`card-check${checked ? " on" : ""}`} aria-hidden>
             {checked && <Check size={16} strokeWidth={3.2} />}
@@ -131,7 +116,8 @@ export const MediaCard = memo(function MediaCard({ item, width, index, transitio
         <Marquee hover text={item.title} />
       </div>
       {/* Always one line, so cards with and without a year line up. */}
-      <div className="card-sub">{subtitle || "\u00a0"}</div>
+      {/* When it doesn't fit (all the artists, the year), it slides on hover as the title does (D-185). */}
+      <div className="card-sub">{subtitle ? <Marquee hover text={subtitle} /> : "\u00a0"}</div>
     </Link>
   );
 });

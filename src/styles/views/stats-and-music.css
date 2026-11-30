@@ -413,11 +413,7 @@ html.reordering * {
 
 /* Playlist tracks have a handle in front. */
 .track-row.reorderable {
-  grid-template-columns: 26px 44px minmax(0, 1fr) minmax(0, 140px) 56px 36px 36px;
-  background: var(--panel);
-}
-.track-row.reorderable:hover {
-  background: var(--field);
+  grid-template-columns: 26px 44px var(--cover-cell) minmax(0, 1fr) minmax(0, 140px) 56px 36px 36px;
 }
 
 /* ---------------------------------------------------------------- Arrange (custom order) */
@@ -492,41 +488,24 @@ html.reordering * {
   font-weight: 800;
 }
 
-/* ---------------------------------------------------------------- playlists */
+/* ---------------------------------------------------------------- artists and playlists (D-185) */
 
-.playlist-card {
-  position: relative;
-  padding: 0;
-  cursor: default;
+.music-set-art {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.045) 0 1.5px, transparent 1.5px 6px),
+    var(--screen, var(--screen-5));
 }
-.playlist-open {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 16px 12px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+/* An artist's or a playlist's Back and name lead its bar, as Recently played's Play does. */
+.track-lead {
+  max-width: 320px;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.playlist-menu {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-.playlist-rename {
-  margin: -6px 12px 12px;
-  width: calc(100% - 24px);
-}
-.playlist-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px 12px;
+.track-lead-input {
+  width: 240px;
 }
 .add-music-head {
   display: flex;
@@ -547,6 +526,10 @@ html.reordering * {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--field);
+}
+.add-music-cover {
+  --cover-cell: 40px;
+  flex: none;
 }
 .add-music-row {
   display: flex;

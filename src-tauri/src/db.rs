@@ -47,6 +47,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0034_fixed_categories.sql"),
     include_str!("../migrations/0035_books_together.sql"),
     include_str!("../migrations/0036_cover_views.sql"),
+    include_str!("../migrations/0037_item_collections.sql"),
 ];
 
 pub struct Database {
@@ -189,7 +190,7 @@ mod tests {
             conn.execute("INSERT INTO versions (item_id, kind, format, is_primary) VALUES (?1, 'digital', 'pdf', 1)", [item]).unwrap();
             let version = conn.last_insert_rowid();
             conn.execute("INSERT INTO files (version_id, position, path, storage, size, status) VALUES (?1, 0, ?2, 'referenced', 1, 'ok')", rusqlite::params![version, format!("C:/{title}.pdf")]).unwrap();
-            crate::library::reindex(&conn, item).unwrap();
+            crate::library::reindex_before_d185(&conn, item).unwrap();
         }
         let builtin: i64 = conn.query_row("SELECT count(*) FROM categories WHERE is_builtin = 1", [], |r| r.get(0)).unwrap();
 
@@ -203,5 +204,40 @@ mod tests {
         assert_eq!(count("SELECT count(*) FROM collections"), 0);
         assert_eq!(count("SELECT count(*) FROM items_fts WHERE items_fts MATCH 'Pancakes'"), 0);
         assert_eq!(count("SELECT count(*) FROM items_fts WHERE items_fts MATCH 'Book'"), 1);
+    }
+
+    /// D-185: an item's collection moves to the new table (where it can have several), and online
+    /// media leaves the collections and playlists it was in.
+    #[test]
+    fn collections_get_their_own_table_without_online_media() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for (index, sql) in MIGRATIONS[..36].iter().enumerate() {
+            conn.execute_batch(sql).unwrap();
+            crate::reshape::after(&conn, index as i64 + 1).unwrap();
+        }
+        let videos: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'videos'", [], |r| r.get(0)).unwrap();
+        conn.execute("INSERT INTO collections (id, category_id, name, sort_name) VALUES (7, ?1, 'Trips', 'trips')", [videos]).unwrap();
+        for (id, title) in [(1, "Mine"), (2, "A link"), (3, "Loose")] {
+            conn.execute("INSERT INTO items (id, category_id, title, sort_title, collection_id) VALUES (?1, ?2, ?3, ?3, CASE WHEN ?1 < 3 THEN 7 END)", rusqlite::params![id, videos, title]).unwrap();
+        }
+        conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (2, 'youtube', 'YouTube', 'video', 'x', 'https://example.com')", []).unwrap();
+        conn.execute("INSERT INTO parts (id, item_id, kind, number) VALUES (20, 2, 'track', 1)", []).unwrap();
+        conn.execute("INSERT INTO playlists (id, name) VALUES (1, 'Mix')", []).unwrap();
+        conn.execute("INSERT INTO playlist_tracks (playlist_id, part_id, position) VALUES (1, 20, 1)", []).unwrap();
+
+        conn.execute_batch(MIGRATIONS[36]).unwrap();
+        crate::reshape::after(&conn, 37).unwrap();
+        let members: Vec<(i64, i64)> = conn
+            .prepare("SELECT item_id, collection_id FROM item_collections ORDER BY item_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(members, [(1, 7)], "the item of one's own keeps its collection; the online one leaves it");
+        let count = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT count(*) FROM items WHERE collection_id IS NOT NULL"), 0);
+        assert_eq!(count("SELECT count(*) FROM playlist_tracks"), 0, "online media leaves playlists too");
     }
 }

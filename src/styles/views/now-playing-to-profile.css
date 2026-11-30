@@ -241,12 +241,6 @@
 .now-page-list li:focus-within .now-page-tools {
   opacity: 1;
 }
-.now-empty {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin-top: 12vh;
-}
 @media (max-width: 1250px) {
   .now-stage {
     grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
@@ -758,6 +752,34 @@ a.mini-player-open {
 ::view-transition-new(root) {
   animation-duration: 240ms;
 }
+/* Into or out of the carousel (D-185): the view as a whole, the old one fading back quickly and the
+   new one rising a few pixels into place; nothing stretched, the box not resized on the way. */
+::view-transition-group(library-body) {
+  animation: none;
+}
+::view-transition-old(library-body),
+::view-transition-new(library-body) {
+  height: auto;
+  object-fit: none;
+}
+::view-transition-old(library-body) {
+  animation: vt-body-leave 170ms ease-out both;
+}
+::view-transition-new(library-body) {
+  animation: vt-body-arrive 340ms 90ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vt-body-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes vt-body-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
 
 /* Arcade's badges carry their store's or console's symbol (D-097). */
 .arcade-badge {
@@ -912,10 +934,8 @@ a.mini-player-open {
   text-align: left;
   cursor: pointer;
 }
+/* The shared .mosaic (D-187), square, as a game's collection. */
 .arcade-collage {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
   gap: 3px;
   aspect-ratio: 1;
   overflow: hidden;
@@ -926,31 +946,25 @@ a.mini-player-open {
     transform 0.2s var(--ease),
     box-shadow 0.2s var(--ease);
 }
-.arcade-collage.n1 .arcade-collage-cell {
-  grid-column: 1 / -1;
-  grid-row: 1 / -1;
-}
-.arcade-collage.n2 .arcade-collage-cell,
-.arcade-collage.n3 .arcade-collage-cell:first-child {
-  grid-row: 1 / -1;
-}
-.arcade-collage-cell {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-.arcade-collage-cell > * {
+/* A game's cover fills its cell. */
+.arcade-collage .mosaic-cell > * {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.arcade-collage-cell .arcade-cover-img {
+.arcade-collage .mosaic-cell .arcade-cover-img {
   object-fit: cover;
 }
-.arcade-collage-cell .arcade-cover-console {
+.arcade-collage .mosaic-cell .arcade-cover-console {
   display: none;
+}
+/* Its kind at the top left, as on Library's collections (D-185). */
+.arcade-collection-tag.favorites {
+  color: #ff7a93;
+}
+.arcade-collection-tag.completed {
+  color: #4ade80;
 }
 .arcade-collage-empty {
   display: grid;
@@ -989,13 +1003,7 @@ a.mini-player-open {
   font-size: 13px;
   font-weight: 700;
 }
-.arcade-collection-more {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  opacity: 0;
-  transition: opacity 0.15s var(--ease);
-}
+/* A collection's ⋯ is a game's (.arcade-quick-button, D-185), shown when its card is pointed at. */
 .arcade-collection-card:hover .arcade-collection-more,
 .arcade-collection-more:focus-visible,
 .arcade-collection-more[data-state="open"] {
@@ -1125,9 +1133,6 @@ a.mini-player-open {
   align-items: flex-start;
   gap: 2px;
 }
-.arcade-collections-back {
-  margin: 0 0 12px;
-}
 .arcade-collections-hint {
   margin: -8px 0 18px;
 }
@@ -1241,9 +1246,7 @@ a.mini-player-open {
   transition: opacity 160ms var(--ease);
 }
 .arcade-tile:hover .arcade-fav,
-.arcade-tile:hover .arcade-completed,
-.arcade-tile:has(.arcade-play:focus-visible) .arcade-fav,
-.arcade-tile:has(.arcade-play:focus-visible) .arcade-completed {
+.arcade-tile:hover .arcade-completed {
   opacity: 0;
 }
 .bp-tile-art .arcade-completed,
@@ -2279,11 +2282,6 @@ a.mini-player-open {
 .featured-link:hover .featured-cover {
   transform: translateY(-4px) rotate(-1deg);
 }
-.featured-link .featured-cover .card-badges {
-  left: 8px;
-  right: 8px;
-  top: 8px;
-}
 
 /* Home Shortcuts' covers pop out of their card on hover or selection (D-184), in Big Picture too:
    the card clips them while they rest, and lets them rise above its top and past its sides when
@@ -2462,26 +2460,45 @@ a.mini-player-open {
 .arcade-collections-toolbar {
   min-height: 40px;
 }
+/* As tall as the games' toolbar (D-185), so what's under it (Playing…, a notice) stands where it
+   does over all the games; the Back's own margin had added 14 px. */
+.arcade-collections-toolbar .arcade-collection-back {
+  align-self: center;
+  margin-bottom: 0;
+}
 .arcade-collections .arcade-collections-head {
   margin-top: 0;
+  margin-bottom: 16px;
 }
 .arcade-collection-bar .arcade-collection-back {
   align-self: center;
   margin: 0;
 }
 /* New collection's menu: each kind with what it is. */
+.new-collection-menu {
+  display: grid;
+  gap: 4px;
+}
+/* Each kind with room around it (D-185): they ran into each other. */
 .new-collection-menu .menu-item {
   align-items: flex-start;
+  gap: 12px;
   max-width: 340px;
+  padding: 10px 12px;
+}
+.new-collection-menu .menu-item > svg {
+  flex: none;
+  margin-top: 2px;
 }
 .new-collection-menu .menu-item > span {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 .new-collection-menu small {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
   white-space: normal;
 }
 /* A cover framed as adjusted (D-184): the box clips the zoomed picture. */
@@ -2595,4 +2612,72 @@ a.mini-player-open {
   flex: 0 1 auto;
   min-width: 0;
   text-overflow: clip;
+}
+
+/* A library cover's ⋯ (D-185), as a game's: at its top right on hover, on keyboard focus or while
+   its menu is open; the favorite and online marks there make way. */
+.card-art .item-quick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+.card:hover .item-quick,
+.card:has(:focus-visible) .item-quick,
+.card:focus-visible .item-quick,
+.item-quick:has([data-state="open"]) {
+  opacity: 1;
+}
+.item-quick-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(10, 16, 28, 0.72);
+  color: #fff;
+  cursor: pointer;
+  transition: background 160ms var(--ease);
+}
+.item-quick-button:hover,
+.item-quick-button[data-state="open"] {
+  background: var(--accent);
+}
+
+/* The library's marks as Arcade's (D-185): a favorite's heart at the cover's bottom right, the
+   finished check at its bottom left, and an online item's service, with its cloud, at its top left
+   among the kind tags. */
+.card-art .lib-fav,
+.hero-cover .lib-fav,
+.detail-cover .lib-fav,
+.carousel-item .lib-fav,
+.bp-featured-art .lib-fav {
+  z-index: 3;
+}
+.card-art:has(.lib-fav) .card-progress {
+  right: 38px;
+}
+.source-tag {
+  top: 8px;
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.source-tag[data-source="web"] {
+  background: rgba(10, 16, 24, 0.78);
+}
+.library-view.selecting .card-art > .source-tag {
+  left: 42px;
+}
+
+/* Music's own tabs (Recently played, Favorites, an open playlist or artist) at the very place the
+   library's views have them (D-185): the music page is a flex column, so the header's 18 px and the
+   bar's 6 px added up there (24) while they overlapped in the library (18); the bar sat 6 px lower. */
+.music-page .toolbar.arcade-toolbar {
+  margin-top: 0;
 }

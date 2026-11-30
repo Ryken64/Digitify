@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api, errorText, type QueueEntry, type Track } from "../api";
 import { useAmbientHold } from "../ambient/AmbientProvider";
@@ -133,6 +133,32 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   }, [playback.volume, playback.volumeKnown, playback.idle, playback.playlist.length, update]);
 
   const queue = useMemo(() => playback.playlist.map((path) => tracks.get(path)).filter((t): t is Track => !!t), [playback.playlist, tracks]);
+
+  // The queued songs as the library has them now (D-185): an edit while they play (a new name,
+  // artist, cover or its framing) shows in the players at once. Under "tracks", which every
+  // change to the library refreshes; the queue's own copies were taken when it started.
+  const queuedIds = useMemo(() => [...new Set([...tracks.values()].map((t) => t.id))].sort((a, b) => a - b), [tracks]);
+  const fresh = useQuery({
+    queryKey: ["tracks", "queued", queuedIds],
+    queryFn: () => api.musicTracks({ ids: queuedIds }),
+    enabled: queuedIds.length > 0,
+  });
+  useEffect(() => {
+    if (!fresh.data?.length) return;
+    const byId = new Map(fresh.data.map((t) => [t.id, t]));
+    setTracks((current) => {
+      let changed = false;
+      const next = new Map(current);
+      for (const [path, old] of current) {
+        const now = byId.get(old.id);
+        if (now && JSON.stringify(now) !== JSON.stringify(old)) {
+          next.set(path, now);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [fresh.data]);
 
   // Songs removed from the library leave the queue (D-183); an empty queue stops.
   useEffect(() => {

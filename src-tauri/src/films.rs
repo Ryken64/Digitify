@@ -102,6 +102,7 @@ pub fn to_films(conn: &mut Connection, request: &ToFilms) -> AppResult<Vec<i64>>
                     &format!("UPDATE items SET category_id = ?2, collection_id = NULL, metadata = json_remove(metadata, '$.coverShape'), updated_at = {NOW} WHERE id = ?1"),
                     params![id, films],
                 )?;
+                tx.execute("DELETE FROM item_collections WHERE item_id = ?1", [id])?;
                 reindex(&tx, *id)?;
             }
             request.ids.clone()

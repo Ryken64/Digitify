@@ -70,24 +70,44 @@ pub fn upsert_person(conn: &Connection, name: &str) -> rusqlite::Result<i64> {
     )
 }
 
-/// Rebuilds an item's full-text entry: title, people, category, the collections it sits in,
+/// Rebuilds an item's full-text entry: title, people, category, the collections it's in,
 /// series/album, genre and part titles (so tracks and chapters are searchable). The index's `tags`
 /// column stays, empty: Tags are gone (D-092).
 pub fn reindex(conn: &Connection, item_id: i64) -> rusqlite::Result<()> {
+    reindex_with(
+        conn,
+        item_id,
+        "(SELECT group_concat(k.name, ' ') FROM item_collections ic JOIN collections k ON k.id = ic.collection_id WHERE ic.item_id = i.id)",
+    )
+}
+
+/// The same for the steps that reshape an older library on its way up (`reshape`), before its
+/// collections had their own table (D-185): then an item had one, in `items.collection_id`.
+pub(crate) fn reindex_before_d185(conn: &Connection, item_id: i64) -> rusqlite::Result<()> {
+    reindex_with(
+        conn,
+        item_id,
+        "(WITH RECURSIVE up(id, parent_id, name) AS ( \
+           SELECT id, parent_id, name FROM collections WHERE id = i.collection_id \
+           UNION ALL SELECT k.id, k.parent_id, k.name FROM collections k JOIN up ON k.id = up.parent_id) \
+         SELECT group_concat(name, ' ') FROM up)",
+    )
+}
+
+fn reindex_with(conn: &Connection, item_id: i64, collections: &str) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM items_fts WHERE rowid = ?1", [item_id])?;
     conn.execute(
-        "INSERT INTO items_fts (rowid, title, people, tags, extra) \
-         SELECT i.id, i.title || ' ' || COALESCE(i.subtitle, ''), \
-           COALESCE((SELECT group_concat(p.name, ' ') FROM item_people ip JOIN people p ON p.id = ip.person_id WHERE ip.item_id = i.id), ''), \
-           '', \
-           c.name || ' ' || COALESCE(json_extract(i.metadata, '$.series'), '') || ' ' || \
-           COALESCE(json_extract(i.metadata, '$.album'), '') || ' ' || COALESCE(json_extract(i.metadata, '$.genre'), '') || ' ' || \
-           COALESCE((WITH RECURSIVE up(id, parent_id, name) AS ( \
-               SELECT id, parent_id, name FROM collections WHERE id = i.collection_id \
-               UNION ALL SELECT k.id, k.parent_id, k.name FROM collections k JOIN up ON k.id = up.parent_id) \
-             SELECT group_concat(name, ' ') FROM up), '') || ' ' || \
-           COALESCE((SELECT group_concat(pt.title, ' ') FROM parts pt WHERE pt.item_id = i.id), '') \
-         FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?1",
+        &format!(
+            "INSERT INTO items_fts (rowid, title, people, tags, extra) \
+             SELECT i.id, i.title || ' ' || COALESCE(i.subtitle, ''), \
+               COALESCE((SELECT group_concat(p.name, ' ') FROM item_people ip JOIN people p ON p.id = ip.person_id WHERE ip.item_id = i.id), ''), \
+               '', \
+               c.name || ' ' || COALESCE(json_extract(i.metadata, '$.series'), '') || ' ' || \
+               COALESCE(json_extract(i.metadata, '$.album'), '') || ' ' || COALESCE(json_extract(i.metadata, '$.genre'), '') || ' ' || \
+               COALESCE({collections}, '') || ' ' || \
+               COALESCE((SELECT group_concat(pt.title, ' ') FROM parts pt WHERE pt.item_id = i.id), '') \
+             FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?1"
+        ),
         [item_id],
     )?;
     Ok(())
@@ -122,6 +142,15 @@ macro_rules! item_handler {
         "CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END"
     };
 }
+
+/// SQL: the item `i` is online only (D-028): saved from a link, not downloaded. Such media is
+/// never a favorite, in a playlist or in a collection (D-185). A literal, for `concat!` and `format!`.
+macro_rules! online_only {
+    () => {
+        "EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0)"
+    };
+}
+pub(crate) use online_only;
 
 macro_rules! photo_shape {
     () => {
@@ -352,16 +381,19 @@ pub(crate) const CREATOR_SORT: &str = "(SELECT p.sort_name FROM item_people ip J
 /// episodes); none for books and anything not measured.
 pub(crate) const DURATION_SORT: &str = "coalesce(json_extract(i.metadata, '$.durationSec'),                             (SELECT sum(pd.duration_ms) / 1000.0 FROM parts pd WHERE pd.item_id = i.id))";
 
+// A card's line names everyone in the item's first role (all its artists, all its authors), not
+// only the first of them (D-185).
 const CARD_COLUMNS: &str = concat!("i.id, i.title, \
-    COALESCE((SELECT p.name FROM item_people ip JOIN people p ON p.id = ip.person_id \
-              WHERE ip.item_id = i.id ORDER BY ip.position LIMIT 1), i.subtitle), \
+    COALESCE((SELECT group_concat(name, ', ') FROM (SELECT p.name AS name FROM item_people ip JOIN people p ON p.id = ip.person_id \
+              WHERE ip.item_id = i.id AND ip.role = (SELECT ip2.role FROM item_people ip2 WHERE ip2.item_id = i.id ORDER BY ip2.position LIMIT 1) \
+              ORDER BY ip.position)), i.subtitle), \
     i.year, c.key, ", item_handler!(), ", i.cover_key, i.cover_color, i.is_favorite, \
     (SELECT group_concat(v.format, '|') FROM versions v WHERE v.item_id = i.id AND v.format IS NOT NULL), \
     EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'physical'), \
     EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital'), \
     EXISTS (SELECT 1 FROM files f JOIN versions v ON v.id = f.version_id WHERE v.item_id = i.id AND f.status <> 'ok'), \
     (SELECT pr.fraction FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), \
-    coalesce(json_extract(i.metadata, '$.coverShape'), CASE WHEN c.handler = 'image' THEN ", photo_shape!(), " END),     EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0), \
+    coalesce(json_extract(i.metadata, '$.coverShape'), CASE WHEN c.handler = 'image' THEN ", photo_shape!(), " END),     ", online_only!(), ", \
     (SELECT o.service FROM online_sources o WHERE o.item_id = i.id AND o.provider <> 'web' AND o.downloaded = 0), \
     json_extract(i.metadata, '$.discFormat'),     CASE WHEN c.handler = 'image' THEN ", photo_aspect!(), " END,     json_extract(i.metadata, '$.kind'), \
     coalesce((SELECT pr.completed FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), 0), \
@@ -450,8 +482,9 @@ impl QueryParts {
         if let Some(collection) = params.collection {
             args.push(SqlValue::Integer(collection));
             conditions.push(format!(
-                "i.collection_id IN (WITH RECURSIVE subtree(id) AS (SELECT ?{} UNION ALL \
-                 SELECT c.id FROM collections c JOIN subtree s ON c.parent_id = s.id) SELECT id FROM subtree)",
+                // In that collection (or one inside it); an item can be in several (D-185).
+                "i.id IN (SELECT ic.item_id FROM item_collections ic WHERE ic.collection_id IN (WITH RECURSIVE subtree(id) AS (SELECT ?{} UNION ALL \
+                 SELECT c.id FROM collections c JOIN subtree s ON c.parent_id = s.id) SELECT id FROM subtree))",
                 args.len()
             ));
         }
@@ -480,7 +513,7 @@ impl QueryParts {
         // Digital: files in the library; Online: imported from a link and played online (D-029).
         match params.ownership.as_deref() {
             Some("digital") => conditions.push("EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital')".into()),
-            Some("online") => conditions.push("EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0)".into()),
+            Some("online") => conditions.push(online_only!().into()),
             _ => {}
         }
         let filter = if conditions.is_empty() { String::new() } else { format!(" WHERE {}", conditions.join(" AND ")) };
@@ -520,7 +553,7 @@ impl QueryParts {
             && matches!(params.category.as_deref(), Some("music") | Some("videos"))
             && search.is_none()
             && params.sort.as_deref() != Some("custom");
-        let order = if online_last { format!("EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0), {order}") } else { order };
+        let order = if online_last { format!("{}, {order}", online_only!()) } else { order };
         Self { joins, filter, args, counted, order }
     }
 }
@@ -782,6 +815,8 @@ pub struct TileCover {
     pub aspect: Option<f64>,
     /// A GIF's item, so its picture moves on the tile too (D-183).
     pub gif: Option<i64>,
+    /// How the item's cover is framed (D-184), shown the same on Home's shortcuts (D-185).
+    pub view: Option<CoverView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -811,15 +846,16 @@ const TILE_POOL: i64 = 15;
 
 fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> {
     let cover = |row: &Row<'_>| -> rusqlite::Result<(String, TileCover)> {
-        Ok((row.get(0)?, TileCover { key: row.get(1)?, color: row.get(2)?, handler: row.get(3)?, category: row.get(0)?, cover_shape: row.get(5)?, aspect: row.get(6)?, gif: row.get(7)? }))
+        Ok((row.get(0)?, TileCover { key: row.get(1)?, color: row.get(2)?, handler: row.get(3)?, category: row.get(0)?, cover_shape: row.get(5)?, aspect: row.get(6)?, gif: row.get(7)?, view: CoverView::from_json(row.get(8)?) }))
     };
     let mut tiles: HashMap<String, Vec<TileCover>> = HashMap::new();
     // The categories in the order of their newest cover, for Everything's mix.
     let mut order: Vec<String> = Vec::new();
     let mut stmt = conn.prepare(
         concat!(
-            "SELECT c.key, r.cover_key, r.cover_color, c.handler, r.n, r.shape, r.aspect, r.gif FROM \
+            "SELECT c.key, r.cover_key, r.cover_color, c.handler, r.n, r.shape, r.aspect, r.gif, r.view FROM \
                (SELECT i.category_id, i.cover_key, i.cover_color, i.added_at, i.id, json_extract(i.metadata, '$.coverShape') AS shape, \
+                json_extract(i.metadata, '$.coverView') AS view, \
                 CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END AS gif, ",
             photo_aspect!(),
             " AS aspect, row_number() OVER (PARTITION BY i.category_id ORDER BY i.added_at DESC, i.id DESC) AS n \
@@ -853,7 +889,8 @@ fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> 
         .prepare(concat!(
             "SELECT c.key, i.cover_key, i.cover_color, c.handler, 1, json_extract(i.metadata, '$.coverShape'), ",
             photo_aspect!(),
-            ", CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END \
+            ", CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END, \
+             json_extract(i.metadata, '$.coverView') \
              FROM items i JOIN categories c ON c.id = i.category_id \
              WHERE i.is_favorite = 1 AND i.cover_key IS NOT NULL ORDER BY i.updated_at DESC, i.id DESC LIMIT ?1"
         ))?
@@ -901,7 +938,7 @@ pub fn similar(conn: &Connection, seed: i64, limit: i64) -> AppResult<Vec<i64>> 
     ids(
         conn,
         &format!(
-            "WITH s AS (SELECT id, category_id, collection_id, lower(coalesce(json_extract(metadata, '$.series'), '')) AS series, \
+            "WITH s AS (SELECT id, category_id, lower(coalesce(json_extract(metadata, '$.series'), '')) AS series, \
                lower(coalesce(json_extract(metadata, '$.genre'), '')) AS genre FROM items WHERE id = ?1) \
              SELECT i.id FROM items i, s WHERE i.id <> s.id AND i.category_id = s.category_id \
                AND NOT EXISTS (SELECT 1 FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0 AND pr.completed = 1) \
@@ -909,7 +946,7 @@ pub fn similar(conn: &Connection, seed: i64, limit: i64) -> AppResult<Vec<i64>> 
                (s.series <> '' AND lower(coalesce(json_extract(i.metadata, '$.series'), '')) = s.series) * 4 + \
                (SELECT count(*) FROM item_people a JOIN item_people b ON a.person_id = b.person_id WHERE a.item_id = i.id AND b.item_id = s.id) * 3 + \
                (s.genre <> '' AND lower(coalesce(json_extract(i.metadata, '$.genre'), '')) = s.genre) * 2 + \
-               (s.collection_id IS NOT NULL AND i.collection_id = s.collection_id) * 1 \
+               EXISTS (SELECT 1 FROM item_collections a JOIN item_collections b ON a.collection_id = b.collection_id WHERE a.item_id = i.id AND b.item_id = s.id) * 1 \
              ) DESC, i.rating IS NULL, i.rating DESC, i.added_at DESC LIMIT {limit}"
         ),
         &[SqlValue::Integer(seed)],
@@ -923,7 +960,7 @@ pub fn similar(conn: &Connection, seed: i64, limit: i64) -> AppResult<Vec<i64>> 
                         (SELECT count(*) FROM items x, items y WHERE x.id = ?1 AND y.id = ?2 AND ( \
                            (trim(coalesce(json_extract(x.metadata, '$.series'), '')) <> '' AND lower(json_extract(x.metadata, '$.series')) = lower(json_extract(y.metadata, '$.series'))) OR \
                            (trim(coalesce(json_extract(x.metadata, '$.genre'), '')) <> '' AND lower(json_extract(x.metadata, '$.genre')) = lower(json_extract(y.metadata, '$.genre'))) OR \
-                           (x.collection_id IS NOT NULL AND x.collection_id = y.collection_id)))",
+                           EXISTS (SELECT 1 FROM item_collections a JOIN item_collections b ON a.collection_id = b.collection_id WHERE a.item_id = x.id AND b.item_id = y.id)))",
                 params![id, seed],
                 |row| row.get(0),
             )?;
@@ -1107,8 +1144,8 @@ pub struct ItemDetail {
     pub people: Vec<Person>,
     pub versions: Vec<VersionInfo>,
     pub parts: Vec<PartInfo>,
-    /// The collections it sits in, from the category root down (empty when it has none).
-    pub collection_path: Vec<NamedRef>,
+    /// The collections it's in, by name (empty when none): it can be in several (D-185).
+    pub collections: Vec<NamedRef>,
     pub progress: Option<f64>,
     /// Where it was imported from, if from a link (D-028).
     pub online: Option<crate::online::OnlineSource>,
@@ -1123,17 +1160,16 @@ pub async fn item_get(state: State<'_, AppState>, id: i64) -> AppResult<ItemDeta
 }
 
 fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemDetail> {
-    let (collection, mut detail) = conn
+    let mut detail = conn
         .query_row(
             "SELECT i.id, c.key, c.name, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, i.title, i.subtitle, i.year, i.description, i.cover_key, \
              i.cover_color, i.is_favorite, i.metadata, i.added_at, i.updated_at, \
-             (SELECT pr.fraction FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), i.collection_id, i.rating, i.note \
+             (SELECT pr.fraction FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), i.rating, i.note \
              FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?1",
             [id],
             |row| {
                 let metadata: String = row.get(11)?;
-                let collection: Option<i64> = row.get(15)?;
-                Ok((collection, ItemDetail {
+                Ok(ItemDetail {
                     id: row.get(0)?,
                     category: row.get(1)?,
                     category_name: row.get(2)?,
@@ -1152,18 +1188,16 @@ fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemD
                     people: Vec::new(),
                     versions: Vec::new(),
                     parts: Vec::new(),
-                    collection_path: Vec::new(),
+                    collections: Vec::new(),
                     online: None,
-                    rating: row.get(16)?,
-                    note: row.get(17)?,
-                }))
+                    rating: row.get(15)?,
+                    note: row.get(16)?,
+                })
             },
         )
         .optional()?
         .ok_or_else(|| AppError::msg("This item no longer exists."))?;
-    if let Some(collection) = collection {
-        detail.collection_path = crate::organize::collection_path(conn, collection)?;
-    }
+    detail.collections = crate::organize::item_collections(conn, id)?;
     detail.online = crate::online::source(conn, id)?;
 
     detail.people = conn
@@ -1281,8 +1315,6 @@ fn write_item(conn: &Connection, item_id: Option<i64>, edit: &ItemEdit) -> AppRe
         Some(id) => {
             conn.execute(
                 "UPDATE items SET title = ?2, sort_title = ?3, subtitle = ?4, year = ?5, description = ?6, \
-                 collection_id = CASE WHEN (SELECT k.category_id FROM collections k WHERE k.id = items.collection_id) = ?7 \
-                   THEN collection_id END, \
                  category_id = ?7, metadata = ?8, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
                 params![id, title, sort_key(title), subtitle, edit.year, description, category, metadata],
             )?;
@@ -1315,10 +1347,22 @@ pub async fn item_update(state: State<'_, AppState>, id: i64, edit: ItemEdit) ->
     .await
 }
 
+/// Saved online and not downloaded (D-028): it plays in its service's player.
+pub(crate) fn is_online(conn: &Connection, item: i64) -> rusqlite::Result<bool> {
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = ?1 AND o.downloaded = 0)", [item], |row| row.get(0))
+}
+
+/// Online media isn't a favorite or in a playlist (D-185): it isn't a copy of one's own and plays in
+/// its service's player, so it works differently from a file.
+pub(crate) const ONLINE_NOT_FAVORITE: &str = "Online media can't be a favorite: it plays in its service's player, not from a copy of your own.";
+
 #[tauri::command]
 pub async fn item_set_favorite(state: State<'_, AppState>, id: i64, favorite: bool) -> AppResult<()> {
     with_library(&state, move |library| {
         library.db.with(|conn| {
+            if favorite && is_online(conn, id)? {
+                return Err(AppError::msg(ONLINE_NOT_FAVORITE));
+            }
             conn.execute(
                 "UPDATE items SET is_favorite = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
                 params![id, favorite],

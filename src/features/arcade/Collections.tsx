@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BadgeCheck, Check, ChevronDown, Ellipsis, FolderPlus, Heart, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play } from "lucide-react";
 import { api, errorText, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
 import { ARCADE_FILTER_ORDER, type ArcadeFilter } from "../../lib/preferences";
 import { Dialog, Field, Switch } from "../../components/common";
@@ -179,50 +179,56 @@ export function CollectionsBoard({ games, onOpen }: { games: ArcadeGame[] | unde
   );
 }
 
+/**
+ * A collection's kind on a tag at the top left of its cover (D-185), as Library's collections show
+ * theirs: Favorites, Completed, Dynamic, or a collection of one's own. Big Picture shows it too.
+ */
+export function arcadeTag(collection: ArcadeCollection, size = 13) {
+  const icon = (Icon: typeof Heart) => <Icon size={size} strokeWidth={2.6} fill={Icon === Heart ? "currentColor" : "none"} aria-hidden />;
+  if (isFavorites(collection)) return { icon: icon(Heart), label: "Favorites", tone: "favorites" };
+  if (isCompleted(collection)) return { icon: icon(BadgeCheck), label: "Completed", tone: "completed" };
+  if (collection.dynamic) return { icon: icon(ListFilter), label: "Dynamic" };
+  return { icon: icon(Folder), label: "Collection" };
+}
+
 function CollectionCard({ collection, games, onOpen, onEdit, onDelete }: { collection: ArcadeCollection; games: ArcadeGame[]; onOpen: () => void; onEdit: () => void; onDelete: () => void }) {
   // Covers first for the collage.
   const shown = [...games.filter((g) => g.coverKey), ...games.filter((g) => !g.coverKey)].slice(0, 4);
   const favorites = isFavorites(collection);
   const completed = isCompleted(collection);
   const fixed = favorites || completed;
+  const tag = arcadeTag(collection);
   return (
     <div className={`arcade-collection-card${fixed ? " favorites" : ""}${completed ? " completed" : ""}`}>
       <button type="button" className="arcade-collection-open" onClick={onOpen} aria-label={`${collection.name}, ${countGames(games.length)}`} data-blip>
-        <span className={`arcade-collage n${shown.length}`} aria-hidden>
+        <span className={`mosaic arcade-collage n${shown.length}`} aria-hidden>
           {shown.length === 0 ? (
             <span className="arcade-collage-empty">{favorites ? <Heart size={34} /> : completed ? <BadgeCheck size={34} /> : collection.dynamic ? <ListFilter size={34} /> : <Joystick size={34} />}</span>
           ) : (
             shown.map((game) => (
-              <span key={game.id} className="arcade-collage-cell">
+              <span key={game.id} className="mosaic-cell">
                 <GameCover game={game} fill />
               </span>
             ))
           )}
+          {/* Its kind, as Library's collections show theirs (D-185). */}
+          <span className={`collection-badge arcade-collection-tag ${tag.tone ?? ""}`}>
+            {tag.icon} {tag.label}
+          </span>
         </span>
         <span className="arcade-collection-text">
           <strong>
             <Marquee hover text={collection.name} />
           </strong>
-          <span>
-            {countGames(games.length)}
-            {collection.dynamic && (
-              <span className="arcade-dynamic-chip">
-                <ListFilter size={12} /> Dynamic
-              </span>
-            )}
-            {fixed && (
-              <span className={`arcade-dynamic-chip ${completed ? "completed" : "favorites"}`}>
-                {completed ? <BadgeCheck size={12} /> : <Heart size={12} fill="currentColor" />} Default
-              </span>
-            )}
-          </span>
+          <span>{countGames(games.length)}</span>
         </span>
       </button>
       {!fixed && (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button type="button" className="round-btn arcade-collection-more" aria-label={`More for ${collection.name}`}>
-              <Ellipsis size={16} />
+            {/* The same ⋯ as a game's (D-185). */}
+            <button type="button" className="arcade-quick-button arcade-collection-more" aria-label={`More for ${collection.name}`} title="More">
+              <Ellipsis size={16} strokeWidth={2.6} />
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>

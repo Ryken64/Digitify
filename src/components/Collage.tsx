@@ -1,3 +1,4 @@
+import { framedStyle } from "./common";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { artworkUrl, pictureUrl, type TileCover } from "../lib/api";
 import { useCoverShape } from "../lib/preferences";
@@ -101,8 +102,35 @@ export function Collage({ covers }: { covers: TileCover[] }) {
     } as CSSProperties;
     return (
       <div key={`${cover.key}-${i}`} className="tile-cover" style={style}>
-        <img src={cover.gif ? pictureUrl(cover.gif) : artworkUrl(cover.key)} alt="" loading="lazy" decoding="async" draggable={false} />
+        {/* Framed as it was set for the item (D-185), as its card is. */}
+        <img src={cover.gif ? pictureUrl(cover.gif) : artworkUrl(cover.key)} alt="" loading="lazy" decoding="async" draggable={false} style={cover.view && cover.view.key === cover.key ? framedStyle(cover.view) : undefined} />
       </div>
     );
   });
+}
+
+/**
+ * Up to four covers filling a collection's, a playlist's or an artist's card as a mosaic (D-185), as
+ * Arcade's collections show their games: one fills it, two side by side, three as one tall and two
+ * stacked, four in a grid; each cut to its cell, framed as it was set for its item.
+ */
+export function CoverMosaic({ covers }: { covers: TileCover[] }) {
+  const shown = covers.slice(0, 4);
+  return (
+    <span className={`mosaic cover-mosaic n${shown.length}`} aria-hidden>
+      {shown.map((cover, i) => (
+        <span key={`${cover.key}-${i}`} className="mosaic-cell" style={{ background: cover.color ?? undefined }}>
+          {/* Framed as it was set for its item (D-185): its middle and zoom, in its cell. */}
+          <img
+            src={cover.gif ? pictureUrl(cover.gif) : artworkUrl(cover.key)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            style={cover.view && cover.view.key === cover.key ? framedStyle(cover.view) : undefined}
+          />
+        </span>
+      ))}
+    </span>
+  );
 }

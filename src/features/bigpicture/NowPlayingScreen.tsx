@@ -61,7 +61,7 @@ export function NowPlayingScreen() {
     <div className="bp-np">
       {cover && <div className="bp-np-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}
       <div className={`bp-np-art${music.paused ? "" : " playing"}`}>
-        <Cover item={{ title: track.title, coverKey: track.coverKey, handler: "audio" }} size="cover" />
+        <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} size="cover" />
       </div>
       <div className="bp-np-main">
         <span className="bp-np-kicker">{music.paused ? "Paused" : "Now playing"}</span>
@@ -101,7 +101,7 @@ export function NowPlayingScreen() {
             {upNext.map((t, i) => (
               <button key={`${t.id}-${i}`} type="button" className="bp-np-entry" data-bp-focus onClick={() => music.jump(music.index + 1 + i)}>
                 <span className="bp-np-entry-art">
-                  <Cover item={{ title: t.title, coverKey: t.coverKey, handler: "audio" }} />
+                  <Cover item={{ title: t.title, coverKey: t.coverKey, coverView: t.coverView, handler: "audio" }} />
                 </span>
                 <span className="bp-np-entry-text">
                   <strong>{t.title}</strong>

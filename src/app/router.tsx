@@ -32,10 +32,18 @@ const routeTree = rootRoute.addChildren([
     path: "/library/$scope",
     // `collection`: show one collection of the category, with everything inside it.
     // `tab`: a music category's other lists (artists, playlists…); its tracks are the default.
-    validateSearch: (search: Record<string, unknown>): { collection?: number; tab?: string } => {
+    // ?playlist=<id> and ?artist=<name> open one of Music's playlists or artists (D-185).
+    validateSearch: (search: Record<string, unknown>): { collection?: number; tab?: string; playlist?: number; artist?: string } => {
       const collection = Number(search.collection);
+      const playlist = Number(search.playlist);
       const tab = typeof search.tab === "string" ? search.tab : undefined;
-      return { ...(Number.isInteger(collection) && collection > 0 ? { collection } : {}), ...(tab ? { tab } : {}) };
+      const artist = typeof search.artist === "string" && search.artist ? search.artist : undefined;
+      return {
+        ...(Number.isInteger(collection) && collection > 0 ? { collection } : {}),
+        ...(tab ? { tab } : {}),
+        ...(Number.isInteger(playlist) && playlist > 0 ? { playlist } : {}),
+        ...(artist ? { artist } : {}),
+      };
     },
     component: LibraryPage,
   }),

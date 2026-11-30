@@ -187,6 +187,8 @@ export interface Preferences {
   filmsKind: "" | "movie" | "series";
   /** Updates (D-181): look for a newer version when Digitify starts; `skipped` is a version not to offer again. */
   updates: { check: boolean; skipped: string | null };
+  /** What plays in Digitify, shown on Discord (D-186): off unless turned on; music, or videos too; titles or not. */
+  discord: { enabled: boolean; share: "music" | "all"; hideTitles: boolean };
   /** Library's Everything view (D-074): off, every item is in its own category only. */
   showEverything: boolean;
   /** The Library section opened last (D-075), opened again by the Library button. */
@@ -358,6 +360,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   holdToQuit: true,
   whatsNew: { show: true, seen: null },
   updates: { check: true, skipped: null },
+  discord: { enabled: false, share: "music", hideTitles: false },
   booksKind: "",
   filmsKind: "",
   tileBackgrounds: {},
@@ -715,6 +718,10 @@ function sanitize(raw: unknown): Preferences {
     updates: (() => {
       const u = ((raw as Raw<Preferences>)?.updates ?? {}) as { check?: unknown; skipped?: unknown };
       return { check: typeof u.check === "boolean" ? u.check : true, skipped: typeof u.skipped === "string" ? u.skipped : null };
+    })(),
+    discord: (() => {
+      const d = ((raw as Raw<Preferences>)?.discord ?? {}) as { enabled?: unknown; share?: unknown; hideTitles?: unknown };
+      return { enabled: d.enabled === true, share: d.share === "all" ? ("all" as const) : ("music" as const), hideTitles: d.hideTitles === true };
     })(),
     // Comics and Manga are kinds in Books now (D-183).
     libraryScope: ((scope) => (scope === "comics" || scope === "manga" ? "books" : scope))(pick("libraryScope", (v) => v === null || (typeof v === "string" && v.length > 0 && v.length < 64))),

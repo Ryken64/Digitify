@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
+import { PlaylistButton } from "../../components/ItemQuick";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Heart, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
@@ -43,7 +44,7 @@ export function NowPlayingPage() {
       <div className={`now-stage${idle ? " idle" : ""}`}>
         <div className={`now-art${music.paused || idle ? "" : " playing"}`}>
           {track ? (
-            <Cover item={{ title: track.title, coverKey: track.coverKey, handler: "audio" }} size="cover" />
+            <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} size="cover" />
           ) : (
             <span className="now-art-empty" aria-hidden>
               <Music size={64} strokeWidth={1.8} />
@@ -62,6 +63,8 @@ export function NowPlayingPage() {
                 <button type="button" className="icon-btn" aria-pressed={track.favorite} aria-label={track.favorite ? "Remove from favorites" : "Add to favorites"} onClick={() => void favorite()}>
                   <Heart size={19} fill={track.favorite ? "currentColor" : "none"} />
                 </button>
+                {/* The song into a playlist, from the player (D-185). */}
+                <PlaylistButton tracks={[track.id]} small />
               </>
             ) : (
               <button type="button" className="link-button" onClick={() => void navigate({ to: "/library/$scope", params: { scope: "music" } })}>
@@ -118,18 +121,19 @@ export function NowPlayingPage() {
           <div className="now-queue-head">
             <h2>Queue</h2>
             <span className="now-queue-count">{music.queue.length === 1 ? "1 track" : `${music.queue.length} tracks`}</span>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={idle} onClick={music.stop}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={music.queue.length === 0} onClick={music.stop}>
               <Square size={13} /> Stop and clear
             </button>
           </div>
-          {idle && <p className="now-queue-empty">The queue is empty. Play a song, an album or a playlist from Music, or add songs to the queue from their menu.</p>}
+          {/* Only when it really is empty (D-185): stopped with songs still in it, they show. */}
+          {music.queue.length === 0 && <p className="now-queue-empty">The queue is empty. Play a song, an album or a playlist from Music, or add songs to the queue from their menu.</p>}
           <ol className="now-page-list">
             {music.queue.map((queued, index) => (
               <li key={`${index}:${queued.id}`} aria-current={index === music.index ? "true" : undefined} className={index < music.index ? "played" : undefined}>
                 <button type="button" className="now-page-go" onClick={() => music.jump(index)}>
                   <span className="now-page-thumb">
                     {/* No cover: the same sound waves as the title bar's player (D-169). */}
-                    <Cover item={{ title: queued.title, coverKey: queued.coverKey, handler: "audio" }} iconOnly />
+                    <Cover item={{ title: queued.title, coverKey: queued.coverKey, coverView: queued.coverView, handler: "audio" }} iconOnly />
                   </span>
                   <span className="now-page-text">
                     <strong>{queued.title}</strong>

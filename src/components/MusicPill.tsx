@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Music, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useAmbient } from "../lib/ambient/AmbientProvider";
 import { Marquee } from "./Marquee";
+import { Link } from "@tanstack/react-router";
 
 /**
  * The music capsule in the title bar while no library music plays: the menu music, what's playing,
@@ -17,25 +18,31 @@ export function MusicPill() {
   if (!music.enabled) {
     return (
       <div className="music-pill idle" role="group" aria-label="Music">
-        <span className="music-play" aria-hidden>
-          <Music size={18} />
-        </span>
-        <div className="music-text" aria-live="polite">
-          <span className="music-title">No music playing</span>
-          <span className="music-status">Menu music is off</span>
-        </div>
+        {/* Opens the music player all the same (D-185), with nothing playing. */}
+        <Link to="/now-playing" className="mini-player-open" aria-label="Music player" title="Music player">
+          <span className="music-play" aria-hidden>
+            <Music size={18} />
+          </span>
+          <div className="music-text" aria-live="polite">
+            <span className="music-title">No music playing</span>
+            <span className="music-status">Menu music is off</span>
+          </div>
+        </Link>
       </div>
     );
   }
   return (
     <div className="music-pill" role="group" aria-label="Menu music">
-      <span className={`music-play${ambient.playing ? " on" : ""}`} aria-hidden>
-        <Music size={18} />
-      </span>
-      <div className="music-text" aria-live="polite">
-        <Marquee className="music-title" text={ambient.title} />
-        <Marquee className="music-status" text={ambient.status} />
-      </div>
+      {/* The menu music's name opens the music player too (D-185), as a song's does. */}
+      <Link to="/now-playing" className="mini-player-open" aria-label="Music player" title="Music player">
+        <span className={`music-play${ambient.playing ? " on" : ""}`} aria-hidden>
+          <Music size={18} />
+        </span>
+        <div className="music-text" aria-live="polite">
+          <Marquee className="music-title" text={ambient.title} />
+          <Marquee className="music-status" text={ambient.status} />
+        </div>
+      </Link>
       {ambient.canSkip && (
         <button type="button" className="icon-btn" aria-label="Next track" title="Next track" onClick={ambient.skip}>
           <SkipForward size={17} />

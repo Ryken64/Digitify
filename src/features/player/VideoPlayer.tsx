@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl, errorText, onLinux, type WatchTarget } from "../../lib/api";
+import { setVideoNow } from "../../lib/discord";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { accentVariables } from "../../lib/color";
@@ -484,6 +485,11 @@ function VideoPlayer({ source }: { source: Source }) {
   }, [resumed]);
 
   useActivity(target?.itemId, "watch", !!target && !playback.paused && !playback.ended);
+  // What plays, for Discord (D-186), when it's shared there; gone when the player closes.
+  useEffect(() => {
+    setVideoNow(target ? { title: target.title, episode: target.episode, time: playback.time, duration: playback.duration, paused: playback.paused || playback.ended } : null);
+  }, [target, playback.time, playback.duration, playback.paused, playback.ended]);
+  useEffect(() => () => setVideoNow(null), []);
   // In Big Picture the controller plays, seeks, changes the volume and closes, and A brings the
   // controls to move through like a console (D-071).
   const driving = usePlayerController(root, VIDEO_PAD, poke);

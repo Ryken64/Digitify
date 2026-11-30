@@ -215,32 +215,6 @@
   font-weight: 800;
 }
 
-.bp-category {
-  flex: 0 0 auto;
-  display: grid;
-  justify-items: start;
-  align-content: end;
-  gap: 4px;
-  width: 260px;
-  height: 170px;
-  padding: 22px;
-  border: 0;
-  border-radius: 20px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-bright) 26%, var(--bp-panel-strong)), var(--bp-panel));
-  text-align: left;
-  cursor: pointer;
-}
-.bp-category strong {
-  font-size: 26px;
-  font-weight: 900;
-}
-.bp-category span {
-  color: var(--bp-muted);
-  font-weight: 700;
-}
-.bp-category.bp-selected {
-  transform: scale(1.05);
-}
 .bp-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -259,6 +233,26 @@
 .bp-tab[aria-selected="true"] {
   background: var(--accent);
   color: var(--accent-ink);
+}
+/* Between the collections (and Music's playlists and artists) and the categories (D-185). */
+.bp-tab-sep {
+  align-self: stretch;
+  width: 2px;
+  margin: 6px 10px;
+  border-radius: 1px;
+  background: var(--bp-panel-strong);
+}
+.bp-set-actions {
+  margin: 0 6px 22px;
+}
+.bp-tile-sub {
+  display: block;
+  overflow: hidden;
+  color: var(--bp-muted);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bp-grid {
   display: flex;
@@ -859,8 +853,7 @@ html.bp-cursor-on * {
 .bp-main > div:nth-child(3) > .bp-row { animation-delay: 120ms; }
 .bp-main > div:nth-child(4) > .bp-row { animation-delay: 180ms; }
 .bp-main > div:nth-child(n + 5) > .bp-row { animation-delay: 240ms; }
-.bp-tile,
-.bp-category {
+.bp-tile {
   animation: pop-in 380ms var(--spring) both;
 }
 /* A new tab in Library or Arcade: only what's under the tabs comes in (D-180). */
@@ -1546,10 +1539,8 @@ html.bp-mode .pv-side {
   box-shadow: none;
   transform: translateY(-6px);
 }
+/* The shared .mosaic (D-187), TV-sized. */
 .bp-collage {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
   gap: 4px;
   width: 240px;
   height: 240px;
@@ -1561,20 +1552,28 @@ html.bp-mode .pv-side {
 .bp-collection.bp-selected .bp-collage {
   box-shadow: 0 0 0 4px var(--bp-ring), 0 0 36px color-mix(in srgb, var(--bp-ring) 55%, transparent), 0 16px 34px rgba(0, 0, 0, 0.5);
 }
-.bp-collage img {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  object-fit: cover;
+/* Its kind at the top left, as on the regular app's cards (D-185). */
+.bp-collection-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(10, 16, 24, 0.78);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
 }
-.bp-collage.n1 img {
-  grid-column: 1 / -1;
-  grid-row: 1 / -1;
+.bp-collection-tag.favorites {
+  color: #ff7a93;
 }
-.bp-collage.n2 img,
-.bp-collage.n3 img:first-child {
-  grid-row: 1 / -1;
+.bp-collection-tag.completed {
+  color: #4ade80;
 }
 .bp-collage-empty {
   display: grid;
@@ -1596,14 +1595,6 @@ html.bp-mode .pv-side {
   gap: 8px;
   color: var(--bp-muted);
   font-weight: 700;
-}
-.bp-collection-chip {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent-bright) 22%, transparent);
-  color: var(--accent-bright);
-  font-size: 13px;
-  font-weight: 800;
 }
 .bp-collection-head {
   display: flex;

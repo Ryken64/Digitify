@@ -1,13 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { FilePlus, FolderPlus, LibraryBig, Star, LayoutGrid, Folder } from "lucide-react";
+import { FilePlus, FolderPlus, LibraryBig, LayoutGrid, Folder, Heart } from "lucide-react";
 import type { Category } from "../../lib/api";
 import { useImporter } from "../../lib/importer";
 import { useCategories } from "../../lib/queries";
 import { CATEGORY_TABS, usePreferences, type CategoryTab } from "../../lib/preferences";
 import { CategoryIcon } from "../../components/common";
 import { CollectionActions } from "../organize/collections";
-import { CollectionDialog } from "../organize/CollectionDialog";
+import { CollectionBar } from "../organize/CollectionPage";
 import { LibraryView } from "./LibraryView";
 import { MUSIC_TABS, MusicPage, MusicTabs, type MusicTab } from "../music/MusicPage";
 
@@ -31,7 +31,7 @@ function EmptyLibrary({ text, category = null }: { text: string; category?: Cate
 const TAB_LABELS: Record<CategoryTab, [string, ReactNode]> = {
   media: ["Media", <LayoutGrid key="i" size={15} aria-hidden />],
   collections: ["Collections", <Folder key="i" size={15} aria-hidden />],
-  favorites: ["Favorites", <Star key="i" size={15} aria-hidden />],
+  favorites: ["Favorites", <Heart key="i" size={15} aria-hidden />],
 };
 
 /** A category's tabs (D-094), beside the view's filter: its media, its collections, its favorites. */
@@ -62,10 +62,30 @@ function CategoryTabs({ category, tab }: { category: Category; tab: CategoryTab 
  * A collection opens over it as a folder (D-090). Music has its own tabs and no collections.
  */
 function CategoryView({ category, collection, tab }: { category: Category; collection: number | null; tab: CategoryTab }) {
-  const navigate = useNavigate();
   const music = category.handler === "audio";
   const shown: CategoryTab = music && tab === "collections" ? "media" : tab;
   const base = shown === "favorites" ? { category: category.key, favorites: true, collection: null } : { category: category.key, collection: null };
+  // A collection opens as a page (D-185), as a playlist does: its items as the category's Media,
+  // under a bar with Back to all the collections, its name, Add media, Rename and Delete.
+  if (collection != null && !music) {
+    return (
+      <LibraryView
+        key={`collection:${collection}`}
+        viewKey={`${category.key}:collection`}
+        base={{ category: category.key, collection }}
+        title={category.name}
+        icon={<CategoryIcon icon={category.icon} size={26} />}
+        handler={category.handler}
+        tabs={<CategoryTabs category={category} tab="collections" />}
+        beforeItems={<CollectionBar category={category} id={collection} />}
+        empty={
+          <div className="empty">
+            <p>This collection is empty. “Add media” puts some of {category.name} in it.</p>
+          </div>
+        }
+      />
+    );
+  }
   return (
     <>
       <LibraryView
@@ -94,9 +114,6 @@ function CategoryView({ category, collection, tab }: { category: Category; colle
           )
         }
       />
-      {collection != null && !music && (
-        <CollectionDialog category={category} id={collection} onClose={() => void navigate({ to: "/library/$scope", params: { scope: category.key }, search: { tab: shown }, replace: true })} />
-      )}
     </>
   );
 }
@@ -138,7 +155,7 @@ export function LibraryPage() {
         viewKey="favorites"
         base={{ favorites: true }}
         title="Favorites"
-        icon={<Star size={26} strokeWidth={2.2} aria-hidden />}
+        icon={<Heart size={26} strokeWidth={2.2} aria-hidden />}
         empty={<div className="empty"><p>Mark items as favorites from their detail page, and they'll appear here.</p></div>}
       />
     );
