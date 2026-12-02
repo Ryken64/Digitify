@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.12.1",
+    date: "2026-12-01",
+    added: [
+      { icon: "library", title: "Everything's tabs", text: "Everything has Media, Collections & Playlists (every category's collections and Music's playlists together) and Favorites." },
+      { icon: "library", title: "Selections that fit", text: "Selecting several offers what fits the category: play, queue or add to a playlist in Music; add to a collection elsewhere, or take out of the one open; mark films watched or books read. Every option shows, greyed out until it can be used." },
+    ],
+    fixed: [
+      "Music's selections no longer offer collections, Pictures' no longer offer a cover, and Everything's offer neither collections nor playlists.",
+      "With Everything shown, Library starts there, and its online media comes last, below a line, as in Music and Videos.",
+      "Home Shortcuts too narrow for their name show just their icon.",
+    ],
+  },
+  {
     version: "0.12.0",
     date: "2026-11-30",
     added: [

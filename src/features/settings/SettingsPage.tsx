@@ -372,8 +372,8 @@ export function SettingsPage() {
               )}
               <CategoriesPanel embedded />
               <h3 className="settings-subhead">Views</h3>
-              <Setting title="Show Everything" text="A view of the whole library at once in Library, on Home, in Big Picture and in the command palette. Off, everything stays in its own category.">
-                <Switch checked={preferences.showEverything} label="Show Everything" onChange={(showEverything) => update({ showEverything })} />
+              <Setting title="Show Everything" text="A view of the whole library at once in Library (where it comes first, and Library starts), on Home, in Big Picture and in the command palette. Off, everything stays in its own category.">
+                <Switch checked={preferences.showEverything} label="Show Everything" onChange={(showEverything) => update(showEverything ? { showEverything, libraryScope: "all" } : { showEverything })} />
               </Setting>
               <Setting
                 title="Same view in every category"

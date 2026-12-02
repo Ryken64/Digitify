@@ -1,9 +1,13 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useQueries } from "@tanstack/react-query";
 import { FilePlus, FolderPlus, LibraryBig, LayoutGrid, Folder, Heart } from "lucide-react";
-import type { Category } from "../../lib/api";
+import { api, type Category, type ItemCard } from "../../lib/api";
 import { useImporter } from "../../lib/importer";
-import { useCategories } from "../../lib/queries";
+import { keys, useCategories } from "../../lib/queries";
+import { collectionCard } from "../../components/CollectionCard";
+import { setCard } from "../music/MusicPage";
+import { usePlaylists } from "../music/Tracks";
 import { CATEGORY_TABS, usePreferences, type CategoryTab } from "../../lib/preferences";
 import { CategoryIcon } from "../../components/common";
 import { CollectionActions } from "../organize/collections";
@@ -103,7 +107,7 @@ function CategoryView({ category, collection, tab }: { category: Category; colle
         empty={
           shown === "collections" ? (
             <div className="empty">
-              <p>No collections in {category.name} yet. “New collection” makes one; then select items and choose “Move” to put them in it.</p>
+              <p>No collections in {category.name} yet. “New collection” makes one; then select items and choose “Add to collection”, or open it and use “Add media”.</p>
             </div>
           ) : shown === "favorites" ? (
             <div className="empty">
@@ -115,6 +119,108 @@ function CategoryView({ category, collection, tab }: { category: Category; colle
         }
       />
     </>
+  );
+}
+
+/** Everything's tabs (D-185): all the media, every category's collections with Music's playlists, all the favorites. */
+function EverythingTabs({ tab }: { tab: CategoryTab }) {
+  const navigate = useNavigate();
+  const label = (key: CategoryTab) => (key === "collections" ? "Collections & Playlists" : TAB_LABELS[key][0]);
+  return (
+    <div className="segmented music-tabs category-tabs" role="tablist" aria-label="Everything">
+      {CATEGORY_TABS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={tab === key}
+          aria-pressed={tab === key}
+          onClick={() => void navigate({ to: "/library/$scope", params: { scope: "all" }, search: { tab: key }, replace: true })}
+        >
+          {TAB_LABELS[key][1]} {label(key)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const SET_SORTS = [
+  { value: "", label: "Name" },
+  { value: "name-desc", label: "Name, Z to A" },
+  { value: "count", label: "Most items" },
+  { value: "kind", label: "By category" },
+];
+/** Playlists' card ids sit apart from collections' (both are negative cards). */
+const PLAYLIST_ID = 1_000_000;
+
+/**
+ * Everything's Collections & Playlists (D-185): every category's collections and Music's playlists
+ * together, each card with its kind (*Collection*, *Playlist*) and its category, opening where it
+ * lives. Nothing to select or add here: that happens in each category.
+ */
+function EverythingSets() {
+  const categories = useCategories();
+  const shown = (categories.data ?? []).filter((c) => !c.isHidden && c.handler !== "audio");
+  const music = (categories.data ?? []).find((c) => !c.isHidden && c.handler === "audio");
+  const levels = useQueries({ queries: shown.map((c) => ({ queryKey: keys.collections(c.key, null), queryFn: () => api.collections(c.key, null) })) });
+  const playlists = usePlaylists();
+  const [sort, setSort] = useState("");
+  const loading = levels.some((l) => l.isLoading) || (!!music && playlists.isLoading);
+  const cards = useMemo(() => {
+    const all: { card: ItemCard; name: string; count: number; kind: string }[] = [];
+    shown.forEach((category, i) => {
+      for (const c of levels[i]?.data?.children ?? []) {
+        const card = collectionCard(c, category.key);
+        all.push({ card: { ...card, subtitle: `${category.name} · ${card.subtitle}` }, name: c.name, count: c.itemCount, kind: category.name });
+      }
+    });
+    if (music) {
+      for (const p of playlists.data ?? []) {
+        const card = setCard(music.key, "playlist", String(p.id), PLAYLIST_ID + p.id, p.name, p.tracks, p.durationMs, p.covers);
+        all.push({ card: { ...card, subtitle: `${music.name} · ${card.subtitle}` }, name: p.name, count: p.tracks, kind: music.name });
+      }
+    }
+    const byName = (a: (typeof all)[number], b: (typeof all)[number]) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    if (sort === "name-desc") all.sort((a, b) => byName(b, a));
+    else if (sort === "count") all.sort((a, b) => b.count - a.count || byName(a, b));
+    else if (sort === "kind") all.sort((a, b) => a.kind.localeCompare(b.kind) || byName(a, b));
+    else all.sort(byName);
+    return all.map((x) => x.card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levels.map((l) => l.dataUpdatedAt).join(), playlists.data, sort, categories.data]);
+  return (
+    <LibraryView
+      key="all:collections"
+      viewKey="all:collections"
+      base={{}}
+      title="Everything"
+      icon={<LibraryBig size={26} strokeWidth={2.2} aria-hidden />}
+      mode="collections"
+      tabs={<EverythingTabs tab="collections" />}
+      sets={{ cards, loading, noun: ["collection or playlist", "collections and playlists"], sorts: SET_SORTS, sort, onSort: setSort }}
+      empty={
+        <div className="empty">
+          <p>No collections or playlists yet. Make them in a category's Collections, or in Music's Playlists.</p>
+        </div>
+      }
+    />
+  );
+}
+
+/** Everything (D-185): its media, its collections and playlists, or its favorites, as a category's tabs. */
+function EverythingView({ tab }: { tab: CategoryTab }) {
+  if (tab === "collections") return <EverythingSets />;
+  const favorites = tab === "favorites";
+  return (
+    <LibraryView
+      key={favorites ? "all:favorites" : "all"}
+      viewKey={favorites ? "all:favorites" : "all"}
+      base={favorites ? { favorites: true } : {}}
+      title="Everything"
+      icon={<LibraryBig size={26} strokeWidth={2.2} aria-hidden />}
+      tabs={<EverythingTabs tab={tab} />}
+      empty={favorites ? <div className="empty"><p>Mark items as favorites from their page or their ⋯, and they'll appear here.</p></div> : <EmptyLibrary text="Nothing here yet." />}
+    />
   );
 }
 
@@ -136,18 +242,7 @@ export function LibraryPage() {
     if (remembered && preferences.libraryScope !== scope) update({ libraryScope: scope });
   }, [scope, categories.data, preferences.showEverything, preferences.libraryScope, update]);
 
-  if (scope === "all") {
-    return (
-      <LibraryView
-        key="all"
-        viewKey="all"
-        base={{}}
-        title="Everything"
-        icon={<LibraryBig size={26} strokeWidth={2.2} aria-hidden />}
-        empty={<EmptyLibrary text="Nothing here yet." />}
-      />
-    );
-  }
+  if (scope === "all") return <EverythingView tab={CATEGORY_TABS.find((key) => key === tab) ?? "media"} />;
   if (scope === "favorites") {
     return (
       <LibraryView

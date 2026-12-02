@@ -237,6 +237,10 @@ pub struct QueryParams {
     /// Books' kinds (D-183): `book`, `comic` or `manga`.
     #[serde(default)]
     pub kind: Option<String>,
+    /// Online media after the rest, as Music and Videos always have it (D-183): Everything asks
+    /// for it too (D-189); other lists without a category (Home's rows…) keep their order.
+    #[serde(default)]
+    pub online_last: bool,
 }
 
 
@@ -550,7 +554,7 @@ impl QueryParts {
         // Music and Videos under All: what plays online comes after what's on this computer, in the
         // same order, below a line (D-183); a hand-arranged order and a search keep theirs.
         let online_last = matches!(params.ownership.as_deref(), None | Some("") | Some("all"))
-            && matches!(params.category.as_deref(), Some("music") | Some("videos"))
+            && (matches!(params.category.as_deref(), Some("music") | Some("videos")) || params.online_last)
             && search.is_none()
             && params.sort.as_deref() != Some("custom");
         let order = if online_last { format!("{}, {order}", online_only!()) } else { order };

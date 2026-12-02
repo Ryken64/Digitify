@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { usePreferences } from "../../../lib/preferences";
 import { CardSkeleton, MediaCard } from "../../../components/MediaCard";
 import { CollectionCard } from "../../../components/CollectionCard";
-import { GAP, useWidth, type ViewProps, ONLINE_HEAD, OnlineDivider, useAspects } from "./shared";
+import { GAP, useWidth, type ViewProps, ONLINE_HEAD, OnlineDivider, useAspects, onlineLabel } from "./shared";
 
 /**
  * Covers in rows of the same height: vertical, square, round and horizontal covers sit side by side
@@ -86,7 +86,7 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
             const head = row.index === layout.headRow;
             return (
               <Fragment key={row.key}>
-              {head && <OnlineDivider top={row.start} label={params.category === "music" ? "Online music" : "Online videos"} />}
+              {head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />}
               <div className="grid-row flow" style={{ transform: `translateY(${row.start + (head ? ONLINE_HEAD : 0)}px)`, left: layout.offsets[row.index] ?? 0, columnGap: GAP, ["--row" as string]: row.index }}>
                 {Array.from({ length: to - from }, (_, k) => {
                   const index = from + k;

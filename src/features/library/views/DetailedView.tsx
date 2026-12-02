@@ -13,7 +13,7 @@ import { caseBand, DoneBadge, isFinished } from "../../../components/MediaCard";
 import { CollectionDetailRow } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
-import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt } from "./shared";
+import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
 
 /** Blurbs (description, facts) for the items on screen, fetched as they scroll into view. */
 export function useBlurbs(ids: number[]): Map<number, Blurb> {
@@ -111,7 +111,7 @@ export function DetailedView({ cache, total, params, onlineFrom }: ViewProps) {
         {rows.map((row) => {
           const item = cache.get(row.index);
           const top = row.start + (row.index === head ? ONLINE_HEAD : 0);
-          const line = row.index === head && <OnlineDivider top={row.start} label={params.category === "music" ? "Online music" : "Online videos"} />;
+          const line = row.index === head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />;
           if (!item) return <Fragment key={row.key}>{line}<div className="detail-row skeleton" style={{ top, height: rowHeight }} /></Fragment>;
           if (item.collection) return <CollectionDetailRow key={`c${item.id}`} item={item} top={top} height={rowHeight} index={row.index} />;
           return (

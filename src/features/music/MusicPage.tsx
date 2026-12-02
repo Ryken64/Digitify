@@ -272,7 +272,7 @@ function OpenPlaylist({ category, id }: { category: Category; id: number }) {
 }
 
 /** A playlist's or an artist's card data (D-185): one of the library's collection cards, made a set. */
-function setCard(category: string, kind: "playlist" | "artist", key: string, id: number, name: string, tracks: number, durationMs: number, covers: TileCover[]): ItemCard {
+export function setCard(category: string, kind: "playlist" | "artist", key: string, id: number, name: string, tracks: number, durationMs: number, covers: TileCover[]): ItemCard {
   const card = collectionCard({ id, parentId: null, name, itemCount: tracks, childCount: 0, covers } as unknown as Collection, category);
   const subtitle = `${tracks.toLocaleString()} track${tracks === 1 ? "" : "s"}${durationMs ? ` · ${duration(durationMs)}` : ""}`;
   return { ...card, subtitle, coverShape: "square", collection: { ...card.collection!, set: { kind, key } } };

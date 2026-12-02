@@ -1987,6 +1987,20 @@ a.mini-player-open {
   width: 17px;
   height: 17px;
 }
+/* A card too narrow for its name keeps only its icon, centered (D-189): no name cut to a few letters. */
+.shortcuts .tile {
+  container-type: inline-size;
+}
+@container (max-width: 175px) {
+  .shortcuts .tile-label {
+    justify-content: center;
+  }
+  .shortcuts .tile-label strong,
+  .shortcuts .tile-label .count,
+  .shortcuts .tile-label > svg:last-child {
+    display: none;
+  }
+}
 .shortcuts .tile-label strong {
   font-size: 16px;
 }

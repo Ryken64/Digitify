@@ -364,6 +364,8 @@ export interface QueryParams {
   handler?: Handler | null;
   /** How far along (D-051): Surprise me looks at what isn't finished (D-163). */
   progress?: "unstarted" | "inProgress" | "finished" | null;
+  /** Online media after the rest (D-189), as Music and Videos always have it. */
+  onlineLast?: boolean;
   offset: number;
   limit: number;
 }

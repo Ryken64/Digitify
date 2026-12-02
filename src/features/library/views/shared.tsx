@@ -73,6 +73,11 @@ export interface ViewProps {
 /** The height of the line above the online items. */
 export const ONLINE_HEAD = 46;
 
+/** What the line over the online media says: Music's and Videos' by name, Everything's for both (D-189). */
+export function onlineLabel(category: string | null | undefined): string {
+  return category === "music" ? "Online music" : category === "videos" ? "Online videos" : "Online";
+}
+
 export function OnlineDivider({ top, label }: { top: number; label: string }) {
   return (
     <div className="online-divider" style={{ transform: `translateY(${top}px)` }} role="heading" aria-level={2}>

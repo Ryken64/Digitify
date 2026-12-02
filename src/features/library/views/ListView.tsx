@@ -10,7 +10,7 @@ import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { CollectionRowItem } from "../../../components/CollectionCard";
 import { sourceProps } from "../../../components/SourceTag";
-import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt } from "./shared";
+import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
 
 export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -34,7 +34,7 @@ export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
           {rows.map((row) => {
             const item = cache.get(row.index);
             const top = row.start + (row.index === head ? ONLINE_HEAD : 0);
-            const line = row.index === head && <OnlineDivider top={row.start} label={params.category === "music" ? "Online music" : "Online videos"} />;
+            const line = row.index === head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />;
             if (!item) return <Fragment key={row.key}>{line}<div className="list-row" style={{ top, height: 54 }} /></Fragment>;
             if (item.collection) return <CollectionRowItem key={`c${item.id}`} item={item} top={top} index={row.index} />;
             return (

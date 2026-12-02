@@ -102,6 +102,25 @@ Every product or architecture decision is recorded here with its reason. Anythin
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-190 · Digitify 0.12.1
+- **Date:** 2026-12-01 · **Approved by:** project owner
+- **Version 0.12.1:** D-189 (selections that fit their category, every option shown and greyed until usable; Everything's Media, Collections & Playlists and Favorites, Library starting there, its online media last below a line; Home Shortcuts' icons alone when narrow). The manual is edition 8 (the 8th public release).
+
+### D-189 · Selections that fit their category; Everything's tabs
+- **Date:** 2026-12-01 · **Approved by:** project owner (asked that a selection offer only what makes sense where it is, and for Everything to have Media, Collections & Playlists and Favorites, without collections or playlists in its selections)
+- **The selection bar follows where it is:**
+  - **Music:** Play, Add to queue, Add to playlist (songs of one's own; online ones play in their service), Edit, Cover, Remove; never Add to collection (music has playlists).
+  - **Pictures:** Add to collection, Edit, Remove; no Cover (a photo is its own).
+  - **Videos:** Add to collection, Edit, Cover, Download (with online media among them), Remove.
+  - **Movies & Series:** also **Watched** (mark watched, or not); **Books:** also **Read** (mark read, or unread), each item marked as its own page marks it.
+  - **Inside a collection:** also **Take out** (out of that collection; they stay in the others).
+  - **Everything and Favorites:** Edit, Cover, Download, Remove; no collections or playlists, as every kind is mixed there.
+  - **Nothing hides:** every option of the place shows from the start, greyed out until it can be used (Add to playlist until songs of one's own are picked, Download until online media is; it used to appear only then).
+- **Everything puts online media last, below a line,** as Music and Videos do (D-183): the view asks the core for it (`onlineLast`; lists without a category that don't, like Home's rows, keep their order), and the line says *Online* (Music's *Online music*, Videos' *Online videos*). Not while searching, finding, or in a hand-arranged order.
+- **Library starts on Everything** when it's shown (it comes first): with no section remembered, and when *Show Everything* is turned on (it becomes the section Library returns to; visiting another still makes that one remembered, D-075).
+- **Home Shortcuts too narrow for their name keep only their icon**, centered (a container query on each card: under 175 px, no name, count or arrow), instead of a name cut to a few letters.
+- **Everything's tabs:** Media, **Collections & Playlists** and Favorites, as a category's. Collections & Playlists shows every category's collections with Music's playlists, each card tagged with its kind and naming its category (*Pictures · 2 items*, *Music · 4 tracks · 7:29*), sorted by name, the other way, most items, or by category; each opens where it lives. Nothing is selected there (that happens in each category).
+
 ### D-188 · Digitify 0.12.0; the manual's edition counts releases
 - **Date:** 2026-11-30 · **Approved by:** project owner (asked for 0.12.0, and for the manual's edition to rise once per update: this is the 7th public release, so edition 7)
 - **Version 0.12.0:** D-185 to D-187 (collections as pages and in several at once, Playlists and Artists in every view, covers as mosaics, Big Picture's Playlists, Artists and Favorites, the Discord activity, the cleanup).

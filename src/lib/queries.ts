@@ -151,5 +151,6 @@ export function useLibraryScope(): string {
   const visible = categories.data?.filter((c) => !c.isHidden).map((c) => c.key) ?? [];
   const last = preferences.libraryScope;
   const valid = !!last && (visible.includes(last) || (last === "all" && preferences.showEverything));
-  return valid ? last! : (visible[0] ?? (preferences.showEverything ? "all" : "pictures"));
+  // Everything, when shown, comes first (D-189), so Library starts there; else the first category.
+  return valid ? last! : preferences.showEverything ? "all" : (visible[0] ?? "pictures");
 }

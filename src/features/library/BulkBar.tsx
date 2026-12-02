@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { Download, FolderPlus, ImagePlus, ListMusic, Pencil, Plus, Trash } from "lucide-react";
+import { BookCheck, CheckCheck, Download, FolderMinus, FolderPlus, ImagePlus, ListEnd, ListMusic, Pencil, Play, Plus, Trash } from "lucide-react";
 import { api, errorText, type BulkActions, type BulkOp, type CoverShape, type QueryParams } from "../../lib/api";
 import { plural } from "../../lib/format";
-import { libraryChanged } from "../../lib/queries";
+import { libraryChanged, useCategories } from "../../lib/queries";
+import { FILMS } from "../../lib/preferences";
+import { useMusic } from "../../lib/music/MusicProvider";
+import { usePlayAndShow } from "../music/playAndShow";
 import { useSelection } from "../../lib/selection";
 import { Dialog, Field } from "../../components/common";
 import { AddToCollectionDialog } from "../organize/dialogs";
@@ -211,7 +214,7 @@ function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; acti
 }
 
 /** Every selected track to a playlist, or to a new one. */
-function PlaylistMenu({ ids, onError }: { ids: number[]; onError: (message: string) => void }) {
+function PlaylistMenu({ ids, disabled, onError }: { ids: number[]; disabled: boolean; onError: (message: string) => void }) {
   const queryClient = useQueryClient();
   const playlists = usePlaylists();
   const [creating, setCreating] = useState<number[] | null>(null);
@@ -236,7 +239,7 @@ function PlaylistMenu({ ids, onError }: { ids: number[]; onError: (message: stri
     <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="btn btn-sm" disabled={ids.length === 0}>
+          <button type="button" className="btn btn-sm" disabled={disabled} title={disabled ? "Select songs of your own to add them to a playlist" : undefined}>
             <ListMusic size={15} /> Add to playlist
           </button>
         </DropdownMenu.Trigger>
@@ -256,6 +259,42 @@ function PlaylistMenu({ ids, onError }: { ids: number[]; onError: (message: stri
       </DropdownMenu.Root>
       <NewPlaylistDialog tracks={creating ?? []} open={creating != null} onOpenChange={(open) => !open && setCreating(null)} />
     </>
+  );
+}
+
+/**
+ * Movies & Series' Watched and Books' Read for a selection (D-185): every selected item marked so, or
+ * not. Each item is marked as its own page marks it.
+ */
+function MarkMenu({ ids, kind, onError }: { ids: number[]; kind: "watched" | "read"; onError: (message: string) => void }) {
+  const queryClient = useQueryClient();
+  const mark = async (on: boolean) => {
+    try {
+      for (const id of ids) await (kind === "watched" ? api.watchMark(id, null, on) : api.readMark(id, on));
+      libraryChanged(queryClient);
+    } catch (reason) {
+      onError(errorText(reason));
+    }
+  };
+  const Icon = kind === "watched" ? CheckCheck : BookCheck;
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button type="button" className="btn btn-sm" disabled={ids.length === 0}>
+          <Icon size={15} /> {kind === "watched" ? "Watched" : "Read"}
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="menu" align="start" sideOffset={8}>
+          <DropdownMenu.Item className="menu-item" onSelect={() => void mark(true)}>
+            <Icon size={17} /> {kind === "watched" ? "Mark as watched" : "Mark as read"}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className="menu-item" onSelect={() => void mark(false)}>
+            <span className="menu-check" /> {kind === "watched" ? "Mark as not watched" : "Mark as unread"}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -316,6 +355,7 @@ export function BulkBar({
   itemsShown?: boolean;
 }) {
   const selection = useSelection();
+  const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<BulkDialog>(null);
   const [error, setError] = useState<string | null>(null);
   const picked = selection?.active ? [...selection.selected] : [];
@@ -330,10 +370,47 @@ export function BulkBar({
     placeholderData: keepPreviousData,
   }).data;
   const fits = ids.length > 0 ? actions : undefined;
+  // What the bar offers follows where it is (D-185): a category's own actions in that category
+  // (Music's playlists and queue, the others' collections, Movies & Series' Watched, Books' Read);
+  // Everything and Favorites, with every kind mixed, only what fits any item.
+  const categories = useCategories();
+  const music = useMusic();
+  const playAndShow = usePlayAndShow();
+  const category = base.category ? categories.data?.find((c) => c.key === base.category) : undefined;
+  const handler = category?.handler;
+  const inMusic = handler === "audio";
+  const collectable = !!category && !inMusic;
+  const watchable = handler === "video" && category?.key === FILMS;
+  const readable = handler === "book" || handler === "comic";
+  const covers = handler !== "image";
+  // Online media can be among Music's, Videos', Everything's and Favorites' (D-028).
+  const downloads = !category || inMusic || category.key === "videos";
   if (!selection?.active) return null;
   const none = ids.length === 0;
   const nothing = picked.length === 0;
   const close = (open: boolean) => !open && setDialog(null);
+
+  // The selected songs, as tracks to play or queue (online ones play in their service, D-185).
+  const songs = async () => (await api.musicTracks({ items: ids })).filter((t) => !t.online).map((t) => t.id);
+  const play = async (next: "play" | "queue") => {
+    try {
+      const tracks = await songs();
+      if (!tracks.length) return;
+      if (next === "play") await playAndShow(tracks, 0);
+      else await music.enqueue(tracks, false);
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
+  const takeOut = async () => {
+    try {
+      await api.itemsBulk(ids, [{ op: "removeFromCollection", collection: base.collection! }]);
+      libraryChanged(queryClient);
+      selection.set([]);
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
 
   const selectAll = async () => {
     setError(null);
@@ -358,25 +435,49 @@ export function BulkBar({
           </button>
         )}
         <span className="bulk-sep" aria-hidden />
-        {fits?.playlist && <PlaylistMenu ids={ids} onError={setError} />}
-        {/* Items stay in their category (D-126): they go in one more of its collections (D-185), from the category's own view. */}
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={nothing || !base.category}
-          title={base.category ? "Into one more of this category's collections" : "Open their category to add them to one of its collections"}
-          onClick={() => setDialog("move")}
-        >
-          <FolderPlus size={15} /> {collectionIds.length ? "Move…" : "Add to collection…"}
-        </button>
+        {/* Music: play them, queue them, put them in a playlist (never a collection). */}
+        {inMusic && (
+          <>
+            <button type="button" className="btn btn-sm" disabled={none || !fits?.playlist} onClick={() => void play("play")}>
+              <Play size={15} /> Play
+            </button>
+            <button type="button" className="btn btn-sm" disabled={none || !fits?.playlist} onClick={() => void play("queue")}>
+              <ListEnd size={15} /> Add to queue
+            </button>
+            <PlaylistMenu ids={ids} disabled={none || !fits?.playlist} onError={setError} />
+          </>
+        )}
+        {/* The other categories: into one more of its collections (D-185); items stay in their category (D-126). */}
+        {collectable && (
+          <button type="button" className="btn btn-sm" disabled={nothing} title="Into one more of this category's collections" onClick={() => setDialog("move")}>
+            <FolderPlus size={15} /> {collectionIds.length ? "Move…" : "Add to collection…"}
+          </button>
+        )}
+        {collectable && base.collection != null && (
+          <button type="button" className="btn btn-sm" disabled={none} title="Out of this collection; they stay in its other collections" onClick={() => void takeOut()}>
+            <FolderMinus size={15} /> Take out
+          </button>
+        )}
+        {watchable && <MarkMenu ids={ids} kind="watched" onError={setError} />}
+        {readable && <MarkMenu ids={ids} kind="read" onError={setError} />}
         <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("edit")}>
           <Pencil size={15} /> Edit…
         </button>
-        <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("cover")}>
-          <ImagePlus size={15} /> Cover…
-        </button>
-        {!!fits?.download && (
-          <button type="button" className="btn btn-sm" title="Download the online items among them, to keep and play offline" onClick={() => setDialog("download")}>
+        {/* A photo is its own cover. */}
+        {covers && (
+          <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("cover")}>
+            <ImagePlus size={15} /> Cover…
+          </button>
+        )}
+        {/* Every option of the place shows; one that can't be used now is greyed out (D-189). */}
+        {downloads && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!fits?.download}
+            title={fits?.download ? "Download the online items among them, to keep and play offline" : "Select online items to download them"}
+            onClick={() => setDialog("download")}
+          >
             <Download size={15} /> Download…
           </button>
         )}

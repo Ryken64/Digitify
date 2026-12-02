@@ -308,6 +308,8 @@ export function LibraryView({
   const layout: Layout = preferences.layouts[shared] ?? preferences.layouts[other] ?? "grid";
   // "Online" is offered where links are imported to: Music and Videos.
   const withOnline = handler === "audio" || base.category === "videos";
+  // Everything mixes them all, online media among them: it comes last there too, below a line (D-189).
+  const everything = !base.category && !base.favorites && base.collection == null && !base.search;
   // Photos are all on this computer, and collections have no copies: no filter there (D-094).
   // The filter is for where links are imported to (Music and Videos): elsewhere everything is on this
   // computer, so there's nothing to tell apart (D-098).
@@ -352,7 +354,7 @@ export function LibraryView({
   const kindFilter = !kinds ? "" : base.category === "books" ? preferences.booksKind : preferences.filmsKind;
   const setKind = (value: string) =>
     base.category === "books" ? update({ booksKind: value as typeof preferences.booksKind }) : update({ filmsKind: value as typeof preferences.filmsKind });
-  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: ownership || null, custom: sort === "custom" ? orderKey : null, kind: kindFilter || null };
+  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: ownership || null, custom: sort === "custom" ? orderKey : null, kind: kindFilter || null, ...(everything ? { onlineLast: true } : {}) };
   // The image viewer steps through what this view shows (D-033).
   photoContext.params = params;
   const { cache, total: itemTotal, error } = usePagedItems(params);
@@ -379,7 +381,7 @@ export function LibraryView({
   const waiting = sets ? sets.loading : itemTotal == null || (onlyCollections && !level.data);
   const total = waiting ? null : leadCards.length + (onlyCollections ? 0 : (itemTotal ?? 0));
   // Music and Videos under All: the online items come last, below a line (D-183).
-  const onlineLast = withOnline && filter === "" && sort !== "custom" && !base.search && !onlyCollections;
+  const onlineLast = (withOnline || everything) && filter === "" && sort !== "custom" && !base.search && !finding && !onlyCollections;
   const onlineCount = useQuery({
     queryKey: ["online-count", params],
     queryFn: () => api.query({ ...params, ownership: "online", offset: 0, limit: 1 }).then((r) => r.total),
