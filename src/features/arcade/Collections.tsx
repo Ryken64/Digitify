@@ -1,7 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { useGameCover } from "./GameCoverMenu";
 import { api, errorText, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
 import { ARCADE_FILTER_ORDER, type ArcadeFilter } from "../../lib/preferences";
 import { Dialog, Field, Switch } from "../../components/common";
@@ -571,11 +573,16 @@ export function CollectionMenu({ ids, games, onNotice, children, side = "bottom"
 
 /**
  * A game's cover in Arcade and Home (D-185): a Play bar along its bottom and a small ⋯ button at
- * its top left, both shown on hover, the ⋯ opening a quick menu — favorite, completed, and your
- * collections (and a new one).
+ * its top left, both shown on hover, the ⋯ opening a quick menu — favorite, completed, your
+ * collections (and a new one), its cover (as its panel's Cover, D-190) and, past a line, Details
+ * (its panel, as Library's ⋯ ends with an item's page).
  */
-export function GameQuick({ game, running, onPlay, games }: { game: ArcadeGame; running: boolean; onPlay: () => void; games: ArcadeGame[] | undefined }) {
+export function GameQuick({ game, running, onPlay, games, onDetails }: { game: ArcadeGame; running: boolean; onPlay: () => void; games: ArcadeGame[] | undefined; onDetails?: () => void }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const cover = useGameCover(game);
+  // In Arcade its panel opens over the list; elsewhere (Home) Arcade opens on it.
+  const details = onDetails ?? (() => void navigate({ to: "/arcade", search: { game: game.id } }));
   const collections = useCollections();
   const [creating, setCreating] = useState(false);
   const mine = (collections.data ?? []).filter((c) => !c.dynamic);
@@ -631,10 +638,25 @@ export function GameQuick({ game, running, onPlay, games }: { game: ArcadeGame; 
                 </DropdownMenu.SubContent>
               </DropdownMenu.Portal>
             </DropdownMenu.Sub>
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger className="menu-item">
+                <ImagePlus size={16} /> Cover <ChevronRight size={14} className="menu-sub-arrow" />
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.SubContent className="menu" sideOffset={6}>
+                  {cover.items}
+                </DropdownMenu.SubContent>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Sub>
+            <DropdownMenu.Separator className="menu-separator" />
+            <DropdownMenu.Item className="menu-item" onSelect={details}>
+              <Info size={16} /> Details
+            </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       {creating && <CollectionEditor editing={{ dynamic: false, games: [game.id] }} games={games} onClose={() => setCreating(false)} onSaved={() => setCreating(false)} />}
+      {cover.dialogs}
     </>
   );
 }

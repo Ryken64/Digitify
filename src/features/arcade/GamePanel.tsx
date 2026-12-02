@@ -1,15 +1,12 @@
-import { CoverAdjustDialog } from "../../components/CoverAdjust";
-import { coverViewOf } from "../../components/common";
 import { useEffect, useState } from "react";
 import { ReviewPanel } from "../../components/Review";
 import { createPortal } from "react-dom";
 import { DropdownMenu } from "radix-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { BadgeCheck, Info, Tag, ChevronDown, Clock, FolderOpen, Heart, ImageDown, ImagePlus, Layers, Pencil, Play, RotateCcw, Trash, X, Move } from "lucide-react";
+import { BadgeCheck, Info, Tag, ChevronDown, Clock, FolderOpen, Heart, ImagePlus, Layers, Pencil, Play, Trash, X } from "lucide-react";
 import { api, errorText, type ArcadeEmulator, type ArcadeGame } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
-import { CoverPicker } from "./CoverPicker";
+import { useGameCover } from "./GameCoverMenu";
 import { CollectionMenu } from "./Collections";
 import { consoleOf, gameAspect, GameCover, lastPlayed, PLATFORM_NAMES, playTime, playsIn } from "./shared";
 
@@ -110,8 +107,7 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
   const { preferences } = usePreferences();
   const [error, setError] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
+  const cover = useGameCover(game);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["arcade-games"] });
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -128,10 +124,6 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, naming]);
-  const changeCover = async () => {
-    const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "bmp"] }] });
-    if (typeof path === "string") await run(() => api.arcadeSetCover(game.id, path));
-  };
   const rename = async () => {
     if (naming == null) return;
     await run(() => api.arcadeRename(game.id, naming));
@@ -276,34 +268,11 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content className="menu" align="start" sideOffset={8}>
-                <DropdownMenu.Item className="menu-item" onSelect={() => setPicking(true)}>
-                  <ImageDown size={17} /> Find covers…
-                </DropdownMenu.Item>
-                <DropdownMenu.Item className="menu-item" onSelect={() => void changeCover()}>
-                  <ImagePlus size={17} /> Choose a picture…
-                </DropdownMenu.Item>
-                {/* Framed as you like (D-184), as a profile picture is. */}
-                {game.coverKey && (
-                  <DropdownMenu.Item className="menu-item" onSelect={() => setAdjusting(true)}>
-                    <Move size={17} /> Adjust…
-                  </DropdownMenu.Item>
-                )}
-                <DropdownMenu.Item className="menu-item" onSelect={() => void run(() => api.arcadeFindCovers([game.id], preferences.arcade.downloadCovers, true))}>
-                  <RotateCcw size={17} /> {pc ? "Its launcher's cover" : "Default cover"}
-                </DropdownMenu.Item>
+                {cover.items}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
-          {adjusting && game.coverKey && (
-            <CoverAdjustDialog
-              title={`${game.title}: its cover`}
-              coverKey={game.coverKey}
-              aspect={gameAspect(game)}
-              view={coverViewOf(game)}
-              onSave={(view) => run(() => api.arcadeSetCoverView(game.id, view))}
-              onClose={() => setAdjusting(false)}
-            />
-          )}
+          {cover.dialogs}
           <CollectionMenu ids={[game.id]} games={games.data}>
             <button type="button" className="btn">
               <Layers size={16} /> Collections <ChevronDown size={14} />
@@ -326,8 +295,7 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
             <Trash size={16} /> Remove from Digitify
           </button>
         </div>
-        {error && <p className="notice danger">{error}</p>}
-        {picking && <CoverPicker games={[game]} onClose={() => setPicking(false)} />}
+        {(error ?? cover.error) && <p className="notice danger">{error ?? cover.error}</p>}
       </aside>
     </div>,
     document.body,

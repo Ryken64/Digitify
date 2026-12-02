@@ -665,7 +665,7 @@ export function GameTile({ game, index, running, selecting, checked, onOpen, onP
           {selecting && <span className={`card-check${checked ? " on" : ""}`} aria-hidden>{checked && <Check size={15} strokeWidth={3.2} />}</span>}
         </button>
         {/* Play along the bottom, the quick menu at the top left (D-185). */}
-        {!selecting && <GameQuick game={game} running={running} onPlay={onPlay} games={allGames} />}
+        {!selecting && <GameQuick game={game} running={running} onPlay={onPlay} games={allGames} onDetails={onOpen} />}
       </div>
       <div className="arcade-tile-text">
         <strong>

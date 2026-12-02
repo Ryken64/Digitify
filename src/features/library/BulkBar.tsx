@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { BookCheck, CheckCheck, Download, FolderMinus, FolderPlus, ImagePlus, ListEnd, ListMusic, Pencil, Play, Plus, Trash } from "lucide-react";
-import { api, errorText, type BulkActions, type BulkOp, type CoverShape, type QueryParams } from "../../lib/api";
+import { BookCheck, CheckCheck, ChevronDown, Download, FolderPlus, Heart, ImagePlus, ListEnd, ListMusic, Play, Plus, Trash, X } from "lucide-react";
+import { api, errorText, type BulkActions, type CoverShape, type QueryParams } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { FILMS } from "../../lib/preferences";
@@ -15,7 +15,7 @@ import { AddToCollectionDialog } from "../organize/dialogs";
 import { NewPlaylistDialog, usePlaylists } from "../music/Tracks";
 import { DownloadDialog } from "../online/DownloadDialog";
 
-type BulkDialog = "move" | "edit" | "cover" | "remove" | "download" | null;
+type BulkDialog = "move" | "cover" | "remove" | "download" | null;
 
 const SHAPE_LABELS: Record<CoverShape, string> = { square: "Square", disc: "CD", landscape: "Horizontal", poster: "Vertical" };
 
@@ -81,76 +81,6 @@ function BulkDialogFrame({
 }
 
 
-/** A field that only changes when its box is ticked; an empty value clears it. */
-function OptionalField({ label, enabled, onEnabled, children }: { label: string; enabled: boolean; onEnabled: (enabled: boolean) => void; children: React.ReactNode }) {
-  return (
-    <div className="optional-field">
-      <label className="checkbox">
-        <input type="checkbox" checked={enabled} onChange={(event) => onEnabled(event.target.checked)} />
-        Change {label.toLowerCase()}
-      </label>
-      <fieldset disabled={!enabled}>{children}</fieldset>
-    </div>
-  );
-}
-
-function EditDialog({ ids, actions, open, onOpenChange }: { ids: number[]; actions: BulkActions | undefined; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const queryClient = useQueryClient();
-  const [favorite, setFavorite] = useState<"" | "yes" | "no">("");
-  const [yearOn, setYearOn] = useState(false);
-  const [year, setYear] = useState("");
-  const [seriesOn, setSeriesOn] = useState(false);
-  const [series, setSeries] = useState("");
-  useEffect(() => {
-    if (open) {
-      setFavorite("");
-      setYearOn(false);
-      setYear("");
-      setSeriesOn(false);
-      setSeries("");
-    }
-  }, [open]);
-
-  const ops: BulkOp[] = [];
-  if (favorite) ops.push({ op: "favorite", favorite: favorite === "yes" });
-  if (yearOn) ops.push({ op: "setYear", year: year.trim() ? Number(year) : null });
-  if (seriesOn && actions?.series) ops.push({ op: "setSeries", series: series.trim() || null });
-  const badYear = yearOn && year.trim() !== "" && !/^\d{1,4}$/.test(year.trim());
-
-  return (
-    <BulkDialogFrame
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`Edit ${plural(ids.length, "item")}`}
-      description="Only what you choose to change is changed. Your media files are never modified."
-      confirm="Apply"
-      disabled={ops.length === 0 || badYear}
-      onConfirm={async () => {
-        await api.itemsBulk(ids, ops);
-        libraryChanged(queryClient);
-      }}
-    >
-      <Field label="Favorites">
-        <select className="select" value={favorite} onChange={(event) => setFavorite(event.target.value as typeof favorite)}>
-          <option value="">Leave as they are</option>
-          <option value="yes">Add to favorites</option>
-          <option value="no">Remove from favorites</option>
-        </select>
-      </Field>
-      <OptionalField label="Year" enabled={yearOn} onEnabled={setYearOn}>
-        <input className="input" inputMode="numeric" aria-label="Year" placeholder="Leave empty to clear" value={year} onChange={(event) => setYear(event.target.value)} />
-        {badYear && <span className="hint">Year should be a whole number, like 1927.</span>}
-      </OptionalField>
-      {actions?.series && (
-        <OptionalField label="Series" enabled={seriesOn} onEnabled={setSeriesOn}>
-          <input className="input" aria-label="Series" placeholder="Leave empty to clear" value={series} onChange={(event) => setSeries(event.target.value)} />
-        </OptionalField>
-      )}
-    </BulkDialogFrame>
-  );
-}
-
-/** One image as the artwork of every selected item, and the cover shape when they all take the same ones. */
 function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; actions: BulkActions | undefined; open: boolean; onOpenChange: (open: boolean) => void }) {
   const queryClient = useQueryClient();
   const [image, setImage] = useState<string | null>(null);
@@ -240,11 +170,11 @@ function PlaylistMenu({ ids, disabled, onError }: { ids: number[]; disabled: boo
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="btn btn-sm" disabled={disabled} title={disabled ? "Select songs of your own to add them to a playlist" : undefined}>
-            <ListMusic size={15} /> Add to playlist
+            <ListMusic size={15} /> Add to playlist <ChevronDown size={13} />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="menu" align="start" sideOffset={8}>
+          <DropdownMenu.Content className="menu" side="top" align="center" sideOffset={10}>
             {playlists.data?.map((list) => (
               <DropdownMenu.Item key={list.id} className="menu-item" onSelect={() => void add(list.id)}>
                 <ListMusic size={17} /> {list.name}
@@ -281,16 +211,16 @@ function MarkMenu({ ids, kind, onError }: { ids: number[]; kind: "watched" | "re
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button type="button" className="btn btn-sm" disabled={ids.length === 0}>
-          <Icon size={15} /> {kind === "watched" ? "Watched" : "Read"}
+          <Icon size={15} /> {kind === "watched" ? "Watched" : "Read"} <ChevronDown size={13} />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align="start" sideOffset={8}>
+        <DropdownMenu.Content className="menu" side="top" align="center" sideOffset={10}>
           <DropdownMenu.Item className="menu-item" onSelect={() => void mark(true)}>
             <Icon size={17} /> {kind === "watched" ? "Mark as watched" : "Mark as read"}
           </DropdownMenu.Item>
           <DropdownMenu.Item className="menu-item" onSelect={() => void mark(false)}>
-            <span className="menu-check" /> {kind === "watched" ? "Mark as not watched" : "Mark as unread"}
+            <X size={17} /> {kind === "watched" ? "Not watched" : "Not read"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -309,14 +239,14 @@ function RemoveDialog({ ids, collections, open, onOpenChange, onRemoved }: { ids
     <BulkDialogFrame
       open={open}
       onOpenChange={onOpenChange}
-      title={`Remove ${parts.join(" and ")}?`}
+      title={ids.length ? `Remove ${parts.join(" and ")} from Digitify?` : `Delete ${parts.join(" and ")}?`}
       description={[
         ids.length > 0 ? "The items' details, copies and progress are removed from Digitify. Files on your computer are not deleted." : "",
-        collections.length > 0 ? "Deleting a collection keeps what's inside it: its items and collections move up one level." : "",
+        collections.length > 0 ? "Deleting a collection keeps what was in it: its items stay in their category and their other collections." : "",
       ]
         .filter(Boolean)
         .join(" ")}
-      confirm={ids.length ? "Remove" : collections.length === 1 ? "Delete collection" : "Delete collections"}
+      confirm={ids.length ? "Remove from Digitify" : collections.length === 1 ? "Delete collection" : "Delete collections"}
       danger
       onConfirm={async () => {
         // Collections first, outermost last doesn't matter: what's inside always moves up a level.
@@ -402,6 +332,14 @@ export function BulkBar({
       setError(errorText(reason));
     }
   };
+  const favorite = async (on: boolean) => {
+    try {
+      await api.itemsBulk(ids, [{ op: "favorite", favorite: on }]);
+      libraryChanged(queryClient);
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
   const takeOut = async () => {
     try {
       await api.itemsBulk(ids, [{ op: "removeFromCollection", collection: base.collection! }]);
@@ -431,10 +369,17 @@ export function BulkBar({
           </button>
         ) : (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => selection.set([])}>
-            Select none
+            Clear
           </button>
         )}
         <span className="bulk-sep" aria-hidden />
+        {/* Laid out as Arcade's (D-192): favorites first, everywhere. Online media is never a favorite (D-185). */}
+        <button type="button" className="btn btn-sm" disabled={none} onClick={() => void favorite(true)}>
+          <Heart size={15} fill="currentColor" /> Favorite
+        </button>
+        <button type="button" className="btn btn-sm" disabled={none} onClick={() => void favorite(false)}>
+          <Heart size={15} /> Not favorite
+        </button>
         {/* Music: play them, queue them, put them in a playlist (never a collection). */}
         {inMusic && (
           <>
@@ -455,14 +400,11 @@ export function BulkBar({
         )}
         {collectable && base.collection != null && (
           <button type="button" className="btn btn-sm" disabled={none} title="Out of this collection; they stay in its other collections" onClick={() => void takeOut()}>
-            <FolderMinus size={15} /> Take out
+            <X size={15} /> Take out of collection
           </button>
         )}
         {watchable && <MarkMenu ids={ids} kind="watched" onError={setError} />}
         {readable && <MarkMenu ids={ids} kind="read" onError={setError} />}
-        <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("edit")}>
-          <Pencil size={15} /> Edit…
-        </button>
         {/* A photo is its own cover. */}
         {covers && (
           <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("cover")}>
@@ -482,14 +424,14 @@ export function BulkBar({
           </button>
         )}
         <button type="button" className="btn btn-sm btn-danger" disabled={nothing} onClick={() => setDialog("remove")}>
-          <Trash size={15} /> Remove…
+          <Trash size={15} /> Remove from Digitify
         </button>
+        <span className="bulk-sep" aria-hidden />
         <button type="button" className="btn btn-sm btn-primary" onClick={selection.stop}>
           Done
         </button>
         {error && <div className="dialog-error bulk-error">{error}</div>}
       </div>
-      <EditDialog ids={ids} actions={fits} open={dialog === "edit"} onOpenChange={close} />
       <CoverDialog ids={ids} actions={fits} open={dialog === "cover"} onOpenChange={close} />
       <DownloadDialog ids={ids} music={!!fits?.coverShapes.includes("square")} open={dialog === "download"} onOpenChange={close} />
       <RemoveDialog ids={ids} collections={collectionIds} open={dialog === "remove"} onOpenChange={close} onRemoved={() => selection.set([])} />

@@ -102,6 +102,22 @@ Every product or architecture decision is recorded here with its reason. Anythin
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-193 · Digitify 0.12.2
+- **Date:** 2026-12-02 · **Approved by:** project owner
+- **Version 0.12.2:** D-191 (a game's ⋯ with Cover and Details) and D-192 (Library's selection bar laid out as Arcade's). The manual is edition 9 (the 9th public release).
+
+### D-192 · Library's selection bar laid out as Arcade's
+- **Date:** 2026-12-02 · **Approved by:** project owner (asked for Library's selections to match Arcade's: Favorite and Not favorite in every category, *Remove from Digitify*, and no Edit)
+- **The bar:** *N selected* · Select all / **Clear** · a line · **Favorite** · **Not favorite** (every category; online media is never made a favorite, D-185) · then the place's own (D-189: Music's Play, Add to queue, Add to playlist; the others' Add to collection, **Take out of collection** in one, Watched or Read; Cover; Download) · **Remove from Digitify** · a line · Done.
+- **Menus as Arcade's:** Add to playlist, Watched and Read show their ▾ and open upward, over the bar; *Not watched* and *Not read* with the ✕, as *Not completed*.
+- **Edit… is gone:** its favorite is the two buttons; a selection's year and series are no longer set together (each item's page still sets its own).
+- **Removing:** *Remove N items from Digitify?* and its button *Remove from Digitify* (collections alone: *Delete N collections?*, their items staying in their category and other collections).
+
+### D-191 · A game's Cover and Details in its ⋯
+- **Date:** 2026-12-02 · **Approved by:** project owner (asked for the cover's options in a game's ⋯, and Details past a line, as in Library)
+- **The ⋯ on a game** (Arcade and Home's game rows): favorite, completed, Add to a collection, then **Cover** (its panel's Cover choices: *Find covers…*, *Choose a picture…*, *Adjust…*, and its default or launcher's cover) and, past a line, **Details**: its panel, over the list in Arcade; from Home, Arcade opens on it.
+- **One set of cover choices** (`useGameCover`, `GameCoverMenu.tsx`) for the panel's Cover menu and the ⋯, with their windows (the cover picker, the framing), so the two can't drift apart.
+
 ### D-190 · Digitify 0.12.1
 - **Date:** 2026-12-01 · **Approved by:** project owner
 - **Version 0.12.1:** D-189 (selections that fit their category, every option shown and greyed until usable; Everything's Media, Collections & Playlists and Favorites, Library starting there, its online media last below a line; Home Shortcuts' icons alone when narrow). The manual is edition 8 (the 8th public release).

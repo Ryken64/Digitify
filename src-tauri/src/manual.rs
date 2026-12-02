@@ -13,9 +13,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult};
 use crate::{AppState, Library};
 
-/// The manual's edition: one more with each public release of Digitify (0.12.0 was the 7th, 0.12.1
-/// the 8th), shown on its cover. A library whose copy is of another edition takes this one.
-pub const VERSION: i64 = 8;
+/// The manual's edition: one more with each public release of Digitify (0.12.0 was the 7th, 0.12.2
+/// the 9th), shown on its cover. A library whose copy is of another edition takes this one.
+pub const VERSION: i64 = 9;
 const TITLE: &str = "Digitify Manual";
 const FILE: &str = "Digitify-Manual.pdf";
 /// Its own book-shaped cover (D-150), so Books shows it whole.

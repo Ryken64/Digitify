@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.12.2",
+    date: "2026-12-02",
+    added: [
+      { icon: "gamepad", title: "A game's cover from its ⋯", text: "A game's ⋯ has its Cover choices (find covers, a picture of yours, adjust, its default) and, below a line, Details." },
+      { icon: "library", title: "Library's selections like Arcade's", text: "Favorite and Not favorite in every category, Remove from Digitify, Take out of collection, and menus that open upward; Edit is gone." },
+    ],
+    fixed: [],
+  },
+  {
     version: "0.12.1",
     date: "2026-12-01",
     added: [
