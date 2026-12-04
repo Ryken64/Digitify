@@ -85,7 +85,7 @@ pub async fn arcade_launch(
     }
     let emulators = found_emulators(&library)?;
     let found = |e: Emulator| emulators.iter().find(|(k, f, _, _)| *k == e && f.is_some()).and_then(|(_, f, _, _)| f.clone());
-    let need = |text: &str| AppError::msg(format!("{text} Install it, or point Arcade to it in Emulators & folders."));
+    let need = |text: &str| AppError::msg(format!("{text} Install it, or point Arcade to it in Arcade › Configuration."));
     let chosen = if system.is_some() {
         // From RetroArch's playlists (D-101): RetroArch, with the core the playlist names.
         let found = found(Emulator::RetroArch).ok_or_else(|| need("This game is from RetroArch's playlists, and RetroArch isn't found anymore."))?;
@@ -472,6 +472,8 @@ fn launch_command(found: &Found, game: &Path, core: Option<&str>, platform: &str
         // Kega Fusion is told when it's a Sega CD disc.
         Emulator::Fusion if platform == Platform::SegaCd.key() => command.arg("-scd").arg(game),
         Emulator::Fusion => command.arg(game),
+        // BlastEm tells the console by the file itself.
+        Emulator::Blastem => command.arg(game),
         // nullDC starts the disc at once instead of showing its menu.
         Emulator::NullDc => {
             let mut image = std::ffi::OsString::from("ImageReader:DefaultImage=");
@@ -481,7 +483,11 @@ fn launch_command(found: &Found, game: &Path, core: Option<&str>, platform: &str
         // ares tells most consoles by the file; a Sega CD disc and a Mega Drive .bin are named.
         Emulator::Ares if platform == Platform::SegaCd.key() => command.args(["--system", "Mega CD"]).arg(game),
         Emulator::Ares if platform == Platform::Genesis.key() && games::extension(game) == "bin" => command.args(["--system", "Mega Drive"]).arg(game),
+        // D-204: an SG-1000 or SC-3000 cartridge is named for ares.
+        Emulator::Ares if platform == Platform::Sg1000.key() => command.args(["--system", if games::extension(game) == "sc" { "SC-3000" } else { "SG-1000" }]).arg(game),
         Emulator::Ares => command.arg(game),
+        // D-204: MAME starts the console's machine with the cartridge in it.
+        Emulator::Mame => command.arg(mame_machine(platform, game)).arg("-cart").arg(game),
         // D-116: each opens the game as given; Cemu with -g, xemu its disc with -dvd_path; a game
         // kept as a folder starts by its program.
         Emulator::Ppsspp | Emulator::Flycast | Emulator::Azahar | Emulator::Ryujinx => command.arg(game),
@@ -496,6 +502,16 @@ fn launch_command(found: &Found, game: &Path, core: Option<&str>, platform: &str
         }
     };
     command
+}
+
+/// MAME's machine for a console's cartridge (D-204).
+fn mame_machine(platform: &str, game: &Path) -> &'static str {
+    match platform {
+        "pico" => "pico",
+        "copera" => "copera",
+        _ if games::extension(game) == "sc" => "sc3000",
+        _ => "sg1000",
+    }
 }
 
 #[cfg(test)]
@@ -531,12 +547,20 @@ mod launch_tests {
         assert_eq!(args(Emulator::Snes9x, Path::new("/g/a.sfc"), None), ["/g/a.sfc"]);
         assert_eq!(args_for(Emulator::Fusion, Path::new("/g/s.cue"), None, "segacd"), ["-scd", "/g/s.cue"]);
         assert_eq!(args_for(Emulator::Fusion, Path::new("/g/s.md"), None, "genesis"), ["/g/s.md"]);
+        assert_eq!(args_for(Emulator::Blastem, Path::new("/g/s.cue"), None, "segacd"), ["/g/s.cue"]);
+        assert_eq!(args_for(Emulator::Blastem, Path::new("/g/s.gg"), None, "gamegear"), ["/g/s.gg"]);
         assert_eq!(
             args_for(Emulator::NullDc, Path::new("/g/Shenmue/disc.gdi"), None, "dreamcast"),
             ["-config", "nullDC:Emulator.Autostart=1", "-config", "ImageReader:LoadDefaultImage=1", "-config", "ImageReader:DefaultImage=/g/Shenmue/disc.gdi"]
         );
         assert_eq!(args_for(Emulator::Ares, Path::new("/g/x.cue"), None, "segacd"), ["--system", "Mega CD", "/g/x.cue"]);
         assert_eq!(args_for(Emulator::Ares, Path::new("/g/x.pce"), None, "pce"), ["/g/x.pce"]);
+        // D-204.
+        assert_eq!(args_for(Emulator::Ares, Path::new("/g/x.sc"), None, "sg1000"), ["--system", "SC-3000", "/g/x.sc"]);
+        assert_eq!(args_for(Emulator::Mame, Path::new("/g/p.md"), None, "pico"), ["pico", "-cart", "/g/p.md"]);
+        assert_eq!(args_for(Emulator::Mame, Path::new("/g/c.bin"), None, "copera"), ["copera", "-cart", "/g/c.bin"]);
+        assert_eq!(args_for(Emulator::Mame, Path::new("/g/s.sg"), None, "sg1000"), ["sg1000", "-cart", "/g/s.sg"]);
+        assert_eq!(args_for(Emulator::Fusion, Path::new("/g/s.sc"), None, "sg1000"), ["/g/s.sc"]);
     }
 
     #[test]

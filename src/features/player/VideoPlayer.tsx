@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   AudioLines,
   Captions,
+  Cast,
   Check,
   Expand,
   Gauge,
@@ -27,7 +28,7 @@ import {
   FastForward,
 } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
-import { api, artworkUrl, errorText, onLinux, type WatchTarget } from "../../lib/api";
+import { api, artworkUrl, errorText, onLinux, type CastDevice, type WatchTarget } from "../../lib/api";
 import { setVideoNow } from "../../lib/discord";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
@@ -252,6 +253,55 @@ function VideoBookmarks({ itemId, partId, time, onSeek }: { itemId: number; part
   );
 }
 
+/**
+ * The Cast menu's list (D-202): the Chromecasts on the network, found when it opens. Speakers are
+ * listed but can't be picked (they can't show a video).
+ */
+function CastChoices({ pending, error, onPick }: { pending: string | null; error: string | null; onPick: (device: CastDevice) => void }) {
+  const [devices, setDevices] = useState<CastDevice[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const look = () => {
+    setDevices(null);
+    setFailed(null);
+    api.castDevices().then(setDevices, (reason) => setFailed(errorText(reason)));
+  };
+  useEffect(look, []);
+  return (
+    <div className="cast-choices">
+      {devices === null && !failed && (
+        <p className="hint cast-looking">
+          <LoaderCircle size={14} className="spin" aria-hidden /> Looking for Chromecasts…
+        </p>
+      )}
+      {devices?.map((device) => (
+        <button
+          key={device.id}
+          type="button"
+          className="toc-item watch-choice"
+          disabled={device.audioOnly || pending != null}
+          title={device.audioOnly ? "A speaker can't show a video" : device.model ?? undefined}
+          onClick={() => onPick(device)}
+        >
+          <span className="watch-check">{pending === device.name ? <LoaderCircle size={14} className="spin" /> : <Cast size={14} />}</span>
+          {device.name}
+          {device.audioOnly && <span className="toc-page">Speaker</span>}
+        </button>
+      ))}
+      {devices?.length === 0 && (
+        <p className="hint cast-none">
+          No Chromecast found. It must be on and on the same network as this computer; if Windows asked whether Digitify may use the network, allow it on Private networks.
+        </p>
+      )}
+      {(failed || error) && <p className="hint error">{error ?? failed}</p>}
+      {devices !== null || failed ? (
+        <button type="button" className="btn btn-sm watch-load" disabled={pending != null} onClick={look}>
+          Look again
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Films, episodes and disc titles, played by mpv under the window (Phase 3). */
 function VideoPlayer({ source }: { source: Source }) {
   const id = source.kind === "item" ? source.id : "";
@@ -275,7 +325,9 @@ function VideoPlayer({ source }: { source: Source }) {
   const [target, setTarget] = useState<WatchTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback>(EMPTY);
-  const [menu, setMenu] = useState<"speed" | "audio" | "subs" | "chapters" | "marks" | null>(null);
+  const [menu, setMenu] = useState<"speed" | "audio" | "subs" | "chapters" | "marks" | "cast" | null>(null);
+  const [castPending, setCastPending] = useState<string | null>(null);
+  const [castError, setCastError] = useState<string | null>(null);
   const [resumed, setResumed] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -700,6 +752,23 @@ function VideoPlayer({ source }: { source: Source }) {
   useEffect(() => () => setVideoMedia(null), []);
   // Dragging previews with fast keyframe seeks; letting go (or a click) lands on the exact frame.
   const seek = (seconds: number, exact: boolean) => command(["seek", seconds, exact ? "absolute+exact" : "absolute+keyframes"]);
+  // To a Chromecast (D-202): from where it is now; the cast screen takes over and this player closes.
+  const castTo = async (device: CastDevice) => {
+    if (!target || target.itemId === 0) return;
+    setCastPending(device.name);
+    setCastError(null);
+    const now = latest.current;
+    command(["set_property", "pause", true]);
+    await save(now);
+    try {
+      await api.castStart(device.id, target.itemId, target.partId, now.time > 1 && !now.ended ? now.time : 0);
+      setMenu(null);
+      void navigate({ to: "/cast", replace: true });
+    } catch (reason) {
+      setCastError(errorText(reason));
+      setCastPending(null);
+    }
+  };
   const loadSubtitles = async () => {
     setMenu(null);
     const picked = await openDialog({ multiple: false, title: "Choose a subtitle file", filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub", "sup", "idx"] }] });
@@ -859,6 +928,20 @@ function VideoPlayer({ source }: { source: Source }) {
                 </Choice>
               ))}
             </Menu>
+            {source.kind === "item" && target.itemId !== 0 && (
+              <Menu
+                label="Cast"
+                icon={<Cast size={17} />}
+                open={menu === "cast"}
+                onOpenChange={(o) => {
+                  setMenu(o ? "cast" : null);
+                  if (!o) setCastError(null);
+                }}
+                container={root.current}
+              >
+                <CastChoices pending={castPending} error={castError} onPick={(device) => void castTo(device)} />
+              </Menu>
+            )}
             {!bigPicture && (
               <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={`Full screen${hint("video.fullscreen")}`} onClick={() => void toggleFullscreen()}>
                 {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}

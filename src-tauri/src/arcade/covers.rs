@@ -18,7 +18,16 @@ fn store_art_now() -> StoreArt {
         .collect()
 }
 
-pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, ids: &[i64], local: &LocalArt, download: bool, store_art: Option<StoreArt>) -> AppResult<usize> {
+/// Steam's covers' shape (D-198): 600 × 900, 2 : 3, give or take 4 %.
+pub(super) fn steam_shaped(bytes: &[u8]) -> bool {
+    imagesize::blob_size(bytes).is_ok_and(|size| size.height > 0 && (size.width as f64 / size.height as f64 * 1.5 - 1.0).abs() <= 0.04)
+}
+
+/// `steam_shape` (D-198): covers in Steam's shape first; a picture of another shape on this computer
+/// waits, with downloads, for one of that shape online, and is used when none is found.
+pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, ids: &[i64], local: &LocalArt, download: bool, store_art: Option<StoreArt>, steam_shape: bool) -> AppResult<usize> {
+    // Waits for Steam's shape (D-198): only with downloads, which may find one.
+    let wait = |bytes: &[u8]| steam_shape && download && !steam_shaped(bytes);
     let sgdb_key = steamgriddb_key(app);
     let launchbox = art_cache(app).map(|c| artsources::launchbox_db_path(&c)).filter(|db| db.is_file());
     type Row = (i64, Option<String>, String, String, String, Option<String>, Option<String>, Option<String>);
@@ -45,13 +54,18 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
             let minecraft = store.as_deref() == Some("minecraft");
             let title = if minecraft { minecraft::cover_title(store_key.as_deref().unwrap_or_default()).to_string() } else { title };
             let (local, logo) = if minecraft { (None, art.0) } else { (art.0, None) };
-            if let Some(bytes) = local.and_then(|p| std::fs::read(p).ok()) {
-                if set_cover(library, id, &bytes, "store").is_ok() {
-                    continue;
+            let mut waiting = None;
+            if let Some(path) = local {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    if wait(&bytes) {
+                        waiting = Some(format!("file:store|{}", path.display()));
+                    } else if set_cover(library, id, &bytes, "store").is_ok() {
+                        continue;
+                    }
                 }
             }
             if download {
-                let mut urls: Vec<String> = art.1.into_iter().collect();
+                let mut urls: Vec<String> = waiting.into_iter().chain(art.1).collect();
                 match (store.as_deref(), store_key.as_deref()) {
                     (Some("steam"), Some(app)) => urls.extend(stores::steam_cover_urls(app)),
                     // GOG's catalogue names its box art by the game's ID (D-101).
@@ -73,7 +87,7 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
                 if sgdb_key.is_some() {
                     urls.push(format!("sgdb:{title}"));
                 }
-                urls.extend(logo.as_ref().map(|p| format!("file:{}", p.display())));
+                urls.extend(logo.as_ref().map(|p| format!("file:store|{}", p.display())));
                 if !urls.is_empty() {
                     queue.push((id, urls));
                 }
@@ -82,10 +96,15 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
             }
             continue;
         }
+        let mut waiting: Vec<String> = Vec::new();
         let cached = game_id.as_ref().and_then(|g| local.dolphin.as_ref().map(|dir| dir.join(format!("{g}.png")))).filter(|p| p.is_file());
-        if let Some(bytes) = cached.and_then(|p| std::fs::read(p).ok()) {
-            if set_cover(library, id, &bytes, "dolphin").is_ok() {
-                continue;
+        if let Some(path) = cached {
+            if let Ok(bytes) = std::fs::read(&path) {
+                if wait(&bytes) {
+                    waiting.push(format!("file:dolphin|{}", path.display()));
+                } else if set_cover(library, id, &bytes, "dolphin").is_ok() {
+                    continue;
+                }
             }
         }
         let stem = games::title_from_name(Path::new(path.rsplit('#').next().unwrap_or(&path)));
@@ -94,9 +113,13 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
         if let (Some(system), Some(thumbnails)) = (system.as_deref(), local.retroarch.as_deref()) {
             let mut wanted = vec![title.clone()];
             wanted.extend(names.iter().cloned());
-            if let Some(bytes) = retroarch::thumbnail(thumbnails, system, &wanted).and_then(|p| std::fs::read(p).ok()) {
-                if set_cover(library, id, &bytes, "retroarch").is_ok() {
-                    continue;
+            if let Some(path) = retroarch::thumbnail(thumbnails, system, &wanted) {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    if wait(&bytes) {
+                        waiting.push(format!("file:retroarch|{}", path.display()));
+                    } else if set_cover(library, id, &bytes, "retroarch").is_ok() {
+                        continue;
+                    }
                 }
             }
         }
@@ -108,7 +131,7 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
             }
             continue;
         }
-        let mut urls = Vec::new();
+        let mut urls = waiting;
         urls.extend(gametdb_urls(&platform, game_id.as_deref()));
         // LaunchBox by name, on this console (D-131).
         if launchbox.is_some() && !artsources::launchbox_platforms(&platform).is_empty() {
@@ -126,7 +149,7 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
         if sgdb_key.is_some() {
             urls.push(format!("sgdb:{title}"));
         }
-        urls.extend(icon.map(|p| format!("file:{}", p.display())));
+        urls.extend(icon.map(|p| format!("file:rpcs3|{}", p.display())));
         if !urls.is_empty() {
             queue.push((id, urls));
         }
@@ -137,13 +160,32 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
         let library = library.clone();
         std::thread::spawn(move || {
             for (id, urls) in queue {
+                // In Steam's shape (D-198): the first cover of that shape, else the first found.
+                let mut fallback: Option<(Vec<u8>, &'static str)> = None;
+                let mut take = |bytes: Vec<u8>, source: &'static str| -> bool {
+                    if steam_shape && !steam_shaped(&bytes) {
+                        if fallback.is_none() && imagesize::blob_size(&bytes).is_ok() {
+                            fallback = Some((bytes, source));
+                        }
+                        return false;
+                    }
+                    set_cover(&library, id, &bytes, source).is_ok()
+                };
+                let mut done = false;
                 for url in urls {
-                    // A picture on this computer, tried after the downloads (a PlayStation 3 game's icon).
-                    if let Some(file) = url.strip_prefix("file:") {
-                        // A PlayStation 3 game's ICON0.PNG, or a package's logo (Minecraft, D-153).
-                        let source = if file.to_lowercase().ends_with("icon0.png") { "rpcs3" } else { "store" };
-                        if std::fs::read(file).ok().is_some_and(|bytes| set_cover(&library, id, &bytes, source).is_ok()) {
-                            let _ = app.emit("arcade-changed", ());
+                    // A picture on this computer, tried in its place among the downloads: a PlayStation 3
+                    // game's ICON0.PNG, a package's logo (Minecraft, D-153), or one of another shape
+                    // than Steam's waiting for one of its shape (D-198).
+                    if let Some(rest) = url.strip_prefix("file:") {
+                        let (source, file) = rest.split_once('|').unwrap_or(("store", rest));
+                        let source = match source {
+                            "rpcs3" => "rpcs3",
+                            "dolphin" => "dolphin",
+                            "retroarch" => "retroarch",
+                            _ => "store",
+                        };
+                        if std::fs::read(file).ok().is_some_and(|bytes| take(bytes, source)) {
+                            done = true;
                             break;
                         }
                         continue;
@@ -166,14 +208,14 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
                             None => continue,
                         }
                     } else if let Some(title) = url.strip_prefix("sgdb:") {
-                        match sgdb_key.as_deref().and_then(|key| sgdb::first_for(key, title)) {
+                        match sgdb_key.as_deref().and_then(|key| sgdb::first_for(key, title, steam_shape)) {
                             Some(found) => found,
                             None => continue,
                         }
                     } else if let Some(title) = url.strip_prefix("steam-search:") {
                         let urls = stores::steam_search(title).map(|game| stores::steam_cover_urls(&game)).unwrap_or_default();
-                        if urls.iter().any(|u| crate::online::http::image(u).is_some_and(|bytes| set_cover(&library, id, &bytes, "steam").is_ok())) {
-                            let _ = app.emit("arcade-changed", ());
+                        if urls.iter().any(|u| crate::online::http::image(u).is_some_and(|bytes| take(bytes, "steam"))) {
+                            done = true;
                             break;
                         }
                         continue;
@@ -197,12 +239,16 @@ pub(super) fn find_covers(app: &AppHandle, library: &std::sync::Arc<Library>, id
                     } else {
                         "store"
                     };
-                    if let Some(bytes) = crate::online::http::image(&url) {
-                        if set_cover(&library, id, &bytes, source).is_ok() {
-                            let _ = app.emit("arcade-changed", ());
-                            break;
-                        }
+                    if crate::online::http::image(&url).is_some_and(|bytes| take(bytes, source)) {
+                        done = true;
+                        break;
                     }
+                }
+                if !done {
+                    done = fallback.is_some_and(|(bytes, source)| set_cover(&library, id, &bytes, source).is_ok());
+                }
+                if done {
+                    let _ = app.emit("arcade-changed", ());
                 }
             }
         });
@@ -419,7 +465,8 @@ pub struct CoverChoice {
 /// same picture from two places counts once), at most a dozen. Online, as asked for by the click.
 /// `search` looks them up by another name than the game's (D-146).
 #[tauri::command]
-pub async fn arcade_cover_choices(app: AppHandle, state: State<'_, AppState>, arcade: State<'_, ArcadeState>, id: i64, search: Option<String>) -> AppResult<Vec<CoverChoice>> {
+/// `steam_covers` (D-198): those in Steam's shape first.
+pub async fn arcade_cover_choices(app: AppHandle, state: State<'_, AppState>, arcade: State<'_, ArcadeState>, id: i64, search: Option<String>, steam_covers: Option<bool>) -> AppResult<Vec<CoverChoice>> {
     let library = state.library()?;
     let key = state.config.get().steamgriddb_key.filter(|k| !k.trim().is_empty());
     let cache = art_cache(&app);
@@ -444,7 +491,12 @@ pub async fn arcade_cover_choices(app: AppHandle, state: State<'_, AppState>, ar
             handles.into_iter().map(|h| h.join().ok().flatten()).collect()
         });
         let mut seen = HashSet::new();
-        Ok(fetched.into_iter().flatten().filter(|(_, bytes)| seen.insert(blake3::hash(bytes))).take(most_kept).collect())
+        let mut found: Vec<(String, Vec<u8>)> = fetched.into_iter().flatten().filter(|(_, bytes)| seen.insert(blake3::hash(bytes))).collect();
+        if steam_covers == Some(true) {
+            found.sort_by_key(|(_, bytes)| !steam_shaped(bytes));
+        }
+        found.truncate(most_kept);
+        Ok(found)
     })
     .await?;
     let mut choices = Vec::new();
@@ -489,6 +541,77 @@ pub async fn arcade_choose_cover(app: AppHandle, state: State<'_, AppState>, arc
     Ok(())
 }
 
+/// Where the launchers' covers were last read online (Epic Games' are named by their address), by
+/// game, so one is downloaded again only when its launcher names another (D-198).
+const LAUNCHER_COVERS_SEEN: &str = "arcadeLauncherCoversSeen";
+
+/// Steam's and Epic Games' games showing their launcher's cover take the one it shows now (D-198):
+/// Steam's from its own library cache on this computer, Epic's from the address its launcher names
+/// (with downloads, and only when that address changed). Covers of the user's, or found elsewhere
+/// (SteamGridDB, another store), are left alone. Returns how many changed.
+pub(super) fn follow_launcher_covers(library: &Library, download: bool) -> AppResult<usize> {
+    type Row = (i64, String, String, Option<String>);
+    let games: Vec<Row> = library.db.with(|conn| {
+        let rows = conn
+            .prepare(
+                "SELECT id, path, store, cover_key FROM arcade_games WHERE missing = 0 AND platform = 'pc' AND store IN ('steam', 'epic')                  AND (cover_source = 'store' OR (store = 'steam' AND cover_source = 'steam'))",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(rows)
+    })?;
+    if games.is_empty() {
+        return Ok(0);
+    }
+    let mut seen: HashMap<String, String> = library
+        .db
+        .with(|conn| Ok(conn.query_row("SELECT value FROM settings WHERE key = ?1", [LAUNCHER_COVERS_SEEN], |row| row.get::<_, String>(0)).optional()?))?
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default();
+    let art = store_art_now();
+    let mut changed = 0;
+    for (id, path, store, key) in games {
+        let Some((local, url)) = art.get(&path).cloned() else { continue };
+        let bytes = match local.and_then(|p| std::fs::read(p).ok()) {
+            Some(bytes) => Some(bytes),
+            None => match url {
+                Some(url) if download && store == "epic" && seen.get(&id.to_string()) != Some(&url) => {
+                    let bytes = crate::online::http::image(&url);
+                    if bytes.is_some() {
+                        seen.insert(id.to_string(), url);
+                    }
+                    bytes
+                }
+                _ => None,
+            },
+        };
+        let Some(bytes) = bytes else { continue };
+        if key.as_deref() == Some(&blake3::hash(&bytes).to_hex()[..32]) {
+            continue;
+        }
+        if set_cover(library, id, &bytes, "store").is_ok() {
+            changed += 1;
+        }
+    }
+    let json = serde_json::to_string(&seen).unwrap_or_default();
+    library.db.with(|conn| {
+        conn.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![LAUNCHER_COVERS_SEEN, json])?;
+        Ok(())
+    })?;
+    Ok(changed)
+}
+
+/// Keeps Steam's and Epic Games' covers as their launchers show them, when the user asked (D-198).
+#[tauri::command]
+pub async fn arcade_follow_launcher_covers(app: AppHandle, state: State<'_, AppState>, download: bool) -> AppResult<usize> {
+    let library = state.library()?;
+    let changed = crate::library::blocking(move || follow_launcher_covers(&library, download)).await?;
+    if changed > 0 {
+        let _ = app.emit("arcade-changed", ());
+    }
+    Ok(changed)
+}
+
 pub(super) fn set_cover(library: &Library, id: i64, bytes: &[u8], source: &str) -> AppResult<()> {
     let art = artwork::store(&library.folder, bytes)?;
     library.db.with(|conn| {
@@ -498,4 +621,23 @@ pub(super) fn set_cover(library: &Library, id: i64, bytes: &[u8], source: &str) 
         )?;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(width, height)).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    }
+
+    #[test]
+    fn steam_shape_is_two_by_three() {
+        assert!(super::steam_shaped(&png(600, 900)));
+        assert!(super::steam_shaped(&png(342, 500))); // 2.6 % off
+        assert!(!super::steam_shaped(&png(460, 215))); // Steam's header
+        assert!(!super::steam_shaped(&png(600, 800))); // Epic's 3 : 4
+        assert!(!super::steam_shaped(&png(500, 700))); // a disc case
+        assert!(!super::steam_shaped(b"not a picture"));
+    }
 }

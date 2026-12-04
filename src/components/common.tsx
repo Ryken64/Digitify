@@ -1,4 +1,5 @@
 import { spineColors } from "../lib/color";
+import { CARD_SIZES } from "../lib/preferences";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import {
@@ -40,24 +41,29 @@ export function Logo({ size = 30 }: { size?: number }) {
   );
 }
 
-/** Cover sizes the size slider steps through, in pixels of card width. */
-export const CARD_SIZES = [120, 140, 160, 185, 210, 240];
-
-/** The cover-size slider: it snaps to a few set sizes instead of sliding freely. */
+/** The cover-size slider: it snaps to a few set sizes instead of sliding freely, a mark on its track
+ *  for each (D-198). */
 export function CardSizeSlider({ value, onChange, style }: { value: number; onChange: (size: number) => void; style?: CSSProperties }) {
   const index = CARD_SIZES.reduce((best, size, i) => (Math.abs(size - value) < Math.abs(CARD_SIZES[best] - value) ? i : best), 0);
   return (
-    <input
-      type="range"
-      min={0}
-      max={CARD_SIZES.length - 1}
-      step={1}
-      value={index}
-      aria-label="Cover size"
-      aria-valuetext={`${CARD_SIZES[index]} pixels`}
-      style={{ ...style, "--fill": `${(index / (CARD_SIZES.length - 1)) * 100}%` } as CSSProperties}
-      onChange={(event) => onChange(CARD_SIZES[Number(event.target.value)])}
-    />
+    <span className="size-slider" style={style}>
+      <input
+        type="range"
+        min={0}
+        max={CARD_SIZES.length - 1}
+        step={1}
+        value={index}
+        aria-label="Cover size"
+        aria-valuetext={`Size ${index + 1} of ${CARD_SIZES.length}`}
+        style={{ "--fill": `${(index / (CARD_SIZES.length - 1)) * 100}%` } as CSSProperties}
+        onChange={(event) => onChange(CARD_SIZES[Number(event.target.value)])}
+      />
+      <span className="size-slider-marks" aria-hidden>
+        {CARD_SIZES.map((size, i) => (
+          <i key={size} className={i === index ? "at" : i < index ? "on" : undefined} />
+        ))}
+      </span>
+    </span>
   );
 }
 

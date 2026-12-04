@@ -205,7 +205,7 @@ export function BpProfileScreen() {
                       <button type="button" className="bp-profile-entry" data-bp-focus onClick={() => openItem(t.id)}>
                         <span className="bp-profile-rank">{i + 1}</span>
                         <span className="bp-profile-entry-art">
-                          <Cover item={{ title: t.title, coverKey: t.coverKey, handler: "audio" }} iconOnly />
+                          <Cover item={{ title: t.title, coverKey: t.coverKey, coverView: t.coverView, handler: "audio" }} iconOnly />
                         </span>
                         <span className="bp-profile-entry-text">
                           <Marquee hover text={t.title} />
@@ -230,7 +230,7 @@ export function BpProfileScreen() {
                 {ratings.map((r) => (
                   <button key={`${r.kind}-${r.id}`} type="button" className="bp-profile-entry" data-bp-focus onClick={() => (r.kind === "game" ? openGame(r.id) : openItem(r.id))}>
                     <span className="bp-profile-entry-art">
-                      <Cover item={{ title: r.title, coverKey: r.coverKey, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />
+                      <Cover item={{ title: r.title, coverKey: r.coverKey, coverView: r.coverView, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />
                     </span>
                     <span className="bp-profile-entry-text">
                       <Marquee hover text={r.title} />

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { usePreferences } from "../../../lib/preferences";
+import { usePreferences, cardSizeOf, sizeKeyOf } from "../../../lib/preferences";
 import { CardSkeleton, MediaCard } from "../../../components/MediaCard";
 import { CollectionCard } from "../../../components/CollectionCard";
 import { GAP, useWidth, type ViewProps, ONLINE_HEAD, OnlineDivider, useAspects, onlineLabel } from "./shared";
@@ -17,7 +17,8 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
   const { aspects, onlyPhotos } = useAspects(params, slots, total, lead, shape, leadAspect);
   // One art height in every view, whatever its category, so a cover is the same size in Videos,
   // Music or Everything; each is as wide as its shape needs.
-  const artHeight = Math.round(preferences.cardSize * 1.5);
+  // Each category's own size, unless Settings says one for all (D-198).
+  const artHeight = Math.round(cardSizeOf(preferences, sizeKeyOf(params)) * 1.5);
   const layout = useMemo(() => {
     const natural = aspects.map((aspect) => Math.round(artHeight * aspect));
     const rows: number[] = [0];

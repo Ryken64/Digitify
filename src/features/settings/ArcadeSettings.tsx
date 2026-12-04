@@ -171,8 +171,8 @@ export function ArcadeSettings() {
       </ul>
       <LaunchBoxSetting />
       <SteamGridDbSetting />
-      {/* Emulators & folders here too (D-124): the same panel as in Arcade. */}
-      <h3 className="settings-subtitle">Emulators &amp; folders</h3>
+      {/* Configuration here too (D-124; Emulators & folders until D-197): the same panel as in Arcade. */}
+      <h3 className="settings-subtitle">Configuration</h3>
       {status.data && <Setup status={status.data} onChanged={refresh} onAddProgram={() => void addGame()} />}
       {addError && <p className="notice danger">{addError}</p>}
     </section>

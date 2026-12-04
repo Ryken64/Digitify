@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Expand, FileText, Images, Info, LoaderCircle, Pause, Play, RotateCcw, RotateCw, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Expand, FileText, Info, LoaderCircle, Pause, Play, RotateCcw, RotateCw, Scan, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
 import { api, errorText, pictureUrl, type ItemDetail, type PictureView, type QueryParams } from "../../lib/api";
 import { useItem } from "../../lib/queries";
@@ -14,7 +14,7 @@ import { BpClock, PlayerHints, useButtonNames, usePlayerController, usePlayerHin
 import { useAutoHide, useFullscreen } from "../reader/chrome";
 import { bigPictureActive } from "../../lib/bigpicture";
 
-const MIN_ZOOM = 1;
+/** The most a photo is enlarged: eight times its actual size (D-194). */
 const MAX_ZOOM = 8;
 const NO_VIEW: PictureView = { rotate: 0, flipH: false, flipV: false };
 
@@ -64,7 +64,12 @@ export function PictureViewerPage() {
   infoRef.current = info;
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // How big the photo is drawn, against its actual size (1 = one of its pixels per screen pixel,
+  // D-194); none means the default: whole in the window when it's bigger, at its actual size when
+  // it's smaller (never stretched), as Windows' viewer opens a photo.
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [loaded, setLoaded] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -92,12 +97,34 @@ export function PictureViewerPage() {
   );
   const first = ids[0] ?? null;
 
-  // A new photo starts whole and centered.
+  // A new photo starts as it opens (whole, or at its actual size) and centered.
   useEffect(() => {
-    setZoom(1);
+    setZoomed(null);
+    setNatural(null);
     setPan({ x: 0, y: 0 });
     setFailed(false);
   }, [itemId]);
+  // The room the photo has, kept as the window changes.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // Its size on screen at 100%: its pixels as the screen's (a 4K screen at 150% shows a 3840-pixel
+  // photo 2560 points wide).
+  const dpr = window.devicePixelRatio || 1;
+  const base = natural ? { w: natural.w / dpr, h: natural.h / dpr } : null;
+  // Turned a quarter, its width and height swap places in the window.
+  const quarter = view.rotate % 180 !== 0;
+  const fit = base && room.w > 0 && room.h > 0 ? Math.min(room.w / (quarter ? base.h : base.w), room.h / (quarter ? base.w : base.h)) : 1;
+  const best = Math.min(fit, 1);
+  const zoom = zoomed ?? best;
+  // Bigger than the window: it can be dragged around.
+  const panning = zoom > fit + 0.001;
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), 2600);
@@ -112,22 +139,32 @@ export function PictureViewerPage() {
     return () => window.clearTimeout(timer);
   }, [playing, loaded, itemId, nextId, first, ids.length, go, preferences.slideshowSeconds]);
 
-  // `next` is a zoom level, or a function of the current one (so quick presses add up).
-  const zoomTo = useCallback((next: number | ((current: number) => number), around?: { x: number; y: number }) => {
-    setZoom((current) => {
-      const target = typeof next === "function" ? next(current) : next;
-      const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
-      if (clamped === MIN_ZOOM) setPan({ x: 0, y: 0 });
-      else if (around && stage.current) {
-        // Keep the point under the pointer where it is.
-        const rect = stage.current.getBoundingClientRect();
-        const cx = around.x - rect.left - rect.width / 2;
-        const cy = around.y - rect.top - rect.height / 2;
-        setPan((p) => ({ x: cx - ((cx - p.x) * clamped) / current, y: cy - ((cy - p.y) * clamped) / current }));
-      }
-      return clamped;
-    });
-  }, []);
+  // `next` is a zoom level (against the actual size), or a function of the current one (so quick
+  // presses add up). Never smaller than the default; at or under the window's size it's centered.
+  const zoomTo = useCallback(
+    (next: number | ((current: number) => number), around?: { x: number; y: number }) => {
+      setZoomed((stored) => {
+        const current = stored ?? best;
+        const target = typeof next === "function" ? next(current) : next;
+        const clamped = Math.min(Math.max(MAX_ZOOM, fit), Math.max(best, target));
+        if (clamped <= fit + 0.001) setPan({ x: 0, y: 0 });
+        else if (around && stage.current) {
+          // Keep the point under the pointer where it is.
+          const rect = stage.current.getBoundingClientRect();
+          const cx = around.x - rect.left - rect.width / 2;
+          const cy = around.y - rect.top - rect.height / 2;
+          setPan((p) => ({ x: cx - ((cx - p.x) * clamped) / current, y: cy - ((cy - p.y) * clamped) / current }));
+        }
+        return Math.abs(clamped - best) < 0.001 ? null : clamped;
+      });
+    },
+    [best, fit],
+  );
+  // Zoom to fit: the whole photo, as big as the window allows. Actual size: one to one.
+  const zoomToFit = () => zoomTo(fit);
+  const actualSize = (around?: { x: number; y: number }) => zoomTo(1, around);
+  // A double-click (or A) goes between the two, as in Windows' viewer.
+  const toggleZoom = (around?: { x: number; y: number }) => (Math.abs(zoom - 1) < 0.001 ? zoomTo(fit > 1 ? fit : best) : actualSize(around));
 
   const setView = async (next: PictureView) => {
     if (!item.data) return;
@@ -139,24 +176,18 @@ export function PictureViewerPage() {
       setNotice(errorText(reason));
     }
   };
-  const turn = (by: 90 | -90) => void setView({ ...view, rotate: (((view.rotate + by) % 360) + 360) % 360 as PictureView["rotate"] });
+  const turn = (by: 90 | -90) => {
+    setZoomed(null);
+    setPan({ x: 0, y: 0 });
+    void setView({ ...view, rotate: (((view.rotate + by) % 360) + 360) % 360 as PictureView["rotate"] });
+  };
   const flip = (axis: "flipH" | "flipV") => void setView({ ...view, [axis]: !view[axis] });
 
-  const useAsAlbumCover = async () => {
-    if (!album || !item.data) return;
-    try {
-      await api.collectionSetCover(album.id, item.data.id);
-      void queryClient.invalidateQueries({ queryKey: ["collections"] });
-      setNotice(`Cover of "${album.name}" set`);
-    } catch (reason) {
-      setNotice(errorText(reason));
-    }
-  };
   const useAsWallpaper = () => {
     if (!item.data) return;
     const on = preferences.homeWallpaper === item.data.id;
     update({ homeWallpaper: on ? null : item.data.id });
-    setNotice(on ? "Home background removed" : "Set as Home background");
+    setNotice(on ? "Digitify's background removed" : "Set as Digitify's background");
   };
 
   useEffect(() => {
@@ -173,7 +204,8 @@ export function PictureViewerPage() {
         "+": () => zoomTo((z) => z * 1.25),
         "=": () => zoomTo((z) => z * 1.25),
         "-": () => zoomTo((z) => z / 1.25),
-        "0": () => zoomTo(1),
+        "0": zoomToFit,
+        "1": () => actualSize(),
         i: () => setInfo((v) => !v),
         r: () => turn(event.shiftKey ? -90 : 90),
         f: () => void toggleFullscreen(),
@@ -224,7 +256,7 @@ export function PictureViewerPage() {
         go(nextId);
         return true;
       case "accept":
-        zoomTo(zoom > 1 ? 1 : 2.5);
+        toggleZoom();
         return true;
       case "lb":
         zoomTo((z) => z / 1.25);
@@ -250,7 +282,7 @@ export function PictureViewerPage() {
   const onWheel = (event: ReactWheelEvent) => {
     poke();
     // The wheel zooms; with the photo whole it steps through the photos instead when scrolled sideways.
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && zoom === 1) {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && !panning) {
       if (Math.abs(event.deltaX) > 30) go(event.deltaX > 0 ? nextId : prevId);
       return;
     }
@@ -269,12 +301,12 @@ export function PictureViewerPage() {
     const dx = event.clientX - d.x;
     const dy = event.clientY - d.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) d.moved = true;
-    if (zoom > 1) setPan({ x: d.panX + dx, y: d.panY + dy });
+    if (panning) setPan({ x: d.panX + dx, y: d.panY + dy });
   };
   const onPointerUp = (event: ReactPointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (!d || zoom > 1) return;
+    if (!d || panning) return;
     // With the photo whole, a sideways swipe steps to the next or previous one.
     const dx = event.clientX - d.x;
     if (d.moved && Math.abs(dx) > 80) go(dx < 0 ? nextId : prevId);
@@ -291,7 +323,7 @@ export function PictureViewerPage() {
     );
   }
   const data = item.data;
-  const transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${view.rotate}deg) scaleX(${view.flipH ? -1 : 1}) scaleY(${view.flipV ? -1 : 1})`;
+  const transform = `translate(-50%, -50%) translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${view.rotate}deg) scaleX(${view.flipH ? -1 : 1}) scaleY(${view.flipV ? -1 : 1})`;
   const position = index >= 0 && ids.length > 0 ? `${index + 1} of ${ids.length}` : "";
   const meta = (data?.metadata ?? {}) as Record<string, unknown>;
   const showBars = shown || driving || info || !data;
@@ -300,12 +332,12 @@ export function PictureViewerPage() {
     <div ref={root} className={`reader picture-viewer${showBars ? "" : " calm"}`} onMouseMove={poke}>
       <div
         ref={stage}
-        className={`pv-stage${zoom > 1 ? " zoomed" : ""}`}
+        className={`pv-stage${panning ? " zoomed" : ""}`}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onDoubleClick={(event) => zoomTo(zoom > 1 ? 1 : 2.5, { x: event.clientX, y: event.clientY })}
+        onDoubleClick={(event) => toggleZoom({ x: event.clientX, y: event.clientY })}
       >
         {data && !failed && (
           <img
@@ -314,8 +346,12 @@ export function PictureViewerPage() {
             src={pictureUrl(data.id)}
             alt={data.title}
             draggable={false}
-            style={{ transform }}
-            onLoad={() => setLoaded(data.id)}
+            // Drawn at its actual size, then scaled: so 100% is one to one, and a big photo fits.
+            style={{ transform, ...(base ? { width: base.w, height: base.h } : {}) }}
+            onLoad={(event) => {
+              setNatural({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight });
+              setLoaded(data.id);
+            }}
             onError={() => setFailed(true)}
           />
         )}
@@ -376,16 +412,23 @@ export function PictureViewerPage() {
         </select>
         <span className="pv-divider" />
         <div className="reader-zoom">
-          <button type="button" className="round-btn small" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => zoomTo(zoom / 1.25)}>
+          <button type="button" className="round-btn small" aria-label="Zoom out" disabled={zoom <= best + 0.001} onClick={() => zoomTo(zoom / 1.25)}>
             <ZoomOut size={16} />
           </button>
-          <button type="button" className="reader-zoom-value" title="Fit (0)" onClick={() => zoomTo(1)}>
+          <span className="reader-zoom-value" title="Against its actual size">
             {Math.round(zoom * 100)}%
-          </button>
-          <button type="button" className="round-btn small" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomTo(zoom * 1.25)}>
+          </span>
+          <button type="button" className="round-btn small" aria-label="Zoom in" disabled={zoom >= Math.max(MAX_ZOOM, fit) - 0.001} onClick={() => zoomTo(zoom * 1.25)}>
             <ZoomIn size={16} />
           </button>
         </div>
+        {/* As Windows' viewer (D-194): the whole photo in the window, or one to one. */}
+        <button type="button" className={`round-btn${Math.abs(zoom - fit) < 0.001 ? " active" : ""}`} aria-label="Zoom to fit" title="Zoom to fit (0)" disabled={!base} onClick={zoomToFit}>
+          <Scan size={17} />
+        </button>
+        <button type="button" className={`round-btn pv-actual${Math.abs(zoom - 1) < 0.001 ? " active" : ""}`} aria-label="Actual size" title="Actual size (1)" disabled={!base} onClick={() => actualSize()}>
+          1:1
+        </button>
         <span className="pv-divider" />
         <button type="button" className="round-btn" aria-label="Turn left" title="Turn left (Shift+R)" disabled={!data} onClick={() => turn(-90)}>
           <RotateCcw size={17} />
@@ -400,15 +443,12 @@ export function PictureViewerPage() {
           <ArrowUpDown size={17} />
         </button>
         <span className="pv-divider" />
-        <button type="button" className="round-btn" aria-label={album ? `Use as the cover of ${album.name}` : "Use as an album cover"} title={album ? `Use as the cover of "${album.name}"` : "This photo isn't in an album"} disabled={!album} onClick={() => void useAsAlbumCover()}>
-          <Images size={17} />
-        </button>
         <button
           type="button"
           className={`round-btn${data && preferences.homeWallpaper === data.id ? " active" : ""}`}
-          aria-label="Use as Home background"
+          aria-label="Use as Digitify's background"
           aria-pressed={!!data && preferences.homeWallpaper === data.id}
-          title={data && preferences.homeWallpaper === data.id ? "Remove from Home's background" : "Use as Home background"}
+          title={data && preferences.homeWallpaper === data.id ? "Stop using as Digitify's background" : "Use as Digitify's background"}
           disabled={!data}
           onClick={useAsWallpaper}
         >

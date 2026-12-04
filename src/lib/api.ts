@@ -1,4 +1,5 @@
 import { invoke as callCore } from "@tauri-apps/api/core";
+import { steamShapeOn } from "./gameShape";
 import { trackBusy } from "./busy";
 
 /** Every call to the core, watched so a slow one shows "Working…" (D-143). */
@@ -11,6 +12,11 @@ export type Handler = "book" | "comic" | "video" | "audio" | "generic" | "image"
 export type Ownership = "digital" | "online";
 export type SortKey = "title" | "added" | "year" | "creator" | "rating" | "durationAsc" | "durationDesc" | "takenDesc" | "takenAsc" | "relevance" | "custom";
 export type ImportMode = "reference" | "copy";
+/** What renaming the copies did (D-195): items renamed, and those whose files were in use. */
+export interface CopiesReport {
+  renamed: number;
+  inUse: number;
+}
 
 export interface NamedRef {
   id: number;
@@ -316,6 +322,8 @@ export interface RatedEntry {
   rating: number;
   coverKey: string | null;
   place: string;
+  /** Its cover as framed (D-184, D-197). */
+  coverView?: CoverView | null;
 }
 export interface TopTrack {
   id: number;
@@ -323,6 +331,8 @@ export interface TopTrack {
   artist: string | null;
   coverKey: string | null;
   plays: number;
+  /** Its cover as framed (D-184, D-197). */
+  coverView?: CoverView | null;
 }
 export interface ProfileExtras {
   level: ProfileLevel;
@@ -640,6 +650,35 @@ export interface DiscordPresence {
   endMs: number | null;
 }
 
+/** A Chromecast on the network (D-202); speakers can't show a video. */
+export interface CastDevice {
+  id: string;
+  name: string;
+  model: string | null;
+  audioOnly: boolean;
+}
+
+/** What's playing on a Chromecast (D-202), as the core reports it in `cast-status`. */
+export interface CastStatus {
+  device: string;
+  deviceId: string;
+  itemId: number;
+  partId: number | null;
+  title: string;
+  episode: string | null;
+  next: number | null;
+  nextLabel: string | null;
+  state: "connecting" | "buffering" | "playing" | "paused" | "ended" | "stopped" | "error";
+  time: number;
+  duration: number;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+  /** Converted as it plays: seeking starts it again from there, after a moment. */
+  converting: boolean;
+  message: string | null;
+}
+
 export interface WatchTarget {
   itemId: number;
   partId: number | null;
@@ -857,6 +896,11 @@ export const api = {
   autostartGet: () => invoke<boolean>("autostart_get"),
   autostartSet: (on: boolean) => invoke<boolean>("autostart_set", { on }),
   libraryReveal: () => invoke<void>("library_reveal"),
+  /** Copies in the library folder named after their titles (D-195); off unless turned on. */
+  copiesFollowTitles: () => invoke<boolean>("copies_follow_titles"),
+  /** Turning it on renames every copy at once. */
+  copiesFollowTitlesSet: (on: boolean) => invoke<CopiesReport>("copies_follow_titles_set", { on }),
+  copiesRenameNow: () => invoke<CopiesReport>("copies_rename_now"),
   pathCloudSync: (path: string) => invoke<string | null>("path_cloud_sync", { path }),
   noticesReveal: () => invoke<void>("notices_reveal"),
   backupList: () => invoke<BackupInfo[]>("backup_list"),
@@ -916,10 +960,13 @@ export const api = {
   videosToFilms: (ids: number[], series: { existing: number | null; name: string | null; season: number } | null) => invoke<number[]>("videos_to_films", { request: { ids, series } }),
   ytdlpUpdate: () => invoke<YtDlpStatus>("ytdlp_update"),
   arcadeStatus: () => invoke<ArcadeStatus>("arcade_status"),
+  /** The game playing now, or none (D-197): lighter than the status, for the title bar. */
+  arcadePlaying: () => invoke<ArcadePlaying | null>("arcade_playing"),
   arcadeSetEmulator: (emulator: ArcadeEmulator, path: string | null) => invoke<void>("arcade_set_emulator", { emulator, path }),
   arcadeFolderAdd: (path: string) => invoke<void>("arcade_folder_add", { path }),
   arcadeFolderRemove: (id: number) => invoke<void>("arcade_folder_remove", { id }),
-  arcadeScan: (downloadCovers: boolean) => invoke<ArcadeScanReport>("arcade_scan", { downloadCovers }),
+  // In Steam's shape first, when every box is (D-198).
+  arcadeScan: (downloadCovers: boolean) => invoke<ArcadeScanReport>("arcade_scan", { downloadCovers, steamCovers: steamShapeOn() }),
   arcadeGames: () => invoke<ArcadeGame[]>("arcade_games"),
   arcadeSetFavorite: (id: number, favorite: boolean) => invoke<void>("arcade_set_favorite", { id, favorite }),
   arcadeSetCoverView: (id: number, view: CoverView | null) => invoke<void>("arcade_set_cover_view", { id, view }),
@@ -982,10 +1029,10 @@ export const api = {
   arcadeChangeKeywords: (ids: number[], add: string[], remove: string[]) => invoke<number>("arcade_change_keywords", { ids, add, remove }),
   arcadeSteamHours: () => invoke<{ id: number; title: string; steamSeconds: number; digitifySeconds: number }[]>("arcade_steam_hours"),
   arcadeSteamHoursApply: () => invoke<number>("arcade_steam_hours_apply"),
-  arcadeCoverChoices: (id: number, search?: string) => invoke<ArcadeCoverChoice[]>("arcade_cover_choices", { id, search: search ?? null }),
+  arcadeCoverChoices: (id: number, search?: string) => invoke<ArcadeCoverChoice[]>("arcade_cover_choices", { id, search: search ?? null, steamCovers: steamShapeOn() }),
   arcadeChooseCover: (id: number, index: number) => invoke<void>("arcade_choose_cover", { id, index }),
   /** Adds a PC game by its program (D-107); returns its id. */
-  arcadeAddProgram: (path: string, downloadCovers: boolean) => invoke<number>("arcade_add_program", { path, downloadCovers }),
+  arcadeAddProgram: (path: string, downloadCovers: boolean) => invoke<number>("arcade_add_program", { path, downloadCovers, steamCovers: steamShapeOn() }),
   /** The programs on this computer to pick games from (D-183). */
   arcadePrograms: () => invoke<ProgramEntry[]>("arcade_programs"),
   /** An emulator's game folders set in Arcade (D-035); null goes back to its own. */
@@ -993,7 +1040,13 @@ export const api = {
   arcadeSetFavoriteMany: (ids: number[], favorite: boolean) => invoke<void>("arcade_set_favorite_many", { ids, favorite }),
   arcadeForgetMany: (ids: number[]) => invoke<number>("arcade_forget_many", { ids }),
   /** `reset`: pictures the user chose give way too (Default cover, D-039). */
-  arcadeFindCovers: (ids: number[], download: boolean, reset = false) => invoke<number>("arcade_find_covers", { ids, download, reset }),
+  arcadeFindCovers: (ids: number[], download: boolean, reset = false) => invoke<number>("arcade_find_covers", { ids, download, reset, steamCovers: steamShapeOn() }),
+  /** Arcade's list's icons (D-199): each game's own, or the one found for it here, by game id. */
+  arcadeGameIcons: () => invoke<Record<number, string>>("arcade_game_icons"),
+  /** A game's own icon from a picture (on Windows also a program or an .ico), or `null` for its usual one. */
+  arcadeSetIcon: (id: number, path: string | null) => invoke<void>("arcade_set_icon", { id, path }),
+  /** Steam's and Epic Games' covers as their launchers show them now (D-198); how many changed. */
+  arcadeFollowLauncherCovers: (download: boolean) => invoke<number>("arcade_follow_launcher_covers", { download }),
   arcadeRename: (id: number, title: string) => invoke<void>("arcade_rename", { id, title }),
   arcadeReorder: (ids: number[]) => invoke<void>("arcade_reorder", { ids }),
   /** Brings back the store games taken off the list. */
@@ -1001,7 +1054,6 @@ export const api = {
   /** Turns or mirrors a photo in Digitify only, never in its file (D-033). */
   pictureSetView: (id: number, view: PictureView) => invoke<void>("picture_set_view", { id, view }),
   /** An item's cover as its collection's (an album's) cover; null goes back to the collage. */
-  collectionSetCover: (id: number, item: number | null) => invoke<void>("collection_set_cover", { id, item }),
   /** Linux: the local page that hosts YouTube's player (D-032); null on Windows. */
   onlineEmbedHost: () => invoke<string | null>("online_embed_host"),
   readerOpen: (id: number) => invoke<Opened>("reader_open", { id }),
@@ -1070,6 +1122,13 @@ export const api = {
   musicCommand: (args: unknown[]) => invoke<void>("music_command", { args }),
   musicStop: () => invoke<void>("music_stop"),
   watchOpen: (id: number, part: number | null, volume: number) => invoke<WatchTarget>("watch_open", { id, part, volume }),
+  /** The Chromecasts on the network (D-202), after about three seconds of listening. */
+  castDevices: () => invoke<CastDevice[]>("cast_devices"),
+  /** Plays a film or an episode on a Chromecast, from `start` (else where it stopped last time). */
+  castStart: (device: string, id: number, part: number | null, start: number | null) => invoke<WatchTarget>("cast_start", { device, id, part, start }),
+  castControl: (action: "play" | "pause" | "seek" | "volume" | "mute", value?: number) => invoke<void>("cast_control", { action, value: value ?? null }),
+  castStatus: () => invoke<CastStatus | null>("cast_status"),
+  castStop: () => invoke<void>("cast_stop"),
   watchProgressSave: (id: number, part: number | null, seconds: number, duration: number) =>
     invoke<void>("watch_progress_save", { id, part, seconds, duration }),
   watchMark: (id: number, part: number | null, watched: boolean) => invoke<void>("watch_mark", { id, part, watched }),
@@ -1111,7 +1170,7 @@ export function driveName(letter: string): string {
  *  RetroArch plays; "other" gathers RetroArch's consoles without a view of their own. */
 export const ARCADE_CONSOLES = [
   "wii", "wiiu", "gamecube", "n64", "switch", "ps1", "ps2", "ps3", "psp", "ds", "3ds",
-  "nes", "snes", "gb", "gbc", "gba", "sms", "genesis", "segacd", "gamegear", "saturn", "dreamcast", "ogxbox", "x360", "pce", "arcade", "atari2600", "other",
+  "nes", "snes", "gb", "gbc", "gba", "sms", "genesis", "segacd", "gamegear", "sg1000", "pico", "copera", "saturn", "dreamcast", "ogxbox", "x360", "pce", "arcade", "atari2600", "other",
 ] as const;
 export type ArcadeConsole = (typeof ARCADE_CONSOLES)[number];
 /** Arcade (D-034): a console a game is for, or "pc". */
@@ -1134,6 +1193,7 @@ export type ArcadeEmulator =
   | "zsnes"
   | "mgba"
   | "fusion"
+  | "blastem"
   | "nulldc"
   | "ares"
   | "ppsspp"
@@ -1143,6 +1203,7 @@ export type ArcadeEmulator =
   | "xemu"
   | "xenia"
   | "ryujinx"
+  | "mame"
   | "retroarch";
 
 export interface ArcadeFolder {
@@ -1180,6 +1241,15 @@ export interface ArcadeCoverChoice {
   preview: string;
   width: number;
   height: number;
+}
+
+/** The game playing now (D-197). */
+export interface ArcadePlaying {
+  id: number;
+  title: string;
+  platform: ArcadePlatform;
+  coverKey: string | null;
+  coverColor: string | null;
 }
 
 export interface ArcadeStatus {
@@ -1230,6 +1300,8 @@ export interface ArcadeGame {
   keywords: string[];
   /** How its cover is framed in its box, when adjusted (D-184). */
   coverView?: CoverView | null;
+  /** It has an icon of one's own in Arcade's list (D-199). */
+  hasIcon: boolean;
 }
 
 /**

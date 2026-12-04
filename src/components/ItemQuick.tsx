@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BookOpen, Check, CheckCheck, ChevronRight, Eye, Folder, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart } from "lucide-react";
+import { BookOpen, Check, CheckCheck, ChevronRight, Eye, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart } from "lucide-react";
 import { api, type ItemCard } from "../lib/api";
 import { libraryChanged, useCollectionTree, useItem, playlistsChanged } from "../lib/queries";
 import { useMusic } from "../lib/music/MusicProvider";
@@ -74,7 +74,8 @@ function PlaylistChoices({ tracks, onNew }: { tracks: number[]; onNew: () => voi
 
 /**
  * An item page's Add to collection, beside Add to favorites (D-185); it replaced the Organize panel.
- * It names the collection it's in, or how many.
+ * Always "Add to collection", as Add to playlist (D-196): the collections it's in are ticked in its
+ * list, and named in the path above the title.
  */
 export function CollectionButton({ item }: { item: { id: number; title: string; category: string; collections: { id: number; name: string }[] } }) {
   const [creating, setCreating] = useState(false);
@@ -83,9 +84,8 @@ export function CollectionButton({ item }: { item: { id: number; title: string; 
     <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="btn" aria-pressed={inside.length > 0} title={inside.map((c) => c.name).join(", ") || undefined}>
-            {inside.length ? <Folder size={16} /> : <FolderPlus size={16} />}
-            {inside.length === 0 ? "Add to collection" : inside.length === 1 ? inside[0].name : `${inside.length} collections`}
+          <button type="button" className="btn" title="Add to collection">
+            <FolderPlus size={16} /> Add to collection
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

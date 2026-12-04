@@ -13,6 +13,7 @@ import { ProfilePage } from "../features/profile/ProfilePage";
 import { LibraryCheckPage } from "../features/settings/LibraryCheck";
 import { ReaderPage } from "../features/reader/ReaderPage";
 import { DiscPlayPage, WatchPage } from "../features/player/VideoPlayer";
+import { CastPage } from "../features/player/CastView";
 import { DiscsPage } from "../features/discs/DiscsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { BigPicturePage, type BigPictureSearch } from "../features/bigpicture/BigPicture";
@@ -97,6 +98,8 @@ const routeTree = rootRoute.addChildren([
     component: WatchPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/disc/$letter/$title", component: DiscPlayPage }),
+  // A film or an episode on a Chromecast, and its remote (D-202).
+  createRoute({ getParentRoute: () => rootRoute, path: "/cast", component: CastPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/discs", component: DiscsPage }),
   createRoute({
     getParentRoute: () => rootRoute,

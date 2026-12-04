@@ -8,7 +8,7 @@ import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Dices, 
 import { api, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
 import { photoContext } from "../../lib/routes";
 import { GridDragProvider, moved } from "../../lib/gridDrag";
-import { coverShapeOf, usePreferences, type Layout } from "../../lib/preferences";
+import { coverShapeOf, usePreferences, type Layout, cardSizeOf, cardSizeChange, sizeKeyOf } from "../../lib/preferences";
 import { usePlayAndShow } from "../music/playAndShow";
 import { shuffled } from "../music/Tracks";
 import { libraryChanged, useCollections, usePagedItems, type PageCache } from "../../lib/queries";
@@ -466,7 +466,7 @@ export function LibraryView({
               {layout !== "list" && layout !== "carousel" && (
                 <label className="arcade-size">
                   <span>Size</span>
-                  <CardSizeSlider value={preferences.cardSize} onChange={(cardSize) => update({ cardSize })} />
+                  <CardSizeSlider value={cardSizeOf(preferences, sizeKeyOf(base))} onChange={(size) => update((current) => cardSizeChange(current, sizeKeyOf(base), size))} />
                 </label>
               )}
               {toolTotal != null && toolTotal > 0 && !onlyCollections && <SurpriseButton base={params} />}

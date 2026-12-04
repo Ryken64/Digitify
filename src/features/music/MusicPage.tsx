@@ -6,7 +6,7 @@ import { ArrowLeft, Clock, ListMusic, ListPlus, Mic2, Music2, Pencil, Plus, Sear
 import { api, errorText, type Category, type Collection, type ItemCard, type Playlist, type TileCover } from "../../lib/api";
 import { AddMusicDialog } from "./AddMusic";
 import { CardSizeSlider, CategoryIcon } from "../../components/common";
-import { usePreferences } from "../../lib/preferences";
+import { usePreferences, cardSizeOf, cardSizeChange } from "../../lib/preferences";
 import { CategoryStrip } from "../../components/CategoryStrip";
 import { AddMenu } from "../../components/AddMenu";
 import { useArrival } from "../../lib/arrival";
@@ -100,7 +100,7 @@ function Tools({ tab, tools, setTools }: { tab: Exclude<MusicTab, "tracks">; too
       </label>
       <label className="arcade-size">
         <span>Size</span>
-        <CardSizeSlider value={preferences.cardSize} onChange={(cardSize) => update({ cardSize })} />
+        <CardSizeSlider value={cardSizeOf(preferences, "music")} onChange={(size) => update((current) => cardSizeChange(current, "music", size))} />
       </label>
       <label className="arcade-sort">
         <span>Sort</span>

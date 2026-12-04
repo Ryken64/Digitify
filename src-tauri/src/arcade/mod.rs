@@ -232,10 +232,14 @@ const PLAYS: &[(Platform, &[Emulator])] = {
         (Platform::Gbc, &[Mgba, Mesen, Ares]),
         (Platform::Gba, &[Mgba, Mesen, Ares]),
         (Platform::Pce, &[Mesen, Ares]),
-        (Platform::Sms, &[Mesen, Fusion, Ares]),
-        (Platform::GameGear, &[Mesen, Fusion, Ares]),
-        (Platform::Genesis, &[Fusion, Ares]),
-        (Platform::SegaCd, &[Fusion, Ares]),
+        (Platform::Sms, &[Mesen, Fusion, Blastem, Ares]),
+        (Platform::GameGear, &[Mesen, Fusion, Blastem, Ares]),
+        // D-204: Kega Fusion and ares play SC-3000 cartridges too; Mesen the SG-1000's; MAME both.
+        (Platform::Sg1000, &[Fusion, Ares, Mesen, Mame]),
+        (Platform::Pico, &[Mame]),
+        (Platform::Copera, &[Mame]),
+        (Platform::Genesis, &[Fusion, Blastem, Ares]),
+        (Platform::SegaCd, &[Fusion, Blastem, Ares]),
         (Platform::Dreamcast, &[Flycast, NullDc]),
         // D-116.
         (Platform::Psp, &[Ppsspp]),
@@ -263,7 +267,7 @@ fn looking_for(emulator: Emulator) -> Option<Looking> {
         Emulator::DuckStation => Some(Platform::Ps1),
         Emulator::Pcsx2 => Some(Platform::Ps2),
         Emulator::Fceux | Emulator::Nestopia => Some(Platform::Nes),
-        Emulator::Fusion => Some(Platform::SegaCd),
+        Emulator::Fusion | Emulator::Blastem => Some(Platform::SegaCd),
         Emulator::NullDc | Emulator::Flycast => Some(Platform::Dreamcast),
         Emulator::Ppsspp => Some(Platform::Psp),
         _ => None,
@@ -286,6 +290,35 @@ fn user_folders(library: &Library) -> AppResult<Vec<(i64, PathBuf, bool)>> {
 pub async fn arcade_programs(app: AppHandle) -> AppResult<Vec<programs::ProgramEntry>> {
     let cache = crate::config::config_dir(&app)?.join("cache").join("program-icons");
     crate::library::blocking(move || Ok(programs::list(&cache))).await
+}
+
+/// The game playing now (D-197), for the title bar's Arcade button on every screen: lighter than
+/// the whole status, which reads the emulators.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playing {
+    pub id: i64,
+    pub title: String,
+    pub platform: String,
+    pub cover_key: Option<String>,
+    pub cover_color: Option<String>,
+}
+
+#[tauri::command]
+pub async fn arcade_playing(state: State<'_, AppState>, arcade: State<'_, ArcadeState>) -> AppResult<Option<Playing>> {
+    let Some(game) = arcade.running.lock().ok().and_then(|r| r.map(|r| r.game)) else {
+        return Ok(None);
+    };
+    with_library(&state, move |library| {
+        library.db.with(|conn| {
+            Ok(conn
+                .query_row("SELECT id, title, platform, cover_key, cover_color FROM arcade_games WHERE id = ?1", [game], |row| {
+                    Ok(Playing { id: row.get(0)?, title: row.get(1)?, platform: row.get(2)?, cover_key: row.get(3)?, cover_color: row.get(4)? })
+                })
+                .optional()?)
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -491,13 +524,13 @@ fn local_art(emulators: &[(Emulator, Option<Found>, bool, bool)]) -> LocalArt {
 /// its play time, in case the drive comes back). Covers: Dolphin's cache at once; GameTDB in the
 /// background when `download_covers`.
 #[tauri::command]
-pub async fn arcade_scan(app: AppHandle, state: State<'_, AppState>, download_covers: bool) -> AppResult<ScanReport> {
+pub async fn arcade_scan(app: AppHandle, state: State<'_, AppState>, download_covers: bool, steam_covers: Option<bool>) -> AppResult<ScanReport> {
     let library = state.library()?;
-    let report = crate::library::blocking(move || scan(&app, &library, download_covers)).await?;
+    let report = crate::library::blocking(move || scan(&app, &library, download_covers, steam_covers.unwrap_or(false))).await?;
     Ok(report)
 }
 
-fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: bool) -> AppResult<ScanReport> {
+fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: bool, steam_covers: bool) -> AppResult<ScanReport> {
     let emulators = found_emulators(library)?;
     let mut folders: Vec<(PathBuf, bool, Looking)> = Vec::new();
     let mut playlists: Option<PathBuf> = None;
@@ -652,7 +685,7 @@ fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: boo
         let rows = conn.prepare("SELECT id FROM arcade_games WHERE cover_key IS NULL AND missing = 0")?.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
         Ok(rows)
     })?;
-    let covers_queued = find_covers(app, library, &bare, &local_art(&emulators), download_covers, Some(store_art))?;
+    let covers_queued = find_covers(app, library, &bare, &local_art(&emulators), download_covers, Some(store_art), steam_covers)?;
     let _ = app.emit("arcade-changed", ());
     let found = files.len() + retro_games + store_games;
     log::info!("arcade scan: {found} games found ({store_games} from stores), {added} new, {missing} missing, {covers_queued} covers to fetch");
@@ -699,6 +732,8 @@ pub struct GameCard {
     pub keywords: Vec<String>,
     /// How its cover is framed in its box, when adjusted (D-184).
     pub cover_view: Option<crate::library::CoverView>,
+    /// Whether the user gave it an icon of their own (D-199).
+    pub has_icon: bool,
 }
 
 #[tauri::command]
@@ -708,7 +743,7 @@ pub async fn arcade_games(state: State<'_, AppState>) -> AppResult<Vec<GameCard>
             let rows = conn
                 .prepare(
                     "SELECT id, title, platform, game_id, path, size, cover_key, cover_color, is_favorite, play_seconds + extra_seconds, play_count, \
-                     last_played_at, added_at, missing, position, store, extra_seconds, rating, note, system IS NOT NULL, emulator, completed_at, keywords, cover_view FROM arcade_games WHERE hidden = 0 ORDER BY sort_title, id",
+                     last_played_at, added_at, missing, position, store, extra_seconds, rating, note, system IS NOT NULL, emulator, completed_at, keywords, cover_view, icon IS NOT NULL FROM arcade_games WHERE hidden = 0 ORDER BY sort_title, id",
                 )?
                 .query_map([], |row| {
                     Ok(GameCard {
@@ -736,6 +771,7 @@ pub async fn arcade_games(state: State<'_, AppState>) -> AppResult<Vec<GameCard>
                         completed_at: row.get(21)?,
                         keywords: row.get::<_, Option<String>>(22)?.and_then(|k| serde_json::from_str(&k).ok()).unwrap_or_default(),
                         cover_view: crate::library::CoverView::from_json(row.get(23)?),
+                        has_icon: row.get(24)?,
                     })
                 })?
                 .collect::<Result<_, _>>()?;
@@ -743,6 +779,35 @@ pub async fn arcade_games(state: State<'_, AppState>) -> AppResult<Vec<GameCard>
         })
     })
     .await
+}
+
+/// Arcade's list's icons (D-199): each game's own, or the one found for it on this computer, by id.
+#[tauri::command]
+pub async fn arcade_game_icons(app: AppHandle, state: State<'_, AppState>) -> AppResult<HashMap<i64, String>> {
+    let library = state.library()?;
+    let cache = art_cache(&app).ok_or_else(|| AppError::msg("Digitify's settings folder isn't available."))?;
+    crate::library::blocking(move || icons::game_icons(&library, &cache)).await
+}
+
+/// A game's own icon, from a picture (on Windows also a program's or an .ico's), or `None` for the
+/// one found for it again (D-199).
+#[tauri::command]
+pub async fn arcade_set_icon(app: AppHandle, state: State<'_, AppState>, id: i64, path: Option<String>) -> AppResult<()> {
+    let library = state.library()?;
+    let scratch = art_cache(&app).unwrap_or_else(std::env::temp_dir).join("game-icons");
+    crate::library::blocking(move || {
+        let icon = match path {
+            Some(path) => Some(icons::icon_from_file(Path::new(&path), &scratch)?),
+            None => None,
+        };
+        library.db.with(|conn| {
+            conn.execute("UPDATE arcade_games SET icon = ?2 WHERE id = ?1", params![id, icon])?;
+            Ok(())
+        })
+    })
+    .await?;
+    let _ = app.emit("arcade-changed", ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -881,7 +946,7 @@ pub async fn arcade_set_cover(state: State<'_, AppState>, id: i64, path: String)
 /// Adds a PC game by its program (D-107): one that no store Arcade reads installed. It's named after
 /// its program (renaming it in Arcade works as for any game), and starts by itself from its folder.
 #[tauri::command]
-pub async fn arcade_add_program(app: AppHandle, state: State<'_, AppState>, path: String, download_covers: bool) -> AppResult<i64> {
+pub async fn arcade_add_program(app: AppHandle, state: State<'_, AppState>, path: String, download_covers: bool, steam_covers: Option<bool>) -> AppResult<i64> {
     let program = PathBuf::from(&path);
     if !program.is_file() {
         return Err(AppError::msg("That program isn't there."));
@@ -906,7 +971,7 @@ pub async fn arcade_add_program(app: AppHandle, state: State<'_, AppState>, path
             )?;
             Ok(conn.query_row("SELECT id FROM arcade_games WHERE path = ?1", [&key], |row| row.get::<_, i64>(0))?)
         })?;
-        find_covers(&app, &library, &[id], &LocalArt::default(), download_covers, Some(StoreArt::new()))?;
+        find_covers(&app, &library, &[id], &LocalArt::default(), download_covers, Some(StoreArt::new()), steam_covers.unwrap_or(false))?;
         let _ = app.emit("arcade-changed", ());
         Ok(id)
     })
@@ -982,7 +1047,7 @@ pub async fn arcade_forget_many(state: State<'_, AppState>, ids: Vec<i64>) -> Ap
 /// Looks for covers again for some games: those with a picture of the user's keep it, unless
 /// `reset` (Default cover, D-039) puts back the launcher's or emulator's own.
 #[tauri::command]
-pub async fn arcade_find_covers(app: AppHandle, state: State<'_, AppState>, ids: Vec<i64>, download: bool, reset: bool) -> AppResult<usize> {
+pub async fn arcade_find_covers(app: AppHandle, state: State<'_, AppState>, ids: Vec<i64>, download: bool, reset: bool, steam_covers: Option<bool>) -> AppResult<usize> {
     let library = state.library()?;
     crate::library::blocking(move || {
         library.db.with(|conn| {
@@ -1007,7 +1072,7 @@ pub async fn arcade_find_covers(app: AppHandle, state: State<'_, AppState>, ids:
             }
             Ok(out)
         })?;
-        let queued = find_covers(&app, &library, &ids, &local, download, None)?;
+        let queued = find_covers(&app, &library, &ids, &local, download, None, steam_covers.unwrap_or(false))?;
         let _ = app.emit("arcade-changed", ());
         Ok(queued)
     })

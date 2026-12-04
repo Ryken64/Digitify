@@ -1545,3 +1545,161 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
     animation: none;
   }
 }
+
+/* Casting to a Chromecast (D-202): the Cast menu in the player, the remote at /cast, and the title
+   bar's Casting button. */
+.cast-choices {
+  display: grid;
+  gap: 2px;
+  min-width: 250px;
+  max-width: 320px;
+}
+.cast-looking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 8px;
+}
+.cast-none {
+  margin: 6px 8px;
+  line-height: 1.45;
+}
+.cast-choices .error {
+  margin: 6px 8px;
+  color: var(--danger, #e5484d);
+}
+.casting-button {
+  position: relative;
+}
+.casting-button > .appbar-live-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  outline: 2px solid var(--field);
+}
+.cast-page {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  padding: 16px 40px 40px;
+}
+.cast-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  justify-self: center;
+  width: min(980px, 100%);
+  padding: 32px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: var(--raise-sm);
+}
+.cast-backdrop {
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) saturate(1.2);
+  opacity: 0.35;
+}
+.cast-cover {
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.cast-cover > * {
+  width: 100%;
+  height: 100%;
+}
+.cast-info {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cast-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cast-where.live {
+  color: var(--accent-text, var(--accent-bright));
+}
+.cast-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cast-title a {
+  color: inherit;
+  text-decoration: none;
+}
+.cast-episode {
+  margin: -4px 0 0;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cast-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted);
+}
+.cast-state.error,
+.cast-state .error {
+  color: var(--danger, #e5484d);
+}
+.cast-seek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.cast-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cast-controls .cast-play {
+  width: 50px;
+  height: 50px;
+}
+.cast-gap {
+  flex: 1;
+}
+.cast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.cast-next {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--field);
+}
+.cast-note {
+  margin: 4px 0 0;
+}
+@media (max-width: 760px) {
+  .cast-card {
+    grid-template-columns: 1fr;
+    padding: 22px;
+  }
+  .cast-cover {
+    max-width: 180px;
+  }
+}

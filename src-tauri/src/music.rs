@@ -280,7 +280,7 @@ pub async fn track_update(state: State<'_, AppState>, id: i64, edit: TrackEdit) 
     }
     let artist = edit.artist.map(|a| a.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|a| !a.is_empty());
     with_library(&state, move |library| {
-        library.db.with(|conn| {
+        let item = library.db.with(|conn| {
             let tx = conn.transaction()?;
             let item: i64 = tx.query_row("SELECT item_id FROM parts WHERE id = ?1 AND kind = 'track'", [id], |row| row.get(0))?;
             tx.execute("UPDATE parts SET title = ?2, number = ?3, metadata = json_remove(metadata, '$.artist') WHERE id = ?1", params![id, title, edit.number])?;
@@ -295,8 +295,11 @@ pub async fn track_update(state: State<'_, AppState>, id: i64, edit: TrackEdit) 
             }
             crate::library::reindex(&tx, item)?;
             tx.commit()?;
-            Ok(())
-        })
+            Ok(item)
+        })?;
+        // Its copy takes the new title, when that's on (D-195).
+        crate::copies::after_title_change(library, item);
+        Ok(())
     })
     .await
 }

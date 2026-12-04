@@ -1346,7 +1346,10 @@ pub async fn item_update(state: State<'_, AppState>, id: i64, edit: ItemEdit) ->
             write_item(&tx, Some(id), &edit)?;
             tx.commit()?;
             Ok(())
-        })
+        })?;
+        // Its copies take the new title, when that's on (D-195).
+        crate::copies::after_title_change(library, id);
+        Ok(())
     })
     .await
 }

@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api, ARCADE_CONSOLES, errorText, onLinux, type ArcadeConsole, type ArcadeGame, type ArcadePlatform, type ArcadeScanReport, type ArcadeStatus, type ArcadeStore } from "../../lib/api";
 import { plural } from "../../lib/format";
-import { usePreferences, type ArcadeFilter, type ArcadePreferences } from "../../lib/preferences";
+import { STEAM_ASPECT, steamShapeOn } from "../../lib/gameShape";
+import { ARCADE_MAKER_VIEWS, usePreferences, type ArcadeFilter, type ArcadeMakerView, type ArcadePreferences } from "../../lib/preferences";
 import { hasPlatformLogo, PlatformLogo } from "./logos";
 
 export const PLATFORM_NAMES: Record<ArcadePlatform, string> = {
@@ -27,6 +28,9 @@ export const PLATFORM_NAMES: Record<ArcadePlatform, string> = {
   genesis: "Mega Drive / Genesis",
   segacd: "Sega CD",
   gamegear: "Game Gear",
+  sg1000: "SG-1000 / SC-3000",
+  pico: "Sega Pico",
+  copera: "Copera",
   saturn: "Saturn",
   dreamcast: "Dreamcast",
   psp: "PSP",
@@ -58,6 +62,9 @@ export const PLATFORM_SHORT: Record<ArcadePlatform, string> = {
   genesis: "MD",
   segacd: "SCD",
   gamegear: "GG",
+  sg1000: "SG",
+  pico: "Pico",
+  copera: "Copera",
   saturn: "Saturn",
   dreamcast: "DC",
   psp: "PSP",
@@ -96,8 +103,10 @@ export const STORE_NAMES: Record<ArcadeStore, string> = {
 // launcher's taller art filling it.
 const STORE_ASPECT: Partial<Record<ArcadeStore, number>> = { gog: 0.71 };
 
-/** A game's box shape: its store's cover for a PC game, its console's box for the others. */
+/** A game's box shape: its store's cover for a PC game, its console's box for the others; Steam's
+ *  for every game when Configuration › Folders & covers says so (D-198). */
 export function gameAspect(game: Pick<ArcadeGame, "platform" | "store">): number {
+  if (steamShapeOn()) return STEAM_ASPECT;
   return game.platform === "pc" ? (game.store && STORE_ASPECT[game.store]) || PLATFORM_ASPECT.pc : PLATFORM_ASPECT[game.platform];
 }
 
@@ -120,6 +129,9 @@ export const PLATFORM_ASPECT: Record<ArcadePlatform, number> = {
   genesis: 0.7,
   segacd: 0.6,
   gamegear: 0.71,
+  sg1000: 0.71,
+  pico: 0.71,
+  copera: 0.71,
   saturn: 0.63,
   dreamcast: 1,
   psp: 0.58,
@@ -201,10 +213,17 @@ export const FILTER_LABELS: Record<ArcadeFilter, string> = {
   lutris: "Lutris",
   // PC games added by their program (D-115).
   others: "Other PC",
+  // A maker's consoles at once (D-205).
+  "maker-nintendo": "All Nintendo",
+  "maker-playstation": "All PlayStation",
+  "maker-sega": "All Sega",
+  "maker-xbox": "All Xbox consoles",
+  "maker-more": "All more consoles",
   ...(Object.fromEntries(ARCADE_CONSOLES.map((key) => [key, PLATFORM_NAMES[key]])) as Record<ArcadeConsole, string>),
 };
 
 export function inFilter(game: ArcadeGame, filter: ArcadeFilter): boolean {
+  if (isMakerView(filter)) return game.platform !== "pc" && makerConsoles(filter).includes(game.platform);
   switch (filter) {
     case "all":
       return true;
@@ -311,7 +330,10 @@ export function useArcadeFilters() {
   const { preferences, update } = usePreferences();
   const games = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames });
   const filters = arcadeFilters(preferences.arcade, false, filledFilters(games.data));
-  const current: ArcadeFilter = filters.includes(preferences.arcade.platform) ? preferences.arcade.platform : (filters[0] ?? "all");
+  // A maker's consoles at once (D-205) while its menu is there (two of its consoles or more shown).
+  const chosen = preferences.arcade.platform;
+  const shown = filters.includes(chosen) || (isMakerView(chosen) && makerConsoles(chosen).filter((c) => filters.includes(c as ArcadeFilter)).length > 1);
+  const current: ArcadeFilter = shown ? chosen : (filters[0] ?? "all");
   const choose = (filter: ArcadeFilter) => update((c) => ({ arcade: { ...c.arcade, platform: filter } }));
   return { filters, current, choose };
 }
@@ -464,13 +486,18 @@ export function lastPlayed(at: string | null): string | null {
  */
 export function GameCover({ game, size = "thumb", fill = false }: { game: ArcadeGame; size?: "thumb" | "cover"; fill?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const [whole, setWhole] = useState(false);
+  // The picture's own shape, once drawn: one of another shape than its box shows whole (D-184), and
+  // again as the box changes shape (Steam's shape, D-198).
+  const [shape, setShape] = useState<number | null>(null);
   // Sharp at any size (D-183): the full-size art once the cover is drawn bigger than the small copy.
   const sharp = useSharpArtwork(game.coverKey, size);
   useEffect(() => {
     setFailed(false);
-    setWhole(false);
+    setShape(null);
   }, [game.coverKey]);
+  // The launcher's own art fills the box, as Steam's does, never shown whole with bands (D-184), in
+  // Steam's shape too (D-206); there any other cover of another shape shows whole, its edges blurred (D-198).
+  const whole = shape != null && !fill && game.store !== "epic" && game.store !== "heroic" && Math.abs(shape / gameAspect(game) - 1) > 0.06;
   if (game.coverKey && !failed) {
     const src = sharp.src!;
     // Framed as adjusted (D-184): filling the box, zoomed and moved as chosen.
@@ -491,10 +518,8 @@ export function GameCover({ game, size = "thumb", fill = false }: { game: Arcade
       );
     }
     const measure = (event: React.SyntheticEvent<HTMLImageElement>) => {
-      // The launcher's own art fills the box, as Steam's does, never shown whole with bands (D-184).
-      if (fill || game.store === "epic" || game.store === "heroic") return;
       const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
-      if (width > 0 && height > 0) setWhole(Math.abs(width / height / gameAspect(game) - 1) > 0.06);
+      if (width > 0 && height > 0) setShape(width / height);
     };
     return <img ref={sharp.ref} className="arcade-cover-img" src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={measure} onError={() => setFailed(true)} />;
   }
@@ -555,10 +580,29 @@ export function playsIn(game: ArcadeGame, arcade: ArcadePreferences, status: Arc
 }
 
 /** Each maker's consoles, in their order: the views' menus and Emulators & folders › Consoles group by them. */
+/** Each maker's "all of them" view (D-205), by the maker's name in CONSOLE_MAKERS. */
+export const MAKER_VIEWS: Record<string, ArcadeMakerView> = {
+  Nintendo: "maker-nintendo",
+  PlayStation: "maker-playstation",
+  Sega: "maker-sega",
+  "Xbox consoles": "maker-xbox",
+  "More consoles": "maker-more",
+};
+
+export const isMakerView = (filter: ArcadeFilter): filter is ArcadeMakerView => (ARCADE_MAKER_VIEWS as readonly string[]).includes(filter);
+
+/** The maker whose consoles a view shows all at once, and those consoles. */
+export function makerOfView(view: ArcadeMakerView): string {
+  return Object.entries(MAKER_VIEWS).find(([, v]) => v === view)?.[0] ?? "";
+}
+export function makerConsoles(view: ArcadeMakerView): readonly string[] {
+  return CONSOLE_MAKERS.find(([maker]) => maker === makerOfView(view))?.[1] ?? [];
+}
+
 export const CONSOLE_MAKERS: [string, readonly string[]][] = [
   ["Nintendo", ["wii", "wiiu", "gamecube", "n64", "switch", "ds", "3ds", "nes", "snes", "gb", "gbc", "gba"]],
   ["PlayStation", ["ps1", "ps2", "ps3", "psp"]],
-  ["Sega", ["sms", "genesis", "segacd", "gamegear", "saturn", "dreamcast"]],
+  ["Sega", ["sg1000", "sms", "genesis", "segacd", "gamegear", "pico", "saturn", "dreamcast"]],
   ["Xbox consoles", ["ogxbox", "x360"]],
-  ["More consoles", ["pce", "arcade", "atari2600", "other"]],
+  ["More consoles", ["pce", "copera", "arcade", "atari2600", "other"]],
 ];

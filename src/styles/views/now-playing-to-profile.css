@@ -1657,13 +1657,16 @@ a.mini-player-open {
   margin: 0;
   font-weight: 700;
 }
+/* Room around the games (D-197) for a cover's lift, shadow and focus ring, which the scrolling
+   shelf cut; the negative margins keep them where they were. */
 .profile-shelf {
   display: flex;
   align-items: flex-end;
   gap: 18px;
-  margin: 14px 0 0;
-  padding: 0 0 6px;
+  margin: 2px -14px -8px;
+  padding: 12px 14px 14px;
   overflow-x: auto;
+  scroll-padding-inline: 14px;
   list-style: none;
 }
 .profile-shelf li {
@@ -2468,7 +2471,7 @@ a.mini-player-open {
 
 /* Collections' screen as close under the title as a collection's own bar is (D-184). */
 /* The collections' Back is in the fixed frame now (D-185); their heading starts the page. */
-.arcade-view > .arcade-page > .arcade-stage > .arcade-collections {
+.arcade-main > .arcade-page > .arcade-stage > .arcade-collections {
   margin-top: 0;
 }
 .arcade-collections-toolbar {
@@ -2559,24 +2562,23 @@ a.mini-player-open {
   justify-content: center;
   gap: 7px;
   height: 34px;
-  border: 0;
+  /* The details' Play (D-203): the accent's primary button, its colours, text and edge
+     (.btn-primary, in each look). */
+  border: 1px solid var(--accent-edge);
   border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
   font: inherit;
   font-size: 14px;
-  font-weight: 900;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  font-weight: 800;
   cursor: pointer;
   opacity: 0;
   transform: translateY(6px);
-  transition: opacity 160ms var(--ease), transform 200ms var(--spring), filter 160ms var(--ease);
-}
-.arcade-play-bar:hover {
-  filter: brightness(1.08);
+  transition: opacity 160ms var(--ease), transform 200ms var(--spring), box-shadow var(--duration) var(--ease);
 }
 .arcade-play-bar:disabled {
+  border-color: #2b9461;
   background: #30a46c;
+  color: #fff;
+  box-shadow: none;
   cursor: default;
 }
 .arcade-quick-button {
@@ -2630,7 +2632,10 @@ a.mini-player-open {
 
 /* A library cover's ⋯ (D-185), as a game's: at its top right on hover, on keyboard focus or while
    its menu is open; the favorite and online marks there make way. */
-.card-art .item-quick {
+.card-art .item-quick,
+.shelf-cover .item-quick,
+.detail-cover .item-quick,
+.carousel-item .item-quick {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -2638,9 +2643,40 @@ a.mini-player-open {
   opacity: 0;
   transition: opacity 160ms var(--ease);
 }
+/* The same ⋯ in every Library view (D-207): at the top of a spine on a shelf of spines, and at the
+   end of a list's row. */
+.shelf-item > .item-quick {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 6;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 160ms var(--ease);
+}
+.row-quick {
+  display: grid;
+  place-items: center;
+}
+.row-quick .item-quick {
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
 .card:hover .item-quick,
 .card:has(:focus-visible) .item-quick,
 .card:focus-visible .item-quick,
+.shelf-item:hover .item-quick,
+.shelf-item:has(:focus-visible) .item-quick,
+.shelf-item:focus-visible .item-quick,
+.detail-row:hover .item-quick,
+.detail-row:has(:focus-visible) .item-quick,
+.detail-row:focus-visible .item-quick,
+.list-row:hover .item-quick,
+.list-row:has(:focus-visible) .item-quick,
+.list-row:focus-visible .item-quick,
+.carousel-item.front:hover .item-quick,
+.carousel-item.front:has(:focus-visible) .item-quick,
+.carousel-item.front:focus-visible .item-quick,
 .item-quick:has([data-state="open"]) {
   opacity: 1;
 }

@@ -40,12 +40,15 @@ function EntryStatus({ entry, download }: { entry: OnlineEntry; download: boolea
   );
 }
 
-/** A playlist comes in a section at a time (D-146), never all of a long one at once. */
-const SECTION = 25;
+/** A playlist shows whole, and comes in up to 25 at a time (D-146, D-201): never all of a long one at once. */
+const AT_ONCE = 25;
 
-/** The entries of a section that can come in and aren't here yet. */
-const fresh = (entries: OnlineEntry[], section: number) =>
-  entries.map((entry, index) => (entry.available && entry.existing == null && Math.floor(index / SECTION) === section ? index : -1)).filter((i) => i >= 0);
+/** The first entries (up to 25) that can come in and aren't here yet. */
+const nextFresh = (entries: OnlineEntry[]) =>
+  entries
+    .map((entry, index) => (entry.available && entry.existing == null ? index : -1))
+    .filter((i) => i >= 0)
+    .slice(0, AT_ONCE);
 
 /** What each kind of link menu takes (D-134): the sites it downloads from, and what's online only. */
 const SITES = {
@@ -91,7 +94,6 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
   const [preview, setPreview] = useState<OnlinePreview | null>(null);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [download, setDownload] = useState(true);
-  const [section, setSection] = useState(0);
   // A playlist's songs go into a Digitify playlist and its videos into a collection (D-146), on by default.
   const [group, setGroup] = useState(true);
   const [groupName, setGroupName] = useState("");
@@ -114,11 +116,8 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
       const found = await api.onlineInspect(link);
       setPreview(found);
       const fitted = found.entries.map((entry) => fitFor(entry, mode));
-      // The first section with something new in it.
-      const sections = Math.max(1, Math.ceil(fitted.length / SECTION));
-      const first = Array.from({ length: sections }, (_, i) => i).find((i) => fresh(fitted, i).length > 0) ?? 0;
-      setSection(first);
-      setChosen(new Set(fresh(fitted, first)));
+      // The first ones not in the library yet, up to 25.
+      setChosen(new Set(nextFresh(fitted)));
       setGroupName(found.title);
       setGroup(true);
     } catch (reason) {
@@ -134,12 +133,8 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
   const anyDownloadable = entries.some((entry) => entry.downloadable);
   const viaYtdlp = download && picked.some((entry) => entry.ytdlp);
   const offlineTracks = picked.filter((entry) => (entry.downloadable && download) || entry.existing != null).length;
-  const sections = Math.ceil(entries.length / SECTION);
-  const inSection = entries.map((entry, index) => ({ entry, index })).filter(({ index }) => Math.floor(index / SECTION) === section);
-  const pickSection = (next: number) => {
-    setSection(next);
-    setChosen(new Set(fresh(entries, next)));
-  };
+  const full = chosen.size >= AT_ONCE;
+  const here = entries.filter((entry) => entry.existing != null).length;
   const grouping = !!preview?.collection && group && groupName.trim() !== "" && (mode === "video" || offlineTracks > 0);
 
   const start = async () => {
@@ -168,7 +163,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
     setChosen((current) => {
       const next = new Set(current);
       if (next.has(index)) next.delete(index);
-      else next.add(index);
+      else if (next.size < AT_ONCE) next.add(index);
       return next;
     });
 
@@ -256,45 +251,28 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
             </p>
           ))}
 
-          {sections > 1 && (
-            <div className="url-sections">
-              <label className="url-section-pick">
-                <span>Section</span>
-                <select className="input" aria-label="Section" value={section} onChange={(event) => pickSection(Number(event.target.value))}>
-                  {Array.from({ length: sections }, (_, i) => {
-                    const from = i * SECTION;
-                    const to = Math.min(entries.length, from + SECTION);
-                    const here = entries.slice(from, to).filter((e) => e.existing != null).length;
-                    return (
-                      <option key={i} value={i}>
-                        {`${from + 1}–${to}`}
-                        {here === to - from ? " · all in your library" : here > 0 ? ` · ${here} in your library` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-              <span className="hint">
-                {SECTION} at a time. For the next ones, come back with the same link: what's already in your library shows as such.
-              </span>
-            </div>
-          )}
-          {inSection.length > 1 && (
+          {entries.length > 1 && (
             <div className="url-select">
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setChosen(new Set(inSection.filter(({ entry }) => entry.available).map(({ index }) => index)))}>
-                Select all
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setChosen(new Set(nextFresh(entries)))}>
+                {entries.length > AT_ONCE ? `Select the next ${AT_ONCE}` : "Select all"}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setChosen(new Set())}>
                 Select none
               </button>
-              <span className="muted">{picked.length} selected</span>
+              <span className="muted">{entries.length > AT_ONCE ? `${picked.length} of ${AT_ONCE} selected` : `${picked.length} selected`}</span>
+              {entries.length > AT_ONCE && (
+                <span className="hint url-select-hint">
+                  Up to {AT_ONCE} at a time{here > 0 ? `; ${here} already in your library` : ""}. For more, come back with the same link: what's already in your library shows as such.
+                </span>
+              )}
             </div>
           )}
           <ul className="url-entries">
-            {inSection.map(({ entry, index }) => (
+            {entries.map((entry, index) => (
               <li key={`${entry.externalId}:${index}`} className={entry.available ? "" : "off"}>
                 <label>
-                  <input type="checkbox" checked={chosen.has(index)} disabled={!entry.available} onChange={() => toggle(index)} />
+                  <span className="url-entry-number" aria-hidden>{index + 1}</span>
+                  <input type="checkbox" checked={chosen.has(index)} disabled={!entry.available || (full && !chosen.has(index))} title={full && !chosen.has(index) ? `${AT_ONCE} at a time` : undefined} onChange={() => toggle(index)} />
                   {entry.thumbnail ? <img src={entry.thumbnail} alt="" className="url-entry-thumb" referrerPolicy="no-referrer" loading="lazy" /> : <span className="url-entry-thumb" />}
                   <span className="url-entry-text">
                     <strong>{entry.title}</strong>
@@ -324,8 +302,8 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
                 label={mode === "music" ? "Playlist" : "Collection"}
                 hint={
                   mode === "music"
-                    ? "Holds the songs that are available offline, in the original order. If you already have a playlist with this name, they join it (as the next sections do)."
-                    : "The videos go into this collection in Videos. If it's already there, they join it (as the next sections do)."
+                    ? "Holds the songs that are available offline, in the original order. If you already have a playlist with this name, they join it (as the next ones do)."
+                    : "The videos go into this collection in Videos. If it's already there, they join it (as the next ones do)."
                 }
               >
                 <label className="inline">

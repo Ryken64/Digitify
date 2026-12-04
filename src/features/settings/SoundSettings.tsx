@@ -190,10 +190,12 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
   const own: MenuMusic = menu === "settings" ? music.settingsMusic : music.bigPictureMusic;
   const theme = MENU_THEMES[menu];
   const text =
-    own.source === "custom"
+    own.source === "off"
+      ? `No music in ${theme.place}; the other menus keep theirs.`
+      : own.source === "custom"
       ? `Your own songs, played only in ${theme.place}: files, folders, or tracks from your Digitify library.`
       : own.source === "main"
-        ? `${theme.place} keeps playing the main menu's music.`
+        ? `${theme.place} keeps playing the main menu's music${music.source === "off" ? ", which is off" : ""}.`
         : `“${theme.name}”, an original theme written for Digitify: ${theme.about}. Switching to and from ${theme.place} crossfades the music.`;
   return (
     <>
@@ -207,6 +209,10 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
           </button>
           <button type="button" aria-pressed={own.source === "custom"} onClick={() => updateMenuMusic(menu, { source: "custom" })}>
             My music
+          </button>
+          {/* No music in this menu (D-208). */}
+          <button type="button" aria-pressed={own.source === "off"} onClick={() => updateMenuMusic(menu, { source: "off" })}>
+            Off
           </button>
         </div>
       </Setting>
@@ -237,17 +243,23 @@ export function SoundSettings() {
       <Setting
         title="Main menu music"
         text={
-          custom
+          music.source === "off"
+            ? "No music on the main menu (Home, the Library, Arcade and the rest); Settings and Big Picture keep theirs, unless they play the main menu's."
+            : custom
             ? "Your own songs: files, folders, or tracks from your Digitify library."
             : "“Digitify Main Menu Music”, an original theme written for Digitify. It improvises a little, so it never plays exactly the same way twice."
         }
       >
         <div className="segmented" role="group" aria-label="Main menu music">
-          <button type="button" aria-pressed={!custom} onClick={() => updateMusic({ source: "lounge" })}>
+          <button type="button" aria-pressed={music.source === "lounge"} onClick={() => updateMusic({ source: "lounge" })}>
             Digitify original
           </button>
           <button type="button" aria-pressed={custom} onClick={() => updateMusic({ source: "custom" })}>
             My music
+          </button>
+          {/* No music on the main menu (D-208). */}
+          <button type="button" aria-pressed={music.source === "off"} onClick={() => updateMusic({ source: "off" })}>
+            Off
           </button>
         </div>
       </Setting>

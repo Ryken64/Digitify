@@ -9,7 +9,7 @@ import { Dialog, Switch } from "../../components/common";
 import { EmulatorMark, LogoMark } from "./logos";
 import { PLATFORM_NAMES, playTime, listOf, scanSummary, CONSOLE_MAKERS } from "./shared";
 
-/** Emulators & folders (D-113): launchers, emulators, consoles, and folders and covers, in tabs. */
+/** Configuration (Emulators & folders until D-197, D-113): launchers, emulators, consoles, and folders and covers, in tabs. */
 
 type SetupTab = "launchers" | "emulators" | "consoles" | "folders";
 
@@ -17,9 +17,9 @@ type SetupTab = "launchers" | "emulators" | "consoles" | "folders";
 const EMULATOR_GROUPS: { name: string; keys: ArcadeEmulator[] }[] = [
   { name: "Nintendo", keys: ["dolphin", "cemu", "ryujinx", "project64", "rmg", "melonds", "desmume", "azahar", "mgba", "nestopia", "fceux", "snes9x", "zsnes"] },
   { name: "Sony", keys: ["duckstation", "pcsx2", "rpcs3", "ppsspp"] },
-  { name: "Sega", keys: ["fusion", "flycast", "nulldc"] },
+  { name: "Sega", keys: ["fusion", "blastem", "flycast", "nulldc"] },
   { name: "Microsoft", keys: ["xemu", "xenia"] },
-  { name: "Many consoles", keys: ["mesen", "ares", "retroarch"] },
+  { name: "Many consoles", keys: ["mesen", "ares", "mame", "retroarch"] },
 ];
 
 /**
@@ -51,8 +51,8 @@ export function Setup({ status, onChanged, onAddProgram }: { status: ArcadeStatu
     ["folders", "Folders & covers", null],
   ];
   return (
-    <section className="arcade-setup" aria-label="Emulators and folders">
-      <div className="segmented arcade-setup-tabs" role="tablist" aria-label="Emulators and folders">
+    <section className="arcade-setup" aria-label="Configuration">
+      <div className="segmented arcade-setup-tabs" role="tablist" aria-label="Configuration">
         {tabs.map(([key, label, count]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} aria-pressed={tab === key} onClick={() => setTab(key)}>
             {label}
@@ -285,7 +285,10 @@ function ConsolesTab({ status, games }: { status: ArcadeStatus; games: ArcadeGam
                 <li key={row.key} className={row.games > 0 ? "found" : "absent"}>
                   <LogoMark name={row.key} className="setup-logo" />
                   <span className="arcade-console-card-name">
-                    <strong>{PLATFORM_NAMES[row.key]}</strong>
+                    {/* A name that doesn't fit slides to show the rest while its card is pointed at (D-205). */}
+                    <strong>
+                      <Marquee hover text={PLATFORM_NAMES[row.key]} />
+                    </strong>
                     <span className="muted">{row.games === 1 ? "1 game" : `${row.games.toLocaleString()} games`}</span>
                   </span>
                   <span className="arcade-console-card-plays">
@@ -303,9 +306,11 @@ function ConsolesTab({ status, games }: { status: ArcadeStatus; games: ArcadeGam
                         ))}
                       </select>
                     ) : row.found.length === 1 ? (
-                      <strong title="Plays in">{name(row.found[0])}</strong>
+                      <strong title="Plays in">
+                        <Marquee hover text={name(row.found[0])} />
+                      </strong>
                     ) : (
-                      <span className="muted">Needs {listOf(row.players.map(name), "or")}</span>
+                      <Marquee hover className="muted" text={`Needs ${listOf(row.players.map(name), "or")}`} />
                     )}
                   </span>
                 </li>
@@ -337,6 +342,11 @@ function FoldersTab({ status, games, onRun }: { status: ArcadeStatus; games: Arc
   const addFolder = async () => {
     const path = await openDialog({ directory: true, multiple: false, title: "Choose a game folder" });
     if (typeof path === "string") await onRun(() => api.arcadeFolderAdd(path));
+  };
+  // Steam's and Epic Games' covers as their launchers show them (D-198): at once when switched on.
+  const followLaunchers = (on: boolean) => {
+    update((c) => ({ arcade: { ...c.arcade, followLauncherCovers: on } }));
+    if (on) void onRun(() => api.arcadeFollowLauncherCovers(preferences.arcade.downloadCovers));
   };
   // Covers for every game that has none (D-108): from the emulators and launchers here, and online.
   const bare = (games ?? []).filter((g) => !g.missing && !g.coverKey);
@@ -376,6 +386,24 @@ function FoldersTab({ status, games, onRun }: { status: ArcadeStatus; games: Arc
       </div>
       <div className="arcade-setup-block">
         <h3>Covers</h3>
+        <label className="arcade-switch-row">
+          <Switch checked={preferences.arcade.steamCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, steamCovers: on } }))} label="Steam-size covers" />
+          <span>
+            Steam-size covers
+            <small>
+              Every game's box the shape of Steam's covers (600 × 900). Epic's covers fill it; a cover of another shape shows whole, its edges filled with a blur of itself; one you framed keeps its framing. Find covers and Find missing covers look for that shape first.
+            </small>
+          </span>
+        </label>
+        <label className="arcade-switch-row">
+          <Switch checked={preferences.arcade.followLauncherCovers} onChange={followLaunchers} label="Keep launchers' covers up to date" />
+          <span>
+            Keep launchers' covers up to date
+            <small>
+              Steam and Epic Games games showing their launcher's cover take the new one when the launcher changes it, each time Digitify opens and as games are installed. A cover you chose or found elsewhere stays.
+            </small>
+          </span>
+        </label>
         <label className="arcade-switch-row">
           <Switch checked={preferences.arcade.downloadCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, downloadCovers: on } }))} label="Download covers" />
           <span>

@@ -594,7 +594,7 @@
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 70px minmax(0, 1.4fr) 120px;
+  grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 70px minmax(0, 1.4fr) 120px 28px;
   align-items: center;
   gap: 14px;
   padding: 0 12px;
@@ -629,7 +629,7 @@
 }
 .list-head {
   display: grid;
-  grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 70px minmax(0, 1.4fr) 120px;
+  grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 70px minmax(0, 1.4fr) 120px 28px;
   gap: 14px;
   padding: 0 53px 8px;
   border-bottom: 1px solid var(--line);

@@ -58,6 +58,8 @@ const PATHS: Record<string, string> = {
   segacd: SEGA,
   sms: SEGA,
   gamegear: SEGA,
+  sg1000: SEGA,
+  pico: SEGA,
   saturn: SEGA,
   dreamcast: SEGA,
   // Microsoft's.
@@ -108,8 +110,8 @@ export function PlatformLogo({ game }: { game: Pick<ArcadeGame, "platform" | "st
 const EMULATOR_COLORS: Record<string, string> = {
   dolphin: "#2a83c8", project64: "#2f8f3b", rmg: "#4c5bd4", duckstation: "#d9822b", pcsx2: "#2a6fd1", rpcs3: "#e04a3a",
   melonds: "#3aa66a", desmume: "#6b6f78", mesen: "#7a4cc2", fceux: "#c23a3a", nestopia: "#b3473a", snes9x: "#6a55c9",
-  zsnes: "#2f9e8f", mgba: "#7454c4", fusion: "#1f5fbf", nulldc: "#d26a1f", ares: "#4b4f57", ppsspp: "#2c8ed1",
-  flycast: "#e07b27", cemu: "#1aa1c9", azahar: "#d23b4a", xemu: "#4a9a2f", xenia: "#5ea52f", ryujinx: "#3a7bd5", retroarch: "#3b3f48",
+  zsnes: "#2f9e8f", mgba: "#7454c4", fusion: "#1f5fbf", blastem: "#c2185b", nulldc: "#d26a1f", ares: "#4b4f57", ppsspp: "#2c8ed1",
+  flycast: "#e07b27", cemu: "#1aa1c9", azahar: "#d23b4a", xemu: "#4a9a2f", xenia: "#5ea52f", ryujinx: "#3a7bd5", mame: "#2b5797", retroarch: "#3b3f48",
 };
 
 /** An emulator's mark (D-123): its own icon from its program here, else its initials in its colour. */

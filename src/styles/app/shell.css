@@ -37,6 +37,8 @@ button,
   user-select: none;
 }
 .appbar {
+  position: relative;
+  z-index: 40;
   flex: 0 0 auto;
   padding: 12px 16px 6px;
   user-select: none;

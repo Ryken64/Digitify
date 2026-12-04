@@ -5,13 +5,14 @@ import { Check } from "lucide-react";
 import { type ItemCard } from "../../../lib/api";
 import { itemPath } from "../../../lib/routes";
 import { spineColors } from "../../../lib/color";
-import { useCoverShape, usePreferences } from "../../../lib/preferences";
+import { useCoverShape, usePreferences, cardSizeOf, sizeKeyOf } from "../../../lib/preferences";
 import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { caseBand } from "../../../components/MediaCard";
 import { CollectionShelfItem } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
+import { ItemQuickMenu } from "../../../components/ItemQuick";
 import type { CoverShape } from "../../../lib/api";
 import { useWidth, type ViewProps, vt, useAspects } from "./shared";
 
@@ -49,6 +50,8 @@ export function ShelfItem({ item, index, height, spines }: { item: ItemCard; ind
         <div className="spine" style={{ width, height: spineHeight, ...colors }} {...vt(item.id)}>
           <span>{item.title}</span>
         </div>
+        {/* Its ⋯, as on a cover in Grid (D-207), at the top of its spine; not while selecting. */}
+        {!selecting && <ItemQuickMenu item={item} />}
         {check}
       </Link>
     );
@@ -63,6 +66,7 @@ export function ShelfItem({ item, index, height, spines }: { item: ItemCard; ind
         <FilmTag item={item} />
         {!item.online && <FormatTag item={item} />}
         {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}
+        {!selecting && <ItemQuickMenu item={item} />}
       </div>
       {check}
     </Link>
@@ -74,7 +78,7 @@ export function ShelfView({ cache, total, lead, slots, square, shape, params, le
   const scroll = useRef<HTMLDivElement>(null);
   const width = useWidth(scroll);
   const spines = preferences.shelfStyle === "spines";
-  const height = Math.round(preferences.cardSize * 1.4);
+  const height = Math.round(cardSizeOf(preferences, sizeKeyOf(params)) * 1.4);
   const { aspects, hasPhotos } = useAspects(params, slots, total, lead, shape, leadAspect);
   // Shelves fill with as many items as fit at their usual width (album covers are square, shown at
   // 78% of the height; books and films 2:3; spines vary) and sit centered. When a shelf mixing

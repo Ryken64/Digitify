@@ -216,7 +216,7 @@ export function BulkBar({
         open={confirming}
         onOpenChange={setConfirming}
         title={`Remove ${ids.length} ${ids.length === 1 ? "game" : "games"} from Digitify?`}
-        description="They leave Arcade's list. Files stay where they are and store games stay installed: emulator games come back with a later search if they're still in a game folder; store games stay off until you show them again in Emulators & folders."
+        description="They leave Arcade's list. Files stay where they are and store games stay installed: emulator games come back with a later search if they're still in a game folder; store games stay off until you show them again in Configuration."
         footer={
           <>
             <button type="button" className="btn" onClick={() => setConfirming(false)}>

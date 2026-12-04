@@ -14,8 +14,9 @@ use crate::error::{AppError, AppResult};
 use crate::{AppState, Library};
 
 /// The manual's edition: one more with each public release of Digitify (0.12.0 was the 7th, 0.12.2
-/// the 9th), shown on its cover. A library whose copy is of another edition takes this one.
-pub const VERSION: i64 = 9;
+/// the 9th, 0.13.0 the 10th), shown on its cover. A library whose copy is of another edition takes
+/// this one.
+pub const VERSION: i64 = 10;
 const TITLE: &str = "Digitify Manual";
 const FILE: &str = "Digitify-Manual.pdf";
 /// Its own book-shaped cover (D-150), so Books shows it whole.
@@ -40,7 +41,7 @@ fn bundled(app: &AppHandle) -> Option<(PathBuf, Option<PathBuf>)> {
     Some((bundled_file(app, FILE)?, bundled_file(app, COVER)))
 }
 
-/// Puts the manual's own cover on its item (the PDF's first page is wide, and would be cut).
+/// Puts the manual's own cover on its item (made book-shaped for Books, 2 : 3, so nothing of it is cut).
 fn set_cover(library: &Library, item: i64, cover: Option<&Path>) -> AppResult<()> {
     let Some(cover) = cover else { return Ok(()) };
     let bytes = std::fs::read(cover)?;

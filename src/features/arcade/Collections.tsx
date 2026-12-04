@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play, RotateCcw, Shapes } from "lucide-react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { useGameCover } from "./GameCoverMenu";
-import { api, errorText, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
+import { api, errorText, onLinux, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
 import { ARCADE_FILTER_ORDER, type ArcadeFilter } from "../../lib/preferences";
 import { Dialog, Field, Switch } from "../../components/common";
 import { Marquee } from "../../components/Marquee";
@@ -578,6 +579,32 @@ export function CollectionMenu({ ids, games, onNotice, children, side = "bottom"
  * (its panel, as Library's ⋯ ends with an item's page).
  */
 export function GameQuick({ game, running, onPlay, games, onDetails }: { game: ArcadeGame; running: boolean; onPlay: () => void; games: ArcadeGame[] | undefined; onDetails?: () => void }) {
+  return (
+    <>
+      <button type="button" className="arcade-play-bar btn-primary" disabled={running} aria-label={`Play ${game.title}`} onClick={onPlay} data-no-drag>
+        <Play size={15} fill="currentColor" /> {running ? "Playing" : "Play"}
+      </button>
+      <GameMenu game={game} games={games} onDetails={onDetails} />
+    </>
+  );
+}
+
+/**
+ * A game's icon in Arcade's list (D-199), from its ⋯ or its details (D-203): a picture of one's own
+ * (on Windows a program's or an .ico's icon too). Whether one was chosen.
+ */
+export async function chooseGameIcon(game: ArcadeGame): Promise<boolean> {
+  const path = await openDialog({ multiple: false, title: `An icon for ${game.title}`, filters: [{ name: "Pictures and icons", extensions: onLinux ? ["png", "jpg", "jpeg", "webp", "bmp", "gif"] : ["png", "jpg", "jpeg", "webp", "bmp", "gif", "ico", "exe"] }] });
+  if (typeof path !== "string") return false;
+  await api.arcadeSetIcon(game.id, path);
+  return true;
+}
+
+/**
+ * A game's ⋯ and its menu (D-185), on its box and on its row in Arcade's list (D-199): favorite,
+ * completed, its collections, its cover, its icon in the list, and its details.
+ */
+export function GameMenu({ game, games, onDetails, className = "arcade-quick-button" }: { game: ArcadeGame; games: ArcadeGame[] | undefined; onDetails?: () => void; className?: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const cover = useGameCover(game);
@@ -590,14 +617,14 @@ export function GameQuick({ game, running, onPlay, games, onDetails }: { game: A
     await queryClient.invalidateQueries({ queryKey: ["arcade-games"] });
     await queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY });
   };
+  const chooseIcon = async () => {
+    if (await chooseGameIcon(game)) await refresh();
+  };
   return (
     <>
-      <button type="button" className="arcade-play-bar" disabled={running} aria-label={`Play ${game.title}`} onClick={onPlay} data-no-drag>
-        <Play size={15} fill="currentColor" /> {running ? "Playing" : "Play"}
-      </button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="arcade-quick-button" aria-label={`More for ${game.title}`} title="More" data-no-drag>
+          <button type="button" className={className} aria-label={`More for ${game.title}`} title="More" data-no-drag data-quick-more>
             <Ellipsis size={16} strokeWidth={2.6} />
           </button>
         </DropdownMenu.Trigger>
@@ -645,6 +672,21 @@ export function GameQuick({ game, running, onPlay, games, onDetails }: { game: A
               <DropdownMenu.Portal>
                 <DropdownMenu.SubContent className="menu" sideOffset={6}>
                   {cover.items}
+                </DropdownMenu.SubContent>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Sub>
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger className="menu-item">
+                <Shapes size={16} /> Icon <ChevronRight size={14} className="menu-sub-arrow" />
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.SubContent className="menu" sideOffset={6}>
+                  <DropdownMenu.Item className="menu-item" onSelect={() => void chooseIcon()}>
+                    <ImagePlus size={17} /> Choose an icon…
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item className="menu-item" disabled={!game.hasIcon} onSelect={() => void api.arcadeSetIcon(game.id, null).then(refresh)}>
+                    <RotateCcw size={17} /> Default icon
+                  </DropdownMenu.Item>
                 </DropdownMenu.SubContent>
               </DropdownMenu.Portal>
             </DropdownMenu.Sub>

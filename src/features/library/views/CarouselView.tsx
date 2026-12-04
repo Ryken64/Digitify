@@ -12,6 +12,7 @@ import { caseBand } from "../../../components/MediaCard";
 import { CollectionCarouselItem } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
+import { ItemQuickMenu } from "../../../components/ItemQuick";
 import { useSize, type ViewProps, vt, useAspects } from "./shared";
 
 /** Covers in a 3D row: the one in front is big, its neighbours turn away. Arrow keys, the wheel,
@@ -220,6 +221,8 @@ export function CarouselCover({ item, index, front, shape, style, onPick }: { it
       <FilmTag item={item} />
       {!item.online && <FormatTag item={item} />}
       {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}
+      {/* The front cover's ⋯, as on a cover in Grid (D-207); not while selecting. */}
+      {front && !selecting && <ItemQuickMenu item={item} />}
       {selecting && (
         <span className={`card-check${checked ? " on" : ""}`} aria-hidden>
           {checked && <Check size={15} strokeWidth={3.2} />}

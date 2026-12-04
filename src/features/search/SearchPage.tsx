@@ -4,7 +4,7 @@ import { BackButton } from "../../components/BackButton";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CircleAlert, Joystick, LibraryBig, LoaderCircle, Search, X } from "lucide-react";
 import { api } from "../../lib/api";
-import { useCoverShape, usePreferences } from "../../lib/preferences";
+import { useCoverShape, usePreferences, cardSizeOf } from "../../lib/preferences";
 import { useLibraryVersion } from "../../lib/queries";
 import { MediaCard } from "../../components/MediaCard";
 import { matchingGames, useArcade, useLaunch } from "../arcade/shared";
@@ -44,7 +44,8 @@ export function SearchPage() {
   const { games, status, starting } = useArcade();
   const found = useMemo(() => matchingGames(games.data, query), [games.data, query]);
   const { launch, error, clearError } = useLaunch();
-  const artHeight = Math.round(preferences.cardSize * 1.5);
+  // As big as Everything's (D-198).
+  const artHeight = Math.round(cardSizeOf(preferences, "all") * 1.5);
 
   // More media as the end of the list comes into sight.
   const more = useRef<HTMLDivElement>(null);

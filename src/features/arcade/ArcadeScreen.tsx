@@ -107,7 +107,7 @@ export function ArcadeScreen({ scope }: { scope?: string }) {
       {inCollections && !open ? null : games.data && shown.length === 0 ? (
         <div className="bp-empty">
           <Joystick size={48} />
-          <p>{games.data.length === 0 ? "No games yet. Set up Arcade from the regular app: Arcade › Emulators & folders." : open ? "No games in this collection." : "No games for this console."}</p>
+          <p>{games.data.length === 0 ? "No games yet. Set up Arcade from the regular app: Arcade › Configuration." : open ? "No games in this collection." : "No games for this console."}</p>
         </div>
       ) : (
         // A new console pops its games in, like the library's items (D-041).

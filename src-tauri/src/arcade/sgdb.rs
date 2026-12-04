@@ -49,7 +49,11 @@ pub fn search(key: &str, title: &str) -> Vec<(i64, String)> {
 }
 
 fn grids(key: &str, path: &str, limit: usize) -> Vec<String> {
-    get(key, &format!("{path}?dimensions={DIMENSIONS}&types=static&nsfw=false&humor=false"))
+    grids_sized(key, path, DIMENSIONS, limit)
+}
+
+fn grids_sized(key: &str, path: &str, dimensions: &str, limit: usize) -> Vec<String> {
+    get(key, &format!("{path}?dimensions={dimensions}&types=static&nsfw=false&humor=false"))
         .and_then(|json| json.get("data")?.as_array().cloned())
         .unwrap_or_default()
         .iter()
@@ -72,12 +76,13 @@ pub fn steam_grids(key: &str, app: &str, limit: usize) -> Vec<String> {
 }
 
 /// The first box art found for a name (Find missing covers, a new game): the game whose name
-/// matches best.
-pub fn first_for(key: &str, title: &str) -> Option<String> {
+/// matches best. `steam_shape` (D-198): Steam's 600 × 900 first, then the others.
+pub fn first_for(key: &str, title: &str, steam_shape: bool) -> Option<String> {
     let wanted = simple(&search_name(title));
     let found = search(key, title);
     let game = found.iter().find(|(_, name)| simple(name) == wanted).or(found.first())?;
-    game_grids(key, game.0, 1).into_iter().next()
+    let path = format!("/grids/game/{}", game.0);
+    steam_shape.then(|| grids_sized(key, &path, "600x900", 1).into_iter().next()).flatten().or_else(|| grids(key, &path, 1).into_iter().next())
 }
 
 fn simple(s: &str) -> String {

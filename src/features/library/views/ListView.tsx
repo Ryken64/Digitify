@@ -10,6 +10,7 @@ import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { CollectionRowItem } from "../../../components/CollectionCard";
 import { sourceProps } from "../../../components/SourceTag";
+import { ItemQuickMenu } from "../../../components/ItemQuick";
 import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
 
 export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
@@ -28,6 +29,7 @@ export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
         <span>Year</span>
         <span>Copies</span>
         <span>Category</span>
+        <span />
       </div>
       <div ref={scroll} className="view-scroll">
         <div className="view-canvas" style={{ height: virtualizer.getTotalSize() }}>
@@ -84,6 +86,8 @@ export function ListRow({ item, index, top }: { item: ItemCard; index: number; t
                 <span className="cell" style={{ textTransform: "capitalize" }}>
                   {item.category}
                 </span>
+                {/* Its ⋯, as on a cover in Grid (D-207); not while selecting. */}
+                <span className="row-quick">{!selecting && <ItemQuickMenu item={item} />}</span>
               </Link>
   );
 }

@@ -52,6 +52,15 @@ pub fn spawn_maintenance(app: AppHandle) {
             Ok(removed) => log::info!("removed {removed} old video previews"),
             Err(e) => log::warn!("video preview clean-up failed: {e}"),
         }
+        // Copies that were in use last time take their titles now (D-195).
+        match crate::copies::follow_all(&library) {
+            Ok(report) if report.renamed > 0 => {
+                log::info!("{} copies renamed after their titles", report.renamed);
+                let _ = app.emit("library-changed", ());
+            }
+            Ok(_) => {}
+            Err(e) => log::warn!("naming copies failed: {e}"),
+        }
         match pdf_details(&library) {
             Ok(0) => {}
             Ok(updated) => {

@@ -5,7 +5,7 @@ import { DEFAULT_VIEW, PictureAdjuster, viewStyle } from "../profile/Picture";
 import { useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Eye, EyeOff, FilePlus, FolderPlus, FolderSearch, GripVertical, LayoutDashboard, LibraryBig, Moon, Music, Plus, RotateCcw, Sun, TriangleAlert, Volume2, VolumeOff, Joystick, Award, ImagePlus, Move, Gamepad2, Disc3, LayoutGrid, ListVideo, Heart, Clapperboard, BookOpen, CirclePlus, History, ChartColumn, ChevronDown, Trash2 } from "lucide-react";
-import { api, artworkUrl, errorText, type Category, type ArcadeGame, type ItemCard, type TileCover, pictureUrl } from "../../lib/api";
+import { api, artworkUrl, errorText, type Category, type ArcadeGame, type ItemCard, type TileCover } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useImporter } from "../../lib/importer";
 import { arrayMove, useReorder } from "../../lib/reorder";
@@ -604,10 +604,10 @@ export function HomePage() {
   };
   const order = preferences.home.order;
 
-  // A photo picked in the image viewer shows behind Home (D-033), fading into the page.
-  const wallpaper = preferences.homeWallpaper != null ? { backgroundImage: `var(--wallpaper-fade), url("${pictureUrl(preferences.homeWallpaper)}")` } : undefined;
+  // A photo picked in the image viewer shows behind the whole app now (Digitify's background, D-198),
+  // not only behind Home (D-033); Customize Home still takes it away.
   return (
-    <div className={`page${wallpaper ? " with-wallpaper" : ""}`} style={wallpaper}>
+    <div className="page">
       <div className="greeting">
         <div>
           <h1 className="display">{greeting()}</h1>
@@ -616,7 +616,7 @@ export function HomePage() {
         <div className="greeting-actions">
           {editing && preferences.homeWallpaper != null && (
             <button type="button" className="btn" onClick={() => update({ homeWallpaper: null })}>
-              Remove background
+              Remove Digitify's background
             </button>
           )}
           {/* Achievements first (D-100), then Customize Home. */}

@@ -1724,12 +1724,18 @@ html.bp-mode .pv-side {
   font-size: 16px;
   font-weight: 800;
 }
+/* As Big Picture's rows (D-197): room on every side for a selected game's ring, glow, lift and
+   shadow, which the scrolling shelf cut; the negative margins keep the games where they were. */
 .bp-profile-shelf {
   display: flex;
   align-items: flex-end;
   gap: 26px;
-  padding: 10px 6px 16px;
   overflow-x: auto;
+  padding: 30px 44px 46px;
+  margin: -30px -44px -38px;
+  scroll-padding-inline: 44px;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
 }
 .bp-profile-medals {
   display: flex;

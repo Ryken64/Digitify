@@ -23,10 +23,18 @@ export function ArcadeSession() {
   const { preferences } = usePreferences();
   const downloadCovers = useRef(preferences.arcade.downloadCovers);
   downloadCovers.current = preferences.arcade.downloadCovers;
+  // Steam's and Epic Games' covers kept as their launchers show them (D-198): when Digitify opens,
+  // and after a store's games change.
+  const followLaunchers = useRef(preferences.arcade.followLauncherCovers);
+  followLaunchers.current = preferences.arcade.followLauncherCovers;
+  useEffect(() => {
+    if (followLaunchers.current) void api.arcadeFollowLauncherCovers(downloadCovers.current).catch(() => {});
+  }, []);
   useEffect(() => {
     const off = listen("arcade-stores-changed", () => {
       void api
         .arcadeScan(downloadCovers.current)
+        .then(() => (followLaunchers.current ? api.arcadeFollowLauncherCovers(downloadCovers.current).catch(() => 0) : 0))
         .then(() => {
           void queryClient.invalidateQueries({ queryKey: ["arcade-games"] });
           void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });

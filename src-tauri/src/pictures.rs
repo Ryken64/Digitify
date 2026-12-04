@@ -244,31 +244,6 @@ pub async fn picture_set_view(state: State<'_, AppState>, id: i64, view: View) -
     .await
 }
 
-/// Uses an item's cover as its collection's (an album's) cover; `None` goes back to the collage.
-#[tauri::command]
-pub async fn collection_set_cover(state: State<'_, AppState>, id: i64, item: Option<i64>) -> AppResult<()> {
-    with_library(&state, move |library| {
-        library.db.with(|conn| {
-            let key: Option<String> = match item {
-                Some(item) => Some(
-                    conn.query_row("SELECT cover_key FROM items WHERE id = ?1", [item], |row| row.get::<_, Option<String>>(0))?
-                        .ok_or_else(|| AppError::msg("that item has no cover"))?,
-                ),
-                None => None,
-            };
-            let changed = conn.execute(
-                "UPDATE collections SET cover_key = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
-                params![id, key],
-            )?;
-            if changed == 0 {
-                return Err(AppError::msg("that collection no longer exists"));
-            }
-            Ok(())
-        })
-    })
-    .await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

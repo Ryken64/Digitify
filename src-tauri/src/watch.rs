@@ -141,7 +141,7 @@ pub(crate) fn video_file(library: &Library, conn: &Connection, item: i64, part: 
     Ok(path)
 }
 
-fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppResult<(WatchTarget, PathBuf)> {
+pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppResult<(WatchTarget, PathBuf)> {
     library.db.with(|conn| {
         let title: String = conn
             .query_row("SELECT title FROM items WHERE id = ?1", [item], |row| row.get(0))

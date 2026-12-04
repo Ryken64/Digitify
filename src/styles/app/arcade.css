@@ -79,6 +79,13 @@
   flex: 1;
   min-height: 0;
   display: flex;
+}
+/* The games' side, beside the list (D-199). */
+.arcade-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   flex-direction: column;
 }
 .arcade-chrome {
@@ -88,8 +95,17 @@
 .arcade-chrome > .arcade-toolbar {
   margin: 0 0 6px;
 }
-.arcade-view > .arcade-page {
+.arcade-main > .arcade-page {
   padding-top: 10px;
+}
+/* Beside the list the games come nearer to it. */
+.arcade-view.with-list .arcade-chrome,
+.arcade-view.with-rail .arcade-chrome {
+  padding-left: 28px;
+}
+.arcade-view.with-list .arcade-main > .arcade-page,
+.arcade-view.with-rail .arcade-main > .arcade-page {
+  padding-left: 28px;
 }
 .arcade-head.arriving,
 .arcade-chrome > .arcade-toolbar.arriving {
@@ -282,7 +298,7 @@
   max-width: 640px;
   color: var(--muted);
 }
-/* Emulators & folders opens and closes (D-178): it unfolds and fades in, and folds away again. */
+/* Configuration opens and closes (D-178): it unfolds and fades in, and folds away again. */
 .arcade-setup-wrap {
   display: grid;
   grid-template-rows: 1fr;
@@ -296,6 +312,30 @@
   min-height: 0;
   overflow: clip;
   overflow-clip-margin: 10px;
+}
+/* Up with the views (D-197): Configuration's box stays where it is, at most about half the window,
+   its tabs at its top; what doesn't fit of a tab scrolls inside the box, under them, and the games
+   scroll under the box. Room inside the scroll for focus rings, kept clear of its edge. */
+.arcade-chrome .arcade-setup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(52vh, 640px);
+  margin-bottom: 10px;
+}
+.arcade-chrome .arcade-setup-tabs {
+  flex: none;
+  align-self: flex-start;
+}
+.arcade-chrome .arcade-setup > .notice {
+  flex: none;
+}
+.arcade-chrome .arcade-setup-pane {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: -6px -10px;
+  padding: 6px 10px;
 }
 @keyframes arcade-setup-open {
   from {
@@ -404,61 +444,120 @@
   color: var(--muted);
   font-weight: 600;
 }
+/* A game's details (D-199): a window in the middle, as a game's page in Epic Games' library: its
+   cover, name and Play over its own cover blurred, and what's known of it under them. */
 .arcade-panel-scrim {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(5, 8, 12, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 84px 32px 28px;
+  background: rgba(5, 8, 12, 0.55);
+  backdrop-filter: blur(3px);
   animation: fade-in 160ms var(--ease);
 }
 .arcade-panel {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(380px, calc(100% - 24px));
+  width: min(980px, 100%);
+  max-height: 100%;
   overflow: auto;
-  padding: 22px;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--panel);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-  animation: arcade-slide 220ms var(--ease);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  outline: none;
+  animation: arcade-pop 220ms var(--ease);
 }
-@keyframes arcade-slide {
+@keyframes arcade-pop {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateY(14px) scale(0.98);
   }
 }
 .arcade-panel-close {
   position: absolute;
   top: 14px;
   right: 14px;
-  z-index: 1;
+  z-index: 2;
 }
-/* The cover whole (D-156): never squeezed by a long panel (it scrolls instead), and narrower
-   rather than cut when its shape would make it taller than 340 px. */
+.arcade-panel-hero {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  padding: 30px 32px 26px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #ffffff;
+}
+.arcade-panel-backdrop {
+  position: absolute;
+  inset: -40px;
+  z-index: -2;
+  filter: blur(36px) saturate(1.25) brightness(0.75);
+}
+.arcade-panel-backdrop > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.arcade-panel-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arcade-panel-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(8, 10, 14, 0.12) 0%, rgba(8, 10, 14, 0.5) 65%, rgba(8, 10, 14, 0.72) 100%);
+}
+/* The cover whole (D-156), never taller than 320 px: narrower rather than cut. */
 .arcade-panel-art {
   flex: none;
-  width: min(100%, 240px, calc(340px * var(--aspect, 0.667)));
-  align-self: center;
+  width: min(230px, calc(320px * var(--aspect, 0.667)));
   overflow: hidden;
   border-radius: 14px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.arcade-panel-head {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 36px;
 }
 .arcade-panel h2 {
-  font-size: 22px;
+  font-size: 30px;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.15;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+.arcade-panel-hero .icon-btn {
+  color: rgba(255, 255, 255, 0.85);
 }
 .arcade-panel-sub {
-  margin-top: -6px;
-  color: var(--muted);
+  margin: -4px 0 4px;
+  color: rgba(255, 255, 255, 0.82);
   font-weight: 700;
+}
+.arcade-panel-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.arcade-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 32px 26px;
 }
 /* A note under Play (Minecraft: Java Edition, D-155). */
 .arcade-panel-note {
@@ -484,13 +583,18 @@
 }
 .arcade-panel-play {
   justify-content: center;
-  height: 46px;
-  font-size: 16px;
+  min-width: 180px;
+  height: 48px;
+  font-size: 17px;
 }
 .arcade-panel-facts {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px 28px;
   margin: 0;
+}
+.arcade-panel-facts > .wide {
+  grid-column: 1 / -1;
 }
 .arcade-panel-facts dt {
   display: flex;
@@ -650,6 +754,26 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.arcade-panel-remove {
+  margin-left: auto;
+}
+/* A narrow window: the cover over the name. */
+@media (max-width: 760px) {
+  .arcade-panel-hero {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .arcade-panel-head {
+    padding-right: 0;
+    align-items: center;
+  }
+  .arcade-panel-main {
+    justify-content: center;
+  }
 }
 :root[data-motion="off"] .arcade-tile-art,
 :root[data-motion="off"] .arcade-panel,
@@ -784,11 +908,51 @@
   font-weight: 800;
   color: var(--muted);
 }
-.arcade-size input {
-  width: 110px;
+.arcade-size .size-slider {
+  width: 124px;
+}
+/* The Size slider (D-198): a mark on its track for each size it stops at, lit up to the one chosen. */
+.size-slider {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.size-slider input {
+  width: 100%;
+  /* No margin of its own (Chromium gives ranges 2px), so the marks sit under the thumb's centre at
+     every stop (D-203). */
+  margin: 0;
+}
+.size-slider-marks {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 50%;
+  display: flex;
+  justify-content: space-between;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.size-slider-marks i {
+  width: 4px;
+  height: 4px;
+  margin: 0 -2px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.size-slider-marks i.on {
+  background: rgba(255, 255, 255, 0.85);
+}
+/* The mark under the thumb doesn't show through it. */
+.size-slider-marks i.at {
+  visibility: hidden;
 }
 .arcade-running.starting {
   border-style: dashed;
+}
+/* Up with the title and the views (D-204): the games scroll under it. */
+.arcade-chrome > .arcade-running {
+  margin: 4px 0 8px;
 }
 .arcade-badge[data-store="steam"] {
   background: rgba(23, 26, 33, 0.9);
@@ -1069,9 +1233,12 @@
   line-height: 1.25;
 }
 .arcade-console-card-name strong {
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.arcade-console-card-plays .marquee {
+  display: block;
+  max-width: 100%;
 }
 .arcade-console-card-name .muted {
   font-size: 12px;
@@ -1356,7 +1523,7 @@
 .marquee.on-hover.moving .marquee-inner {
   animation: none;
 }
-:is(.card, .arcade-tile, .bp-tile, .arcade-collection-card, .bp-collection, .track-row):is(:hover, :focus-visible, :focus-within, .bp-selected) .marquee.on-hover.moving .marquee-inner {
+:is(.card, .arcade-tile, .bp-tile, .arcade-collection-card, .bp-collection, .track-row, .arcade-console-cards > li):is(:hover, :focus-visible, :focus-within, .bp-selected) .marquee.on-hover.moving .marquee-inner {
   max-width: none;
   overflow: visible;
   animation: marquee var(--duration, 6s) linear infinite;
@@ -1444,4 +1611,408 @@
 }
 .program-text span {
   font-size: 12px;
+}
+
+/* D-199: Arcade's list of games at its left, as Steam's library has: Find games and Sort at its top,
+   the games under their consoles and launchers, each group folding; it's made wider or narrower by
+   its edge, and hides. */
+.arcade-list {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 0 0 14px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 45%, transparent);
+  animation: arcade-list-in 220ms var(--ease) both;
+}
+@keyframes arcade-list-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+:root[data-motion="off"] .arcade-list {
+  animation: none;
+}
+.arcade-list.resizing {
+  user-select: none;
+}
+/* Its top (D-204): three rows of one width and one height (36px), Find games beside Hide the list,
+   then Sort, then Surprise me and Select in two equal halves; a line under them. */
+.arcade-list-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-right: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.arcade-list-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+.arcade-list-search {
+  max-width: none;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+}
+.arcade-list-sort {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--field);
+  box-shadow: var(--inset-shadow);
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arcade-list-sort:focus-visible,
+.arcade-list-sort[data-state="open"] {
+  border-color: var(--accent-edge);
+  outline: none;
+}
+.arcade-list-sort-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Sort's menu (D-205): as wide as the field, its choices with room around them. */
+.arcade-sort-menu {
+  min-width: var(--radix-dropdown-menu-trigger-width);
+}
+.arcade-list-sort-arrow {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+.arcade-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 8px 4px 28px 0;
+}
+.arcade-list-group + .arcade-list-group {
+  margin-top: 6px;
+}
+.arcade-list-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.arcade-list-heading:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.arcade-list-chevron {
+  flex: none;
+  transition: transform 160ms var(--ease);
+}
+.arcade-list-heading[aria-expanded="true"] .arcade-list-chevron {
+  transform: rotate(90deg);
+}
+.arcade-list-logo {
+  flex: none;
+  fill: currentColor;
+}
+.arcade-list-heading-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.arcade-list-heading .count {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.arcade-list-group ul {
+  margin: 1px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.arcade-list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.arcade-list-row:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.arcade-list-row.checked {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.arcade-list-row.current {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.arcade-list-game {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.arcade-list-row.current .arcade-list-game {
+  font-weight: 800;
+}
+.arcade-list-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arcade-list-live {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30a46c;
+  box-shadow: 0 0 0 3px rgba(48, 164, 108, 0.25);
+}
+.arcade-list-game .card-check {
+  position: static;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-width: 1.5px;
+  border-color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+.arcade-list-game .card-check.on {
+  border-color: var(--accent);
+  background: var(--gel);
+}
+/* Play and ⋯ come on a game as the pointer or the keys reach it, or while its menu is open. */
+.arcade-list-actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  transform: translateY(-50%);
+}
+/* Only keys keep them on a game the pointer left (D-203): a click or a right-click doesn't. */
+.arcade-list-row:hover .arcade-list-actions,
+.arcade-list-row:has(:focus-visible) .arcade-list-actions,
+.arcade-list-actions:has([data-state="open"]) {
+  display: flex;
+}
+.arcade-list-row:hover .arcade-list-game,
+.arcade-list-row:has(:focus-visible) .arcade-list-game,
+.arcade-list-row:has([data-state="open"]) .arcade-list-game {
+  padding-right: 64px;
+}
+/* Its ⋯ open (a right-click too): the game stays lit while its menu shows. */
+.arcade-list-row:has([data-state="open"]) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.arcade-list-play,
+.arcade-list-more {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.arcade-list-more:hover,
+.arcade-list-more[data-state="open"] {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+/* Play as the boxes' and the details' Play (D-203): the accent's primary button. */
+.arcade-list-play.btn-primary {
+  border: 1px solid var(--accent-edge);
+  background: var(--gel);
+  color: var(--accent-ink);
+  box-shadow: 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.arcade-list-play.btn-primary:hover {
+  box-shadow: 0 0 0 3px var(--accent-ring), 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.arcade-list-play:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.arcade-list-empty {
+  margin: 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Its edge: dragged (or Left and Right on it) for its width; double-clicked, its usual width. */
+.arcade-list-edge {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  z-index: 3;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.arcade-list-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+.arcade-list-edge:hover::after,
+.arcade-list-edge:focus-visible::after,
+.arcade-list.resizing .arcade-list-edge::after {
+  background: var(--accent);
+}
+.arcade-list-edge:focus-visible {
+  outline: none;
+}
+/* Surprise me and Select under Sort (D-203); narrow, only their symbols. */
+.arcade-list {
+  container: arcade-list / inline-size;
+}
+.arcade-list-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.arcade-list-tools .btn {
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  gap: 6px;
+  padding: 0 10px;
+}
+.arcade-list-tools .btn > svg {
+  flex: none;
+}
+.arcade-list-tools .btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container arcade-list (max-width: 240px) {
+  .arcade-list-tools .btn > span {
+    display: none;
+  }
+}
+/* The list hidden (D-203): a strip, Show the list where Hide the list was. */
+.arcade-rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 52px;
+  padding: 16px 0 0;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 45%, transparent);
+  animation: arcade-list-in 220ms var(--ease) both;
+}
+:root[data-motion="off"] .arcade-rail {
+  animation: none;
+}
+.arcade-rail .arcade-list-toggle {
+  /* Level with Hide the list in the list's top row. */
+  margin: 0 0 8px;
+}
+.arcade-rail-line {
+  width: 22px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+.arcade-rail .icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A game's icon in the list (D-199): its own picture, or its console's symbol in its colour. */
+.game-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--muted);
+}
+.game-icon.tinted {
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
+  color: var(--tint);
+}
+.game-icon-mark {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.game-icon b {
+  font-size: 7.5px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.game-icon.picture {
+  border-radius: 4px;
+  background: none;
+}
+.game-icon.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

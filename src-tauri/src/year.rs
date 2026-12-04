@@ -367,6 +367,8 @@ pub struct Rated {
     pub cover_key: Option<String>,
     /// The item's category, or the game's console.
     pub place: String,
+    /// Its cover as framed (D-184), so the profile shows it as everywhere else (D-197).
+    pub cover_view: Option<crate::library::CoverView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -377,6 +379,8 @@ pub struct TopTrack {
     pub artist: Option<String>,
     pub cover_key: Option<String>,
     pub plays: i64,
+    /// Its cover as framed (D-184), as in Music's lists (D-197).
+    pub cover_view: Option<crate::library::CoverView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -392,15 +396,27 @@ pub struct ProfileExtras {
 pub fn profile_extras_of(conn: &Connection) -> AppResult<ProfileExtras> {
     let ratings = conn
         .prepare(
-            "SELECT 'item', i.id, i.title, i.rating, i.cover_key, c.name FROM items i JOIN categories c ON c.id = i.category_id WHERE i.rating IS NOT NULL              UNION ALL SELECT 'game', g.id, g.title, g.rating, g.cover_key, g.platform FROM arcade_games g WHERE g.rating IS NOT NULL AND g.hidden = 0              ORDER BY 4 DESC, 3 COLLATE NOCASE",
+            "SELECT 'item', i.id, i.title, i.rating, i.cover_key, c.name, json_extract(i.metadata, '$.coverView') FROM items i JOIN categories c ON c.id = i.category_id WHERE i.rating IS NOT NULL              UNION ALL SELECT 'game', g.id, g.title, g.rating, g.cover_key, g.platform, g.cover_view FROM arcade_games g WHERE g.rating IS NOT NULL AND g.hidden = 0              ORDER BY 4 DESC, 3 COLLATE NOCASE",
         )?
-        .query_map([], |row| Ok(Rated { kind: row.get(0)?, id: row.get(1)?, title: row.get(2)?, rating: row.get(3)?, cover_key: row.get(4)?, place: row.get(5)? }))?
+        .query_map([], |row| {
+            Ok(Rated {
+                kind: row.get(0)?,
+                id: row.get(1)?,
+                title: row.get(2)?,
+                rating: row.get(3)?,
+                cover_key: row.get(4)?,
+                place: row.get(5)?,
+                cover_view: crate::library::CoverView::from_json(row.get(6)?),
+            })
+        })?
         .collect::<Result<_, _>>()?;
     let top_tracks = conn
         .prepare(
-            "SELECT i.id, i.title, (SELECT pe.name FROM item_people ip JOIN people pe ON pe.id = ip.person_id WHERE ip.item_id = i.id ORDER BY ip.position LIMIT 1),                     i.cover_key, count(*) AS n              FROM plays pl JOIN parts p ON p.id = pl.part_id JOIN items i ON i.id = p.item_id GROUP BY i.id ORDER BY n DESC, i.title COLLATE NOCASE LIMIT 5",
+            "SELECT i.id, i.title, (SELECT pe.name FROM item_people ip JOIN people pe ON pe.id = ip.person_id WHERE ip.item_id = i.id ORDER BY ip.position LIMIT 1),                     i.cover_key, count(*) AS n, json_extract(i.metadata, '$.coverView')              FROM plays pl JOIN parts p ON p.id = pl.part_id JOIN items i ON i.id = p.item_id GROUP BY i.id ORDER BY n DESC, i.title COLLATE NOCASE LIMIT 5",
         )?
-        .query_map([], |row| Ok(TopTrack { id: row.get(0)?, title: row.get(1)?, artist: row.get(2)?, cover_key: row.get(3)?, plays: row.get(4)? }))?
+        .query_map([], |row| {
+            Ok(TopTrack { id: row.get(0)?, title: row.get(1)?, artist: row.get(2)?, cover_key: row.get(3)?, plays: row.get(4)?, cover_view: crate::library::CoverView::from_json(row.get(5)?) })
+        })?
         .collect::<Result<_, _>>()?;
     Ok(ProfileExtras { level: level(conn)?, ratings, top_tracks })
 }

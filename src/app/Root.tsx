@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DiscordPresence } from "../lib/discord";
 import { Outlet, useRouterState } from "@tanstack/react-router";
-import { api } from "../lib/api";
+import { api, pictureUrl } from "../lib/api";
 import { AmbientProvider } from "../lib/ambient/AmbientProvider";
 import { MusicProvider } from "../lib/music/MusicProvider";
 import { DiscsProvider } from "../lib/discs";
@@ -32,6 +32,7 @@ import { PerfWatch } from "../lib/perfWatch";
 import { CloseConfirm, WhatsNew, UpdateDialog } from "../features/app/AppDialogs";
 import { BigPictureCursor, BigPictureLauncher } from "../features/bigpicture/Launcher";
 import { blockHistoryKeys } from "../components/BackButton";
+import { watchCasting } from "../lib/cast";
 import { BusyIndicator } from "./BusyIndicator";
 
 /** Colors per section (D-054): tells the preferences which section is on screen. */
@@ -57,15 +58,24 @@ export function Root() {
   const [builderCategory, setBuilderCategory] = useState<string | null>(null);
   const [importUrlCategory, setImportUrlCategory] = useState<string | null>(null);
   useLibraryEvents();
+  // What's cast to a Chromecast, followed from every screen (D-202).
+  useEffect(() => watchCasting(), []);
   // A page's Back is the one way back (D-138): no mouse side buttons or Alt+←/→.
   useEffect(() => blockHistoryKeys(), []);
   // No right-click menu (D-185) unless a part of the app gives one of its own, or in a text field
-  // (copy and paste).
+  // (copy and paste). On something with a ⋯ (a cover, a game, a collection, a song's row), a right
+  // click opens that ⋯ (D-197).
   useEffect(() => {
     const block = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, [contenteditable='true'], [data-context-menu]")) return;
       event.preventDefault();
+      const more = quickMenuFor(target);
+      if (more) {
+        // Radix's menus open as their button is pressed, not on a click.
+        more.focus({ preventScroll: true });
+        more.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse", isPrimary: true }));
+      }
     };
     window.addEventListener("contextmenu", block);
     return () => window.removeEventListener("contextmenu", block);
@@ -111,6 +121,7 @@ export function Root() {
             <BuilderContext.Provider value={setBuilderCategory}>
             <ImportUrlContext.Provider value={setImportUrlCategory}>
               <div className="app">
+                {libraryOpen && <AppWallpaper />}
                 <TitleBar searchEnabled={libraryOpen} />
                 {libraryOpen ? (
                   <main className="app-main">
@@ -147,4 +158,28 @@ export function Root() {
       </AmbientProvider>
     </PreferencesProvider>
   );
+}
+
+/** The ⋯ buttons of covers, games, collections and songs' rows (D-185, D-197). */
+const QUICK_MORE = ".item-quick-button, .arcade-quick-button, [data-quick-more]";
+
+/**
+ * The ⋯ of the thing right-clicked (D-197): the nearest enclosing element holding exactly one ⋯,
+ * so a click in a grid's gap opens none. None while selecting, when the ⋯ is hidden.
+ */
+function quickMenuFor(target: Element | null): HTMLElement | null {
+  for (let node = target, depth = 0; node && node !== document.body && depth < 10; node = node.parentElement, depth++) {
+    const found = node.matches(QUICK_MORE) ? [node] : [...node.querySelectorAll(QUICK_MORE)];
+    if (found.length > 1) return null;
+    const [more] = found;
+    if (more instanceof HTMLElement) return more.offsetParent !== null && getComputedStyle(more).visibility !== "hidden" ? more : null;
+  }
+  return null;
+}
+
+/** Digitify's background (D-198): the photo picked in the image viewer, behind the whole app. */
+function AppWallpaper() {
+  const { preferences } = usePreferences();
+  if (preferences.homeWallpaper == null) return null;
+  return <div className="app-wallpaper" aria-hidden style={{ backgroundImage: `var(--wallpaper-fade), url("${pictureUrl(preferences.homeWallpaper)}")` }} />;
 }

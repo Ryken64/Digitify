@@ -484,7 +484,7 @@ function ProfileExtrasSections() {
                 <li key={t.id}>
                   <span className="profile-track-rank">{i + 1}</span>
                   <span className="profile-track-art">
-                    <Cover item={{ title: t.title, coverKey: t.coverKey, handler: "audio" }} iconOnly />
+                    <Cover item={{ title: t.title, coverKey: t.coverKey, coverView: t.coverView, handler: "audio" }} iconOnly />
                   </span>
                   <span className="profile-track-text">
                     <Link to="/item/$id" params={{ id: String(t.id) }}>
@@ -516,7 +516,7 @@ function ProfileExtrasSections() {
               <li key={`${r.kind}-${r.id}`}>
                 <Link to={r.kind === "game" ? "/arcade" : "/item/$id"} params={r.kind === "game" ? undefined : { id: String(r.id) }} search={r.kind === "game" ? { game: r.id } : undefined} className="profile-rating">
                   <span className="profile-rating-art">
-                    <Cover item={{ title: r.title, coverKey: r.coverKey, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />
+                    <Cover item={{ title: r.title, coverKey: r.coverKey, coverView: r.coverView, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />
                   </span>
                   <span className="profile-rating-text">
                     <Marquee hover text={r.title} />

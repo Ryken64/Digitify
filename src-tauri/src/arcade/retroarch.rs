@@ -80,6 +80,8 @@ pub fn platform_of(system: &str) -> &'static str {
         "Sega - Mega Drive - Genesis" | "Sega - 32X" => "genesis",
         "Sega - Mega-CD - Sega CD" => "segacd",
         "Sega - Game Gear" => "gamegear",
+        "Sega - SG-1000" => "sg1000",
+        "Sega - PICO" => "pico",
         "Sega - Saturn" => "saturn",
         "Sega - Dreamcast" => "dreamcast",
         "Sony - PlayStation" => "ps1",

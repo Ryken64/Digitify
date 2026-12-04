@@ -33,11 +33,22 @@ const html = template
   .replaceAll("{{VERSION}}", version)
   .replaceAll("{{EDITION}}", edition)
   .replaceAll("{{DATE}}", date);
+// {{PAGE:id}} → the number of the page (its section) that holds id="id", for the contents (D-205).
+const pages = html.split('<section class="page');
+const pageOf = (id) => pages.findIndex((chunk, index) => index > 0 && chunk.includes(`id="${id}"`));
+const book = html.replace(/\{\{PAGE:([a-z0-9-]+)\}\}/g, (_, id) => {
+  const page = pageOf(id);
+  if (page < 1) {
+    console.error(`The contents point to "${id}", which no page has.`);
+    process.exit(1);
+  }
+  return String(page);
+});
 
 const work = join(root, "target-manual");
 mkdirSync(work, { recursive: true });
 const page = join(work, "manual.html");
-writeFileSync(page, html);
+writeFileSync(page, book);
 
 const browsers =
   process.platform === "win32"
@@ -50,6 +61,21 @@ const browsers =
 const browser = browsers.find((path) => existsSync(path));
 if (!browser) {
   console.error("No Edge, Chrome or Chromium found to print the manual with.");
+  process.exit(1);
+}
+// Every page is a fixed A5 sheet (D-205): one too full would lose its end, so the build stops and says which.
+const check = join(work, "check.html");
+writeFileSync(
+  check,
+  book.replace(
+    "</body>",
+    `<script>document.fonts.ready.then(() => { const full = [...document.querySelectorAll("section.page")].map((page, index) => { const over = Math.max(page.scrollHeight - page.clientHeight, page.scrollWidth - page.clientWidth); return over > 1 ? "page " + (index + 1) + " by " + Math.ceil(over / 3.78) + " mm" : ""; }).filter(Boolean); document.body.setAttribute("data-full", full.join("; ") || "none"); });</script></body>`,
+  ),
+);
+const dom = execFileSync(browser, ["--headless=new", "--disable-gpu", "--virtual-time-budget=4000", `--user-data-dir=${join(work, "profile")}`, "--dump-dom", pathToFileURL(check).href], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const full = /data-full="([^"]*)"/.exec(dom)?.[1];
+if (full !== "none") {
+  console.error(full ? `Too much on a page, which would be cut: ${full}.` : "Couldn't check the manual's pages.");
   process.exit(1);
 }
 const out = join(root, "src-tauri/resources/manual/Digitify-Manual.pdf");
@@ -69,7 +95,7 @@ const written = async (file, what) => {
   console.error(`Edge didn't write the manual's ${what} (${file}). Close any headless Edge left running and try again.`);
   process.exit(1);
 };
-execFileSync(browser, ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--virtual-time-budget=4000", `--user-data-dir=${join(work, "profile")}`, `--print-to-pdf=${out}`, pathToFileURL(page).href], { stdio: "inherit" });
+execFileSync(browser, ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--generate-pdf-document-outline", "--virtual-time-budget=4000", `--user-data-dir=${join(work, "profile")}`, `--print-to-pdf=${out}`, pathToFileURL(page).href], { stdio: "inherit" });
 await written(out, "PDF");
 // Its own cover (D-150): book-shaped, 1200 × 1800, so Books shows it whole.
 const coverPage = join(work, "cover.html");

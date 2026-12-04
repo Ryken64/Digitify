@@ -1,4 +1,5 @@
 import { DEFAULT_CONTROLLER, type ControllerSettings } from "./gamepad";
+import { setSteamShape } from "./gameShape";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ARCADE_CONSOLES, type ArcadeConsole, type ArcadeEmulator, type ArcadeStore, type CoverShape, type DownloadQuality, type ImportMode, type MusicSource, type Ownership, type SortKey } from "./api";
 import { accentVariables } from "./color";
@@ -93,8 +94,8 @@ export interface MusicPreferences {
   /** 0–100. */
   volume: number;
   muted: boolean;
-  /** Digitify's own "Morning Lounge", or music the user picked. */
-  source: "lounge" | "custom";
+  /** Digitify's own "Morning Lounge", music the user picked, or none on the main menu (D-208). */
+  source: "lounge" | "custom" | "off";
   sources: MusicSource[];
   shuffle: boolean;
   pauseWhenMinimized: boolean;
@@ -108,8 +109,8 @@ export interface MusicPreferences {
 
 /** What a menu other than the main one plays (D-174). */
 export interface MenuMusic {
-  /** Its own Digitify theme, whatever the main menu plays, or the user's own songs. */
-  source: "original" | "main" | "custom";
+  /** Its own Digitify theme, whatever the main menu plays, the user's own songs, or none (D-208). */
+  source: "original" | "main" | "custom" | "off";
   sources: MusicSource[];
   shuffle: boolean;
 }
@@ -201,8 +202,13 @@ export interface Preferences {
   autoBackup: { every: "off" | "daily" | "weekly" | "monthly"; folder: string | null; keep: number };
   /** A color of its own for each section (D-054), off by default; Breeze only. */
   sectionColors: { enabled: boolean; colors: Record<string, string> };
-  /** Cover width in the grid and shelf views, in pixels. */
+  /** Cover width in the grid and shelf views, in pixels: every category's with `sameCardSize`, else
+   *  a category's until it has its own. */
   cardSize: number;
+  /** Each Library category's own cover size (D-198), by its key ("all" for Everything, "favorites"). */
+  cardSizes: Record<string, number>;
+  /** One cover size in every category (Settings › Library), as before D-198. */
+  sameCardSize: boolean;
   /** Arcade's own cover size (D-183), apart from the Library's. */
   arcadeCardSize: number;
   /** Last layout used per view (all, favorites, a category key, search), or for every view under "*". */
@@ -239,7 +245,8 @@ export interface Preferences {
   shortcuts: ShortcutMap;
   /** Home's sections: their order, and the ones hidden. */
   home: HomeLayout;
-  /** A photo shown behind Home (D-033), by item id; none for the plain page. */
+  /** Digitify's background (D-198, Home's until then, D-033): a photo behind the whole app but Big
+   *  Picture, the readers and the players, by item id; none for the plain page. */
   homeWallpaper: number | null;
   /** Seconds each photo stays up in the image viewer's slideshow. */
   slideshowSeconds: number;
@@ -249,7 +256,12 @@ export interface Preferences {
 
 /** Arcade's views (D-038): everything, PC or ROM games, one store, one console (Favorites is a
  *  collection since D-149). "others": PC games added by hand (D-115), from no store. */
-export type ArcadeFilter = "all" | "all-pc" | "all-roms" | ArcadeStore | "others" | ArcadeConsole;
+export type ArcadeFilter = "all" | "all-pc" | "all-roms" | ArcadeStore | "others" | ArcadeConsole | ArcadeMakerView;
+
+/** A maker's consoles all at once (D-205), from the top of that maker's menu: not a view of its own
+ *  in Settings' order, only chosen from the menu. */
+export const ARCADE_MAKER_VIEWS = ["maker-nintendo", "maker-playstation", "maker-sega", "maker-xbox", "maker-more"] as const;
+export type ArcadeMakerView = (typeof ARCADE_MAKER_VIEWS)[number];
 
 /** Their default order: All games first (D-169), then PC games and ROM games, the stores, the consoles. */
 // Favorites is a collection now (D-149), not a view.
@@ -257,14 +269,19 @@ export type ArcadeFilter = "all" | "all-pc" | "all-roms" | ArcadeStore | "others
 export const CONSOLES_NEWEST_FIRST: ArcadeConsole[] = [
   "switch", "wiiu", "3ds", "wii", "ds", "gamecube", "gba", "gbc", "n64", "snes", "gb", "nes",
   "ps3", "psp", "ps2", "ps1",
-  "dreamcast", "saturn", "segacd", "gamegear", "genesis", "sms",
+  "dreamcast", "saturn", "pico", "segacd", "gamegear", "genesis", "sms", "sg1000",
   "x360", "ogxbox",
-  "pce", "arcade", "atari2600", "other",
+  "pce", "copera", "arcade", "atari2600", "other",
 ];
 export const ARCADE_FILTER_ORDER: ArcadeFilter[] = ["all", "all-pc", "all-roms", "steam", "epic", "xbox", "minecraft", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon", "itch", "heroic", "lutris", "others", ...CONSOLES_NEWEST_FIRST];
 
 export interface ArcadePreferences {
   downloadCovers: boolean;
+  /** Every game's box in Steam's shape, 600 × 900 (D-198): Epic's covers fill it (D-206), one of
+   *  another shape shows whole, with blurred edges; the searches for covers look for that shape first. */
+  steamCovers: boolean;
+  /** Steam's and Epic Games' games showing their launcher's cover take its new one (D-198). */
+  followLauncherCovers: boolean;
   /** The emulator chosen for each console (Emulators & folders › Consoles, D-111); a console not
    *  here plays in the first emulator found in Arcade's order. */
   playsIn: Partial<Record<ArcadeConsole, ArcadeEmulator>>;
@@ -286,7 +303,12 @@ export interface ArcadePreferences {
   showEmptyViews: boolean;
   /** Steam's hours kept up to date by themselves (D-183), instead of only when asked. */
   steamHoursAuto: boolean;
+  /** The list of games at Arcade's left (D-199): shown or hidden, its width, and the platforms folded in it. */
+  list: { open: boolean; width: number; collapsed: string[] };
 }
+
+/** How narrow and how wide Arcade's list can be made (D-199). */
+export const ARCADE_LIST_WIDTHS = { min: 200, max: 460, start: 270 };
 
 /** The page color under each look and palette, for accent text contrast. */
 const PAGE_BACKGROUNDS: Record<Palette | Exclude<Look, "breeze">, { light: string; dark: string }> = {
@@ -371,6 +393,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sectionColors: { enabled: false, colors: { ...SECTION_COLORS } },
   autoBackup: { every: "off", folder: null, keep: 8 },
   cardSize: 160,
+  cardSizes: {},
+  sameCardSize: false,
   arcadeCardSize: 160,
   layouts: {},
   syncViews: true,
@@ -395,6 +419,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   slideshowSeconds: 5,
   arcade: {
     downloadCovers: true,
+    steamCovers: false,
+    followLauncherCovers: false,
     badge: "full",
     playsIn: {},
     platform: "all",
@@ -405,6 +431,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     sort: "title",
     showEmptyViews: false,
     steamHoursAuto: true,
+    list: { open: true, width: ARCADE_LIST_WIDTHS.start, collapsed: [] },
   },
 };
 
@@ -432,7 +459,7 @@ function sanitizeMusic(raw: unknown): MusicPreferences {
     enabled: pick("enabled", isBoolean),
     volume: Math.round(pick("volume", (v) => typeof v === "number" && v >= 0 && v <= 100)),
     muted: pick("muted", isBoolean),
-    source: pick("source", (v) => v === "lounge" || v === "custom"),
+    source: pick("source", (v) => v === "lounge" || v === "custom" || v === "off"),
     sources: pick("sources", Array.isArray).filter(isMusicSource),
     shuffle: pick("shuffle", isBoolean),
     pauseWhenMinimized: pick("pauseWhenMinimized", isBoolean),
@@ -445,7 +472,7 @@ function sanitizeMusic(raw: unknown): MusicPreferences {
 function sanitizeMenuMusic(raw: unknown): MenuMusic {
   const pick = picker(raw, DEFAULT_MENU_MUSIC);
   return {
-    source: pick("source", (v) => v === "original" || v === "main" || v === "custom"),
+    source: pick("source", (v) => v === "original" || v === "main" || v === "custom" || v === "off"),
     sources: pick("sources", Array.isArray).filter(isMusicSource),
     shuffle: pick("shuffle", isBoolean),
   };
@@ -560,7 +587,7 @@ function sanitizeGoals(raw: unknown): Goals {
   return { finished: n("finished", 999), read: n("read", 744), watch: n("watch", 744), listen: n("listen", 744), play: n("play", 744) };
 }
 
-const isArcadeFilter = (v: unknown): v is ArcadeFilter => v === "all" || ARCADE_FILTER_ORDER.includes(v as ArcadeFilter);
+const isArcadeFilter = (v: unknown): v is ArcadeFilter => v === "all" || ARCADE_FILTER_ORDER.includes(v as ArcadeFilter) || ARCADE_MAKER_VIEWS.includes(v as ArcadeMakerView);
 
 /** The emulator chosen per console (D-111); the older single choices (Nintendo 64, Nintendo DS,
  *  NES, Game Boy) carry over. */
@@ -619,6 +646,8 @@ function sanitizeArcade(raw: unknown): ArcadePreferences {
   }
   return {
     downloadCovers: pick("downloadCovers", isBoolean),
+    steamCovers: pick("steamCovers", isBoolean),
+    followLauncherCovers: pick("followLauncherCovers", isBoolean),
     playsIn: sanitizePlaysIn(value),
     platform,
     filterOrder: order,
@@ -629,6 +658,17 @@ function sanitizeArcade(raw: unknown): ArcadePreferences {
     badge: pick("badge", (v) => v === "full" || v === "logo" || v === "none"),
     showEmptyViews: pick("showEmptyViews", isBoolean),
     steamHoursAuto: pick("steamHoursAuto", isBoolean),
+    list: sanitizeArcadeList(value.list),
+  };
+}
+
+function sanitizeArcadeList(raw: unknown): ArcadePreferences["list"] {
+  const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const width = typeof value.width === "number" && Number.isFinite(value.width) ? Math.round(Math.min(ARCADE_LIST_WIDTHS.max, Math.max(ARCADE_LIST_WIDTHS.min, value.width))) : ARCADE_LIST_WIDTHS.start;
+  return {
+    open: typeof value.open === "boolean" ? value.open : true,
+    width,
+    collapsed: Array.isArray(value.collapsed) ? [...new Set(value.collapsed.filter((k): k is string => typeof k === "string"))] : [],
   };
 }
 
@@ -763,13 +803,19 @@ function sanitize(raw: unknown): Preferences {
     goals: sanitizeGoals((raw as Raw<Preferences>)?.goals),
     sectionColors: sanitizeSectionColors((raw as Raw<Preferences>)?.sectionColors),
     autoBackup: sanitizeAutoBackup((raw as Raw<Preferences>)?.autoBackup),
-    cardSize: pick("cardSize", (v) => typeof v === "number" && v >= 110 && v <= 260),
+    cardSize: snapSize(pick("cardSize", (v) => typeof v === "number" && v >= 110 && v <= 260)),
+    cardSizes: Object.fromEntries(
+      Object.entries(((raw as Raw<Preferences>)?.cardSizes ?? {}) as Record<string, unknown>)
+        .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] >= 110 && entry[1] <= 260)
+        .map(([key, size]) => [key, snapSize(size)]),
+    ),
+    sameCardSize: pick("sameCardSize", isBoolean),
     // Arcade's starts where the shared one was, the first time.
     arcadeCardSize: (() => {
       const own = (raw as Raw<Preferences>)?.arcadeCardSize;
       const shared = (raw as Raw<Preferences>)?.cardSize;
       const ok = (v: unknown) => typeof v === "number" && v >= 110 && v <= 260;
-      return (ok(own) ? own : ok(shared) ? shared : DEFAULT_PREFERENCES.arcadeCardSize) as number;
+      return snapSize((ok(own) ? own : ok(shared) ? shared : DEFAULT_PREFERENCES.arcadeCardSize) as number);
     })(),
     layouts: pick("layouts", (v) => !!v && typeof v === "object"),
     syncViews: pick("syncViews", isBoolean),
@@ -822,6 +868,30 @@ function useSystemDark(): boolean {
   return dark;
 }
 
+/** Cover sizes the size slider steps through, in pixels of card width (D-198): seven, each about
+ *  15 % bigger than the one before, the usual size (160) in the middle. */
+export const CARD_SIZES = [110, 125, 142, 160, 185, 215, 250];
+
+/** A saved size at the nearest of those (one saved before D-198 too). */
+function snapSize(size: number): number {
+  return CARD_SIZES.reduce((best, level) => (Math.abs(level - size) < Math.abs(best - size) ? level : best), CARD_SIZES[0]);
+}
+
+/** Where a Library view keeps its cover size (D-198): its category, Favorites, or Everything. */
+export function sizeKeyOf(params: { category?: string | null; favorites?: boolean }): string {
+  return params.category ?? (params.favorites ? "favorites" : "all");
+}
+
+/** A Library view's cover size (D-198): its category's own, unless every category has the same. */
+export function cardSizeOf(preferences: Preferences, key: string): number {
+  return preferences.sameCardSize ? preferences.cardSize : (preferences.cardSizes[key] ?? preferences.cardSize);
+}
+
+/** The change that sets a Library view's cover size (D-198): its category's, or every one's. */
+export function cardSizeChange(preferences: Preferences, key: string, size: number): Partial<Preferences> {
+  return preferences.sameCardSize ? { cardSize: size } : { cardSizes: { ...preferences.cardSizes, [key]: size } };
+}
+
 export function PreferencesProvider({ initial, children }: { initial: unknown; children: ReactNode }) {
   const [preferences, setPreferences] = useState(() => sanitize(initial));
   const systemDark = useSystemDark();
@@ -836,6 +906,8 @@ export function PreferencesProvider({ initial, children }: { initial: unknown; c
   const accent = sectionColor ?? preferences.accent;
   // Handlers read the shortcuts outside React, so they're current before any key is pressed.
   setCustomShortcuts(preferences.shortcuts);
+  // Games' boxes in Steam's shape (D-198), read by the box shapes and the searches for covers.
+  setSteamShape(preferences.arcade.steamCovers);
 
   useEffect(() => {
     const root = document.documentElement;

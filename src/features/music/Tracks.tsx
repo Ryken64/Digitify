@@ -8,7 +8,7 @@ import { DropdownMenu } from "radix-ui";
 import { AudioLines, Check, ChevronDown, ChevronUp, Disc3, GripVertical, ListEnd, ListMusic, ListPlus, MoreHorizontal, Pencil, Play, Plus, Shuffle, X, Heart } from "lucide-react";
 import { api, errorText, type Track, type TrackFilter } from "../../lib/api";
 import { duration } from "../../lib/format";
-import { usePreferences } from "../../lib/preferences";
+import { usePreferences, cardSizeOf } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { usePlayAndShow } from "./playAndShow";
 import { Cover, Dialog, Field } from "../../components/common";
@@ -158,7 +158,7 @@ function TrackMenu({ track, onEdit, onNewPlaylist, playlist }: {
   return (
     <DropdownMenu.Root onOpenChange={setOpen}>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="icon-btn" aria-label={`More for ${track.title}`}>
+        <button type="button" className="icon-btn" aria-label={`More for ${track.title}`} data-quick-more>
           <MoreHorizontal size={17} />
         </button>
       </DropdownMenu.Trigger>
@@ -251,7 +251,7 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
   const { preferences } = usePreferences();
   // Rows as big as the Size slider says (D-184), from 38 to 66 px; a playlist's too (D-185), as
   // Recently played and Favorites.
-  const ROW = compact ? BASE_ROW : Math.round(38 + ((preferences.cardSize - 110) / 150) * 28);
+  const ROW = compact ? BASE_ROW : Math.round(38 + ((cardSizeOf(preferences, "music") - 110) / 150) * 28);
   const fetched = useTracks(filter);
   const tracks = useMemo(() => {
     if (!fetched.data || playlistId != null) return fetched;

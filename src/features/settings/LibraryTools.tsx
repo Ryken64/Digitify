@@ -6,10 +6,10 @@ import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Link } from "@tanstack/react-router";
 import { usePreferences } from "../../lib/preferences";
-import { api, errorText, type AutoBackupStatus, type BackupInfo } from "../../lib/api";
+import { api, errorText, type AutoBackupStatus, type BackupInfo, type CopiesReport } from "../../lib/api";
 import { bytes, dateTime } from "../../lib/format";
 import { libraryChanged, useCategories } from "../../lib/queries";
-import { Dialog } from "../../components/common";
+import { Dialog, Switch } from "../../components/common";
 
 const KIND_LABELS: Record<string, string> = {
   manual: "Manual",
@@ -30,6 +30,53 @@ export function useAutoBackupStatus() {
     return () => void off.then((stop) => stop());
   }, [queryClient]);
   return status;
+}
+
+function copiesNote(report: CopiesReport) {
+  const renamed = report.renamed === 0 ? "Every copy already has its title." : `${report.renamed} ${report.renamed === 1 ? "item's copy" : "items' copies"} renamed.`;
+  return report.inUse === 0 ? renamed : `${renamed} ${report.inUse} in use kept ${report.inUse === 1 ? "its name" : "their names"} for now.`;
+}
+
+/** Copies named after their titles (D-195): off unless turned on; only the name, only copies. */
+export function CopyNames() {
+  const queryClient = useQueryClient();
+  const on = useQuery({ queryKey: ["copies-follow-titles"], queryFn: api.copiesFollowTitles });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const run = async (work: () => Promise<CopiesReport>, quiet = false) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const report = await work();
+      if (!quiet) setNote(copiesNote(report));
+      void queryClient.invalidateQueries({ queryKey: ["copies-follow-titles"] });
+      libraryChanged(queryClient);
+    } catch (reason) {
+      setNote(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="setting">
+      <div className="setting-text">
+        <strong>Name copies after their titles</strong>
+        <p>
+          Files copied into the library folder take their title as their name, now and whenever it changes (a series or a book with a folder of its own: the folder). Only the name changes, never
+          what's inside; files Digitify only points to keep theirs. A file in use keeps its name until Digitify opens again.
+        </p>
+        {note && <p style={{ color: "var(--accent-text)" }}>{note}</p>}
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {on.data && (
+          <button type="button" className="btn" disabled={busy} onClick={() => void run(api.copiesRenameNow)}>
+            Rename now
+          </button>
+        )}
+        <Switch checked={on.data ?? false} label="Name copies after their titles" onChange={(next) => void run(() => api.copiesFollowTitlesSet(next), !next)} />
+      </div>
+    </div>
+  );
 }
 
 /** Automatic backups (D-056): how often, where to copy them, how many to keep, and how it went. */

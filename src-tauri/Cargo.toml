@@ -1,6 +1,6 @@
 [package]
 name = "digitify"
-version = "0.12.2"
+version = "0.13.0"
 description = "Digitify: a home for all your media (Library) and a universal launcher for your games (Arcade)"
 authors = ["Digitify contributors"]
 license = "MIT"
@@ -54,6 +54,10 @@ url = "2"
 # PDFium API version scripts/fetch-deps.ps1 pins (chromium/7881).
 pdfium-render = { version = "0.9.4", default-features = false, features = ["pdfium_latest", "image_latest", "thread_safe"] }
 souvlaki = "0.8"
+# Chromecast (D-202): finding them on the network, and the small server they fetch a video from.
+# tiny_http also hosts YouTube's player on Linux (D-032).
+mdns-sd = "0.22.1"
+tiny_http = "0.12"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -80,8 +84,6 @@ gtk = "0.18"
 gdkx11 = "0.18"
 # Pure-Rust D-Bus (zbus), so the packages need no libdbus.
 keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust"] }
-# The local page that hosts YouTube's player on Linux (D-032).
-tiny_http = "0.12"
 
 # Optimize dependencies even in debug builds: SQLite, image decoding and hashing are slow unoptimized.
 [profile.dev.package."*"]

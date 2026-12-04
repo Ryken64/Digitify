@@ -25,6 +25,10 @@ pub enum Platform {
     Pce,
     Sms,
     GameGear,
+    /// D-204: the SG-1000 and SC-3000, the Sega Pico and Yamaha's Copera.
+    Sg1000,
+    Pico,
+    Copera,
     Genesis,
     SegaCd,
     Dreamcast,
@@ -37,7 +41,7 @@ pub enum Platform {
 }
 
 impl Platform {
-    pub const ALL: [Platform; 24] = [
+    pub const ALL: [Platform; 27] = [
         Platform::GameCube,
         Platform::Wii,
         Platform::N64,
@@ -53,6 +57,9 @@ impl Platform {
         Platform::Pce,
         Platform::Sms,
         Platform::GameGear,
+        Platform::Sg1000,
+        Platform::Pico,
+        Platform::Copera,
         Platform::Genesis,
         Platform::SegaCd,
         Platform::Dreamcast,
@@ -86,6 +93,9 @@ impl Platform {
             Platform::Pce => "PC Engine",
             Platform::Sms => "Master System",
             Platform::GameGear => "Game Gear",
+            Platform::Sg1000 => "SG-1000 / SC-3000",
+            Platform::Pico => "Sega Pico",
+            Platform::Copera => "Copera",
             Platform::Genesis => "Mega Drive",
             Platform::SegaCd => "Sega CD",
             Platform::Dreamcast => "Dreamcast",
@@ -115,6 +125,9 @@ impl Platform {
             Platform::Pce => "pce",
             Platform::Sms => "sms",
             Platform::GameGear => "gamegear",
+            Platform::Sg1000 => "sg1000",
+            Platform::Pico => "pico",
+            Platform::Copera => "copera",
             Platform::Genesis => "genesis",
             Platform::SegaCd => "segacd",
             Platform::Dreamcast => "dreamcast",
@@ -158,6 +171,10 @@ impl Platform {
             Platform::Xbox360 => &["iso", "xex"],
             Platform::Switch => &["nsp", "xci"],
             Platform::Sms | Platform::GameGear => &["sms", "gg", "zip"],
+            // D-204: SG-1000 (.sg) and SC-3000 (.sc) cartridges; Pico and Copera cartridges are
+            // dumped as Mega Drive ones are.
+            Platform::Sg1000 => &["sg", "sc", "zip"],
+            Platform::Pico | Platform::Copera => &["md", "bin", "zip"],
         }
     }
 }
@@ -240,9 +257,9 @@ pub fn identify(path: &Path, hint: Option<Platform>) -> Option<GameInfo> {
             if let Some((platform, id)) = playstation_disc(path) {
                 return playstation(platform, id);
             }
-            // A Mega Drive cartridge dumped as .bin.
+            // A Mega Drive (or Pico, or Copera) cartridge dumped as .bin.
             let header = read_up_to(path, 0x200)?;
-            return Some(GameInfo::new(Platform::Genesis, nicer_title(path, &mega_drive_name(&header)?), None));
+            return mega_drive_family(&header, path);
         }
         "chd" => {
             let platform = match chd_kind(path)? {
@@ -857,11 +874,11 @@ fn read_at(path: &Path, offset: u64, length: usize) -> Option<Vec<u8>> {
 }
 
 /// Cartridge ROMs' kinds of file (D-106).
-pub const CARTRIDGE_EXTENSIONS: [&str; 18] = ["nes", "fds", "unf", "unif", "sfc", "smc", "gb", "gbc", "sgb", "gba", "pce", "sgx", "sms", "gg", "md", "gen", "smd", "32x"];
+pub const CARTRIDGE_EXTENSIONS: [&str; 20] = ["nes", "fds", "unf", "unif", "sfc", "smc", "gb", "gbc", "sgb", "gba", "pce", "sgx", "sms", "gg", "sg", "sc", "md", "gen", "smd", "32x"];
 
 /// Every kind of game file an emulator's settings may name (its recent games), cartridges and discs.
-pub const GAME_FILE_EXTENSIONS: [&str; 30] = [
-    "nes", "fds", "unf", "unif", "sfc", "smc", "gb", "gbc", "sgb", "gba", "pce", "sgx", "sms", "gg", "md", "gen", "smd", "32x", "zip", "7z", "bin", "cue", "iso", "chd", "gdi", "cdi", "n64", "z64",
+pub const GAME_FILE_EXTENSIONS: [&str; 32] = [
+    "nes", "fds", "unf", "unif", "sfc", "smc", "gb", "gbc", "sgb", "gba", "pce", "sgx", "sms", "gg", "sg", "sc", "md", "gen", "smd", "32x", "zip", "7z", "bin", "cue", "iso", "chd", "gdi", "cdi", "n64", "z64",
     "v64", "nds",
 ];
 
@@ -905,14 +922,13 @@ fn cartridge(ext: &str, header: &[u8], name: &Path, hint: Option<Platform>) -> O
         "sfc" | "smc" if header.len() >= 0x8000 => GameInfo::new(Platform::Snes, fallback(), None),
         "pce" | "sgx" if header.len() >= 0x2000 => GameInfo::new(Platform::Pce, fallback(), None),
         // Mega Drive and 32X: "SEGA" in the header at 0x100; SMD dumps are interleaved, so by size.
-        "md" | "gen" | "32x" => {
-            let name = mega_drive_name(header)?;
-            GameInfo::new(Platform::Genesis, nicer_title(name_path, &name), None)
-        }
+        "md" | "gen" | "32x" => mega_drive_family(header, name_path)?,
         "smd" if header.len() >= 0x8000 => GameInfo::new(Platform::Genesis, fallback(), None),
         // Master System and Game Gear share their format: the file's kind, or the emulator's console.
         "sms" if header.len() >= 0x2000 => GameInfo::new(if hint == Some(Platform::GameGear) { Platform::GameGear } else { Platform::Sms }, fallback(), None),
         "gg" if header.len() >= 0x2000 => GameInfo::new(Platform::GameGear, fallback(), None),
+        // D-204: SG-1000 and SC-3000 cartridges have no header; their kind of file says.
+        "sg" | "sc" if header.len() >= 0x2000 => GameInfo::new(Platform::Sg1000, fallback(), None),
         _ => return None,
     };
     Some(info)
@@ -928,6 +944,45 @@ fn mega_drive_name(header: &[u8]) -> Option<String> {
     let overseas = header.get(0x150..0x180).map(clean_text).unwrap_or_default();
     let domestic = header.get(0x120..0x150).map(clean_text).unwrap_or_default();
     Some(if overseas.chars().any(char::is_alphanumeric) { overseas } else { domestic })
+}
+
+/// A cartridge of the Mega Drive's family (D-204): a Pico one by its header ("SEGA PICO", "SEGA TOYS
+/// PICO", "SAMSUNG PICO"…), else the console its folder is named after (a "Copera" folder, a "Pico"
+/// one), else the Mega Drive's. Copera cartridges are known by their folder alone.
+fn mega_drive_family(header: &[u8], path: &Path) -> Option<GameInfo> {
+    let folder = console_folder(path);
+    let pico = pico_header(header);
+    let name = if pico { header.get(0x150..0x180).map(clean_text).filter(|n| n.chars().any(char::is_alphanumeric)).or_else(|| header.get(0x120..0x150).map(clean_text)).unwrap_or_default() } else { mega_drive_name(header).unwrap_or_default() };
+    let platform = if pico { Platform::Pico } else { folder.unwrap_or(Platform::Genesis) };
+    // Without a header worth the name, only a Copera folder says it's a game.
+    if !pico && mega_drive_name(header).is_none() && platform != Platform::Copera {
+        return None;
+    }
+    if platform == Platform::Copera && header.len() < 0x200 {
+        return None;
+    }
+    Some(GameInfo::new(platform, nicer_title(path, &name), None))
+}
+
+/// A Pico cartridge's header: "SEGA" then "PICO" (or "IAC") at 0x100, or Samsung's.
+fn pico_header(header: &[u8]) -> bool {
+    let Some(system) = header.get(0x100..0x110) else { return false };
+    let text = String::from_utf8_lossy(system).to_ascii_uppercase();
+    (text.starts_with("SEGA") && (text.contains("PICO") || text.contains(" IAC"))) || text.starts_with("SAMSUNG PICO") || text.starts_with("IMA IKUNOUJYUKU")
+}
+
+/// The console a folder above a game is named after, for cartridges that can't say (D-204).
+fn console_folder(path: &Path) -> Option<Platform> {
+    path.ancestors().skip(1).take(4).find_map(|dir| {
+        let name = dir.file_name()?.to_string_lossy().to_ascii_lowercase();
+        if name.contains("copera") {
+            Some(Platform::Copera)
+        } else if ["pico", "sega pico", "segapico", "sega_pico", "sega - pico"].contains(&name.as_str()) {
+            Some(Platform::Pico)
+        } else {
+            None
+        }
+    })
 }
 
 /// A Sega CD disc: "SEGADISCSYSTEM" at its start (2048-byte sectors) or after a raw sector's header.
@@ -992,6 +1047,8 @@ pub fn libretro_system(platform: &str) -> Option<&'static str> {
         "pce" => Some("NEC_-_PC_Engine_-_TurboGrafx_16"),
         "sms" => Some("Sega_-_Master_System_-_Mark_III"),
         "gamegear" => Some("Sega_-_Game_Gear"),
+        "sg1000" => Some("Sega_-_SG-1000"),
+        "pico" => Some("Sega_-_PICO"),
         "genesis" => Some("Sega_-_Mega_Drive_-_Genesis"),
         "segacd" => Some("Sega_-_Mega-CD_-_Sega_CD"),
         "dreamcast" => Some("Sega_-_Dreamcast"),
@@ -1267,6 +1324,38 @@ mod tests {
             zip.finish().unwrap();
         }
         assert!(identify(&other, None).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sg_1000_pico_and_copera_d204() {
+        let dir = std::env::temp_dir().join(format!("digitify-d204-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Copera")).unwrap();
+        std::fs::create_dir_all(dir.join("Pico")).unwrap();
+        // SG-1000 and SC-3000 cartridges, by their kind of file; too small isn't one.
+        let rom = vec![0u8; 0x8000];
+        assert_eq!(identify(&dir.join("Flicky (Japan).sg").tap_write(&rom), None).unwrap().platform, Platform::Sg1000);
+        assert_eq!(identify(&dir.join("Basic Level III (Japan).sc").tap_write(&rom), None).unwrap().platform, Platform::Sg1000);
+        assert!(identify(&dir.join("tiny.sg").tap_write(&[0u8; 16]), None).is_none());
+        // A Pico cartridge by its header, as .md and .bin, wherever it is.
+        let mut pico = vec![0u8; 0x8000];
+        pico[0x100..0x110].copy_from_slice(b"SEGA TOYS PICO  ");
+        pico[0x150..0x160].copy_from_slice(b"SONIC GAMEWORLD ");
+        let found = identify(&dir.join("Sonic Gameworld (USA).md").tap_write(&pico), None).unwrap();
+        assert_eq!(found.platform, Platform::Pico);
+        assert_eq!(identify(&dir.join("Sonic Gameworld (USA).bin").tap_write(&pico), None).unwrap().platform, Platform::Pico);
+        // A Mega Drive header in a "Pico" folder is the Pico's; in another folder, the Mega Drive's.
+        let mut md = vec![0u8; 0x8000];
+        md[0x100..0x110].copy_from_slice(b"SEGA MEGA DRIVE ");
+        md[0x150..0x158].copy_from_slice(b"ANPANMAN");
+        assert_eq!(identify(&dir.join("Pico").join("Anpanman.md").tap_write(&md), None).unwrap().platform, Platform::Pico);
+        assert_eq!(identify(&dir.join("Anpanman.md").tap_write(&md), None).unwrap().platform, Platform::Genesis);
+        // Copera cartridges by their folder, header or not; no header outside it isn't a game.
+        let plain = vec![0x5Au8; 0x8000];
+        let copera = identify(&dir.join("Copera").join("Mixt Book (Japan).bin").tap_write(&plain), None).unwrap();
+        assert_eq!((copera.platform, copera.title.as_str()), (Platform::Copera, "Mixt Book (Japan)"));
+        assert!(identify(&dir.join("Mixt Book (Japan).bin").tap_write(&plain), None).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

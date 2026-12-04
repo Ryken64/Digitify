@@ -193,7 +193,10 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   const minimized = useMinimized();
   const engine = useSyncExternalStore(ambientEngine.subscribe, ambientEngine.getState);
   const menu = useMenu();
-  const play = music.enabled && holds.size === 0 && !game?.silenced && !(minimized && music.pauseWhenMinimized);
+  // A menu whose music is off (D-208), or that plays the main menu's while that's off, is silent.
+  const ownSource = menu === "settings" ? music.settingsMusic.source : menu === "bigpicture" ? music.bigPictureMusic.source : null;
+  const menuOff = ownSource === "off" || ((ownSource === null || ownSource === "main") && music.source === "off");
+  const play = music.enabled && !menuOff && holds.size === 0 && !game?.silenced && !(minimized && music.pauseWhenMinimized);
   useInterfaceSounds(interfaceSounds);
 
   // What each menu plays (D-174): the main menu its theme or the user's music; Settings and Big
@@ -267,6 +270,10 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
     status = details.data?.artist ?? details.data?.album ?? "Your music";
   }
   if (!music.enabled) status = "Off";
+  else if (menuOff) {
+    title = "Menu music";
+    status = "Off on this menu";
+  }
   else if (game?.silenced) status = "Silent while you play";
   else if (holds.size > 0) status = "Paused while media plays";
   else if (custom && playlist.loading && !track) status = "Loading your music…";

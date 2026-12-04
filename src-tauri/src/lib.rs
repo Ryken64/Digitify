@@ -8,10 +8,12 @@ mod artwork;
 mod backup;
 mod bookmarks;
 mod builder;
+mod cast;
 mod categories;
 mod check;
 mod chapters;
 mod config;
+mod copies;
 mod db;
 mod ebooks;
 mod episodes;
@@ -144,6 +146,7 @@ pub fn run() {
             }
             app.manage(state);
             app.manage(player::PlayerState::default());
+            app.manage(cast::CastState::default());
             app.manage(music::MusicState::default());
             app.manage(online::OnlineState::default());
             app.manage(arcade::ArcadeState::default());
@@ -184,6 +187,9 @@ pub fn run() {
             setup::app_status,
             setup::library_choose,
             setup::preferences_set,
+            copies::copies_follow_titles,
+            copies::copies_follow_titles_set,
+            copies::copies_rename_now,
             setup::library_reveal,
             setup::path_cloud_sync,
             setup::notices_reveal,
@@ -244,8 +250,8 @@ pub fn run() {
             online::online_inspect,
             localhost::online_embed_host,
             pictures::picture_set_view,
-            pictures::collection_set_cover,
             arcade::arcade_status,
+            arcade::arcade_playing,
             arcade::arcade_set_emulator,
             arcade::arcade_folder_add,
             arcade::arcade_folder_remove,
@@ -261,6 +267,9 @@ pub fn run() {
             arcade::arcade_programs,
             arcade::arcade_ignore_emulator,
             arcade::covers::arcade_cover_choices,
+            arcade::covers::arcade_follow_launcher_covers,
+            arcade::arcade_game_icons,
+            arcade::arcade_set_icon,
             arcade::covers::arcade_choose_cover,
             arcade::covers::arcade_steamgriddb_status,
             arcade::covers::arcade_steamgriddb_set,
@@ -333,6 +342,11 @@ pub fn run() {
             series::series_get,
             builder::image_previews,
             watch::watch_open,
+            cast::cast_devices,
+            cast::cast_start,
+            cast::cast_control,
+            cast::cast_status,
+            cast::cast_stop,
             watch::watch_progress_save,
             watch::watch_mark,
             watch::read_mark,
@@ -387,6 +401,7 @@ pub fn run() {
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             player::shutdown(handle);
+            cast::shutdown(handle);
             music::shutdown(handle);
         }
     });

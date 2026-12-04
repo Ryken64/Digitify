@@ -1,10 +1,10 @@
 import { useArrival } from "../../lib/arrival";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Dices, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Joystick, Layers, ListChecks, LoaderCircle, Search, Settings2, X, LayoutGrid, ArrowLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Heart, Joystick, Layers, LoaderCircle, Settings2, X, LayoutGrid, ArrowLeft, BadgeCheck } from "lucide-react";
 import { api, errorText, onLinux, type ArcadeGame } from "../../lib/api";
 import type { ArcadeFilter } from "../../lib/preferences";
 import { usePreferences } from "../../lib/preferences";
@@ -12,12 +12,13 @@ import { GridDragProvider, useGridDragProps } from "../../lib/gridDrag";
 import { CardSizeSlider } from "../../components/common";
 import { LogoMark } from "./logos";
 import { CoverPicker } from "./CoverPicker";
-import { belongsTo, CollectionBar, CollectionsBoard, defaultCollection, useCollections, GameQuick } from "./Collections";
+import { belongsTo, CollectionBar, CollectionsBoard, COMPLETED_ID, defaultCollection, FAVORITES_ID, useCollections, GameQuick } from "./Collections";
 import { GamePanel } from "./GamePanel";
+import { GameList, GameListRail, type ListHeading, type ListTools } from "./GameList";
 import { motionAllowed } from "../reader/chrome";
 import { BulkBar } from "./BulkBar";
 import { Setup } from "./Setup";
-import { consoleKey, consoleOf, GameBadge, GameMarks, gameAspect, FILTER_LABELS, inFilter, GameCover, playTime, reorderWithin, SORTS, useArcade, useArcadeFilters, useLaunch, useShownGames, addProgramGame, scanSummary, CONSOLE_MAKERS } from "./shared";
+import { consoleKey, consoleOf, GameBadge, GameMarks, gameAspect, FILTER_LABELS, inFilter, GameCover, playTime, reorderWithin, isMakerView, makerOfView, MAKER_VIEWS, useArcade, useArcadeFilters, useLaunch, useShownGames, addProgramGame, scanSummary, CONSOLE_MAKERS } from "./shared";
 
 /** What Arcade shows (D-148, D-149): its games, the collections (their own screen, with a Back to
  *  the games), or one collection (Favorites is 0); in the address, so Back goes where it came from. */
@@ -246,8 +247,45 @@ export function ArcadePage() {
   const startingGame = starting ? games.data?.find((g) => g.id === starting.id) : undefined;
   const unseenGame = notSeen != null ? games.data?.find((g) => g.id === notSeen) : undefined;
 
+  // The list of games at the left (D-199), with Find games, Sort, Surprise me and Select at its top;
+  // hidden, a strip with the same (D-203). Its games follow the boxes' order and headings.
+  const listOpen = arcade.list.open;
+  const [listFocus, setListFocus] = useState<"search" | "sort" | null>(null);
+  const clearListFocus = useCallback(() => setListFocus(null), []);
+  const showList = (focus: "search" | "sort" | null) => {
+    setListFocus(focus);
+    setArcade({ list: { ...arcade.list, open: true } });
+  };
+  const listHeading: ListHeading | null = bySection
+    ? null
+    : collection
+      ? { key: `collection:${collection.id}`, name: collection.name, logo: <CollectionLogo id={collection.id} size={14} className="arcade-list-logo" /> }
+      : { key: `view:${view.current}`, name: viewName(view.current), logo: <ViewLogo view={view.current} size={14} className="arcade-list-logo" /> };
+  const listTools: ListTools | null =
+    board === "collections" ? null : { canSurprise: shown.length > 1, onSurprise: surprise, selecting, onSelect: () => (selecting ? stopSelecting() : setSelecting(true)) };
   return (
-    <div className={`arcade-view${selecting ? " selecting" : ""}`}>
+    <div className={`arcade-view${selecting ? " selecting" : ""}${listOpen ? " with-list" : " with-rail"}`}>
+      {!listOpen && <GameListRail onShow={showList} tools={listTools} />}
+      {listOpen && (
+        <GameList
+          heading={listHeading}
+          tools={listTools}
+          focus={listFocus}
+          onFocused={clearListFocus}
+          shown={shown}
+          games={games.data}
+          search={search}
+          onSearch={setSearch}
+          current={game && !selecting ? game.id : null}
+          running={status.data?.running ?? null}
+          selecting={selecting}
+          picked={picked}
+          onOpen={(g) => setSelected(g.id)}
+          onPlay={(g) => void launch(g)}
+          onToggle={toggle}
+        />
+      )}
+      <div className="arcade-main">
       <div className="arcade-chrome">
       <header className={`arcade-head${arriving ? " arriving" : ""}`}>
         <div className="arcade-head-title">
@@ -277,7 +315,7 @@ export function ArcadePage() {
             </button>
           )}
           <button ref={setupToggle} type="button" className="btn glow-when-on" aria-pressed={showSetup} onClick={() => setSetup(!showSetup)}>
-            <Settings2 size={16} /> Emulators & folders
+            <Settings2 size={16} /> Configuration
           </button>
         </div>
       </header>
@@ -296,38 +334,17 @@ export function ArcadePage() {
           ) : (
             <ViewStrip filters={view.filters} current={view.current} onChoose={view.choose} games={games.data} />
           )}
-          {/* Find, Size, Select and Sort: the same tools, in the same order, as the Library's (D-044). */}
+          {/* Size stays with the boxes; Find games, Sort, Surprise me and Select are in the list or on
+              its strip (D-203). */}
           <div className="view-tools">
-          <label className="arcade-search">
-            <Search size={15} aria-hidden />
-            <input type="search" placeholder="Find a game" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a game" />
-          </label>
           <label className="arcade-size">
             <span>Size</span>
             <CardSizeSlider value={preferences.arcadeCardSize} onChange={(arcadeCardSize) => update({ arcadeCardSize })} />
           </label>
-          {shown.length > 1 && (
-            <button type="button" className="btn btn-sm surprise-btn" title="Surprise me: a game from here you haven't completed, at random" onClick={surprise}>
-              <Dices size={15} /> Surprise me
-            </button>
-          )}
-          <button type="button" className="btn btn-sm glow-when-on" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
-            <ListChecks size={15} /> {selecting ? "Selecting" : "Select"}
-          </button>
-          <label className="arcade-sort">
-            <span>Sort</span>
-            <select value={arcade.sort} onChange={(event) => setArcade({ sort: event.target.value as typeof arcade.sort })}>
-              {SORTS.map((sort) => (
-                <option key={sort.key} value={sort.key}>{sort.label}</option>
-              ))}
-            </select>
-          </label>
           </div>
         </div>
       )}
-      </div>
-
-      <div className="page arcade-page">
+      {/* The game playing (or starting) stays up with Arcade's title and views (D-204). */}
       {running && (
         <div className="arcade-running" role="status">
           <span className="arcade-running-dot" aria-hidden />
@@ -346,6 +363,18 @@ export function ArcadePage() {
           </span>
         </div>
       )}
+      {/* Configuration stays up with the views (D-197), as they do: the games scroll under it, and
+          what doesn't fit of it scrolls inside it. */}
+      {(showSetup || setupLeaving) && status.data && (
+        <div className={`arcade-setup-wrap${showSetup ? "" : " leaving"}`}>
+          <div className="arcade-setup-clip">
+            <Setup status={status.data} onChanged={refresh} onAddProgram={() => void addProgram()} />
+          </div>
+        </div>
+      )}
+      </div>
+
+      <div className="page arcade-page">
       {unseenGame && (
         <div className="arcade-notice" role="status">
           <span>
@@ -373,14 +402,6 @@ export function ArcadePage() {
         </div>
       )}
 
-      {(showSetup || setupLeaving) && status.data && (
-        <div className={`arcade-setup-wrap${showSetup ? "" : " leaving"}`}>
-          <div className="arcade-setup-clip">
-            <Setup status={status.data} onChanged={refresh} onAddProgram={() => void addProgram()} />
-          </div>
-        </div>
-      )}
-
       {/* The collections and the games each come in as a screen does (D-178). */}
       {board === "collections" && (
         <div key="collections" className="arcade-stage">
@@ -402,8 +423,8 @@ export function ArcadePage() {
                 : "Put games in it from a game's panel (Collections), or select several in Arcade and use Add to collection."
               : games.data.length === 0
               ? anyEmulator
-                ? "Arcade looks in the game folders set up in your emulators, and in folders you add here. Check them in Emulators & folders, then Look for games in its Folders & covers tab."
-                : `Install an emulator Arcade knows (Emulators & folders lists them) or games from a store (Steam, itch.io, Minecraft${onLinux ? ", Heroic or Lutris" : ", Epic Games, Xbox, GOG, Ubisoft Connect, the EA app, Battle.net or Amazon Games"}), point Arcade to your emulators in Emulators & folders, or add a game by its program.`
+                ? "Arcade looks in the game folders set up in your emulators, and in folders you add here. Check them in Configuration, then Look for games in its Folders & covers tab."
+                : `Install an emulator Arcade knows (Configuration lists them) or games from a store (Steam, itch.io, Minecraft${onLinux ? ", Heroic or Lutris" : ", Epic Games, Xbox, GOG, Ubisoft Connect, the EA app, Battle.net or Amazon Games"}), point Arcade to your emulators in Configuration, or add a game by its program.`
               : "Nothing matches this console or search."}
           </p>
         </div>
@@ -455,25 +476,41 @@ export function ArcadePage() {
         />
       )}
       </div>
+      </div>
       {game && !selecting && <GamePanel game={game} running={status.data?.running ?? null} onClose={() => setSelected(null)} onPlay={() => void launch(game)} />}
     </div>
   );
 }
 
-/** A console's or launcher's heading in the Console sort (D-149): its symbol, its name, how many games, and a line. */
-/** One line over a view's games when they aren't sorted by console (D-183): "All games", "All Xbox games"… */
+/** A view's name over its games when they aren't sorted by console (D-183): "All games", "All Xbox games"… */
+function viewName(view: ArcadeFilter): string {
+  if (isMakerView(view)) return `All ${makerOfView(view).replace(/ consoles$/, "")} games`;
+  return view === "all" ? "All games" : view === "all-pc" ? "All PC games" : view === "all-roms" ? "All ROM games" : view === "others" ? "All other PC games" : `All ${FILTER_LABELS[view]} games`;
+}
+
+/** A view's symbol beside its name. */
+function ViewLogo({ view, size, className }: { view: ArcadeFilter; size: number; className: string }) {
+  return view === "all" || view === "all-roms" || isMakerView(view) ? <Joystick size={size} className={className} aria-hidden /> : <LogoMark name={view === "others" || view === "all-pc" ? "pc" : view} size={size} className={className} />;
+}
+
+/** A collection's symbol in the list (D-203): Favorites' heart, Completed's badge, else a stack. */
+function CollectionLogo({ id, size, className }: { id: number; size: number; className: string }) {
+  const Icon = id === FAVORITES_ID ? Heart : id === COMPLETED_ID ? BadgeCheck : Layers;
+  return <Icon size={size} className={className} aria-hidden />;
+}
+
+/** One line over a view's games when they aren't sorted by console (D-183). */
 function ViewHeading({ view, count }: { view: ArcadeFilter; count: number }) {
-  const name =
-    view === "all" ? "All games" : view === "all-pc" ? "All PC games" : view === "all-roms" ? "All ROM games" : view === "others" ? "All other PC games" : `All ${FILTER_LABELS[view]} games`;
   return (
     <div className="arcade-section" role="heading" aria-level={2}>
-      {view === "all" || view === "all-roms" ? <Joystick size={18} className="arcade-section-logo" aria-hidden /> : <LogoMark name={view === "others" || view === "all-pc" ? "pc" : view} size={18} className="arcade-section-logo" />}
-      <span className="arcade-section-name">{name}</span>
+      <ViewLogo view={view} size={18} className="arcade-section-logo" />
+      <span className="arcade-section-name">{viewName(view)}</span>
       <span className="count">{count.toLocaleString()}</span>
     </div>
   );
 }
 
+/** A console's or launcher's heading in the Console sort (D-149): its symbol, its name, how many games, and a line. */
 function ConsoleHeading({ view, count }: { view: ArcadeFilter; count: number }) {
   return (
     <div className="arcade-section" role="heading" aria-level={2}>
@@ -499,19 +536,33 @@ function viewItems(filters: ArcadeFilter[]): (ArcadeFilter | { maker: string; fi
 
 /** A maker's consoles in one view button (D-121): it opens their list; the one chosen shows on it. */
 function MakerMenu({ maker, filters, current, onChoose, count }: { maker: string; filters: ArcadeFilter[]; current: ArcadeFilter; onChoose: (filter: ArcadeFilter) => void; count: ((filter: ArcadeFilter) => number) | null }) {
-  const chosen = filters.includes(current) ? current : null;
+  // Its consoles all at once (D-205), at the top of its menu.
+  const all = MAKER_VIEWS[maker];
+  const chosen = filters.includes(current) || current === all ? current : null;
   const total = count ? filters.reduce((n, f) => n + count(f), 0) : null;
+  const allLabel = maker === "More consoles" ? "All more consoles" : `All ${maker.replace(/ consoles$/, "")} consoles`;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button type="button" aria-pressed={!!chosen} className="maker-view">
-          {chosen ? `${maker} · ${FILTER_LABELS[chosen]}` : maker}
-          {count && <span className="count">{(chosen ? count(chosen) : total!).toLocaleString()}</span>}
+          {chosen === all ? `${maker} · All` : chosen ? `${maker} · ${FILTER_LABELS[chosen]}` : maker}
+          {count && <span className="count">{(chosen && chosen !== all ? count(chosen) : total!).toLocaleString()}</span>}
           <ChevronDown size={13} aria-hidden />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu maker-menu" align="start" sideOffset={8}>
+          {all && (
+            <>
+              <DropdownMenu.Item className="menu-item maker-menu-all" onSelect={() => onChoose(all)}>
+                <Layers size={16} className="setup-logo" aria-hidden />
+                <span className="maker-menu-name">{allLabel}</span>
+                {count && <span className="muted">{total!.toLocaleString()}</span>}
+                {current === all && <Check size={15} aria-label="Shown" />}
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="menu-separator" />
+            </>
+          )}
           {filters.map((filter) => (
             <DropdownMenu.Item key={filter} className="menu-item" onSelect={() => onChoose(filter)}>
               <LogoMark name={filter} className="setup-logo" />
@@ -570,7 +621,9 @@ function ViewStrip({ filters, current, onChoose, games }: { filters: ArcadeFilte
       measure();
       watch();
     };
-    const observer = new ResizeObserver(changed);
+    // From the next frame (watch measures every frame): measuring inside the observer would show or
+    // hide an arrow in the middle of the browser's layout, and it would warn of a resize loop.
+    const observer = new ResizeObserver(watch);
     observer.observe(el);
     if (el.parentElement) observer.observe(el.parentElement);
     for (const child of Array.from(el.children)) observer.observe(child);

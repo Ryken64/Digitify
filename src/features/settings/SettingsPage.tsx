@@ -15,7 +15,7 @@ import { ShelfLookPicker } from "../../components/ShelfLookPicker";
 import { ArcadeSettings } from "./ArcadeSettings";
 import { CategoriesPanel } from "./CategoriesPanel";
 import { KeyboardSettings } from "./KeyboardSettings";
-import { BackupsPanel, WatchedFolders } from "./LibraryTools";
+import { BackupsPanel, CopyNames, WatchedFolders } from "./LibraryTools";
 import { Setting } from "./Setting";
 import { SoundSettings } from "./SoundSettings";
 import { OnlineServicesPanel } from "../online/OnlineServices";
@@ -364,6 +364,7 @@ export function SettingsPage() {
                   </button>
                 </div>
               </Setting>
+              <CopyNames />
               {status.data?.cloudSync && (
                 <div className="notice warning">
                   This library is inside a {status.data.cloudSync} folder. Syncing a live database can corrupt it and uploads your
@@ -381,9 +382,18 @@ export function SettingsPage() {
               >
                 <Switch checked={preferences.syncViews} label="Same view in every category" onChange={(syncViews) => update({ syncViews })} />
               </Setting>
-              <Setting title="Cover size" text="Width of covers in the grid, shelf and detailed views.">
-                <CardSizeSlider value={preferences.cardSize} onChange={(cardSize) => update({ cardSize })} style={{ width: 180 }} />
+              {/* A size per category by default (D-198), set with each one's Size slider; or one for all. */}
+              <Setting
+                title="Same size in every category"
+                text="Covers as big in every category, set here or with any category's Size slider. Turn off to keep a different size per category, each set with its own Size slider."
+              >
+                <Switch checked={preferences.sameCardSize} label="Same size in every category" onChange={(sameCardSize) => update({ sameCardSize })} />
               </Setting>
+              {preferences.sameCardSize && (
+                <Setting title="Cover size" text="Width of covers in the grid, shelf and detailed views.">
+                  <CardSizeSlider value={preferences.cardSize} onChange={(cardSize) => update({ cardSize })} style={{ width: 180 }} />
+                </Setting>
+              )}
               <Setting title="Music covers" text="Square covers, or round CDs. Each track can also be set on its own page.">
                 <div className="segmented" role="group" aria-label="Music covers">
                   {(

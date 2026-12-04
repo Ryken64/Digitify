@@ -6,13 +6,14 @@ import { Check, Heart } from "lucide-react";
 import { api, type Blurb, type ItemCard } from "../../../lib/api";
 import { itemPath } from "../../../lib/routes";
 import { formatLabel } from "../../../lib/format";
-import { useCoverShape, usePreferences } from "../../../lib/preferences";
+import { useCoverShape, usePreferences, cardSizeOf, sizeKeyOf } from "../../../lib/preferences";
 import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { caseBand, DoneBadge, isFinished } from "../../../components/MediaCard";
 import { CollectionDetailRow } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
+import { ItemQuickMenu } from "../../../components/ItemQuick";
 import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
 
 /** Blurbs (description, facts) for the items on screen, fetched as they scroll into view. */
@@ -56,6 +57,8 @@ export function DetailedRow({ item, index, top, height, blurb }: { item: ItemCar
         {!item.online && <FormatTag item={item} />}
         {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}
         {done && <DoneBadge />}
+        {/* Its ⋯, as on a cover in Grid (D-207); not while selecting. */}
+        {!selecting && <ItemQuickMenu item={item} />}
         {selecting && (
           <span className={`card-check${checked ? " on" : ""}`} aria-hidden>
             {checked && <Check size={15} strokeWidth={3.2} />}
@@ -98,7 +101,7 @@ export function DetailedRow({ item, index, top, height, blurb }: { item: ItemCar
 export function DetailedView({ cache, total, params, onlineFrom }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
-  const rowHeight = Math.round(preferences.cardSize * 1.05) + 26;
+  const rowHeight = Math.round(cardSizeOf(preferences, sizeKeyOf(params)) * 1.05) + 26;
   const head = onlineFrom != null && onlineFrom > 0 && onlineFrom < total ? onlineFrom : -1;
   const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => rowHeight + 14 + (i === head ? ONLINE_HEAD : 0), overscan: 4 });
   useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, head]);

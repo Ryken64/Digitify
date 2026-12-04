@@ -755,6 +755,98 @@ html.reordering * {
   color: var(--accent-text);
   box-shadow: var(--raise-sm);
 }
+/* A game playing (D-197): a green light on Arcade's joystick from every screen, and pointed at, a
+   card with the game under the button. */
+.appbar-nav-icon {
+  position: relative;
+  display: inline-flex;
+}
+.appbar-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30a46c;
+  box-shadow: 0 0 0 3px rgba(48, 164, 108, 0.25);
+  animation: arcade-pulse 1.6s ease-in-out infinite;
+}
+.appbar-nav-icon > .appbar-live-dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  outline: 2px solid var(--field);
+}
+:root[data-motion="off"] .appbar-live-dot {
+  animation: none;
+}
+.appbar-nav-item.playing {
+  position: relative;
+}
+.appbar-playing {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 320px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -4px);
+  transition: opacity 140ms var(--ease), transform 140ms var(--ease), visibility 0s linear 140ms;
+}
+.appbar-nav-item.playing:hover .appbar-playing,
+.appbar-nav-item.playing:focus-visible .appbar-playing {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 140ms var(--ease), transform 140ms var(--ease);
+}
+.appbar-playing img,
+.appbar-playing-art {
+  flex: none;
+  width: 40px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.appbar-playing-art {
+  display: grid;
+  place-items: center;
+  background: var(--track);
+  color: rgba(255, 255, 255, 0.85);
+}
+.appbar-playing-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.appbar-playing-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #30a46c;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.appbar-playing-text strong {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 /* With the sliding highlight (D-145), as Library's sections have: the highlight is what moves. */
 .appbar-nav.glide {
   position: relative;

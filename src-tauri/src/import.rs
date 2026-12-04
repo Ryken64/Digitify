@@ -114,6 +114,10 @@ pub fn start(app: AppHandle, library: Arc<Library>, request: ImportRequest) -> A
             }
             // Kept in the imports history (D-137).
             crate::history::record_files(&library, &request, &progress);
+            // New copies take their titles, when that's on (D-195).
+            if let Err(e) = crate::copies::follow_all(&library) {
+                log::warn!("naming the new copies failed: {e}");
+            }
             emit(&app, &progress);
             let _ = app.emit("library-changed", ());
             if let Ok(mut jobs) = app.state::<AppState>().imports.jobs.lock() {

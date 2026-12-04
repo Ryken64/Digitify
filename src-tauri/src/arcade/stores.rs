@@ -453,7 +453,7 @@ fn dedupe(paths: Vec<PathBuf>) -> Vec<PathBuf> {
         .collect()
 }
 
-fn steam_roots() -> Vec<PathBuf> {
+pub(super) fn steam_roots() -> Vec<PathBuf> {
     #[cfg(windows)]
     {
         let mut roots = Vec::new();

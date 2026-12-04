@@ -20,9 +20,15 @@
 .pv-stage.zoomed:active {
   cursor: grabbing;
 }
+/* Drawn at its actual size and scaled to the zoom (D-194); nothing caps it to the window, so a
+   big photo's own size can't keep it from fitting. Its middle sits on the window's middle however
+   big it is (in the grid, a photo wider than the window would start at its left edge). */
 .pv-image {
-  max-width: 100%;
-  max-height: 100%;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
   object-fit: contain;
   opacity: 0;
   transform-origin: center;
@@ -179,10 +185,30 @@
   backdrop-filter: none;
 }
 
-/* Home with a photo behind it (D-033), fading into the page color. */
-.page.with-wallpaper {
+/* Digitify's background (D-198; Home's alone until then, D-033): a photo behind the whole window,
+   the top bar included, fading into the page color as Home's did; over the look's own background
+   (Aero's bubbles too), under everything else. */
+.app:has(> .app-wallpaper) {
+  position: relative;
+  isolation: isolate;
+}
+.app:has(> .app-wallpaper)::before,
+.app:has(> .app-wallpaper)::after {
+  display: none;
+}
+.app-wallpaper {
   --wallpaper-fade: linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 55%, var(--bg) 100%);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
+}
+
+/* Actual size's 1:1, in the buttons' own size (D-194). */
+.pv-actual {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
 }

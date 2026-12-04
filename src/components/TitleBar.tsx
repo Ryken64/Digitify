@@ -1,10 +1,12 @@
 import { useLibraryScope } from "../lib/queries";
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ProfileButton } from "../features/profile/ProfileButton";
 import { ImportsButton } from "../features/online/History";
-import { Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
+import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
 import { MiniPlayer } from "./MiniPlayer";
@@ -12,10 +14,23 @@ import { MusicPill } from "./MusicPill";
 import { useMusic } from "../lib/music/MusicProvider";
 import { useDiscs } from "../lib/discs";
 import { usePreferences } from "../lib/preferences";
-import { api } from "../lib/api";
+import { api, artworkUrl, type ArcadePlaying } from "../lib/api";
 import { comboLabel, keysFor } from "../lib/shortcuts";
+import { isCasting, useCastStatus } from "../lib/cast";
 
 const appWindow = getCurrentWindow();
+
+/** The game playing now (D-197), kept fresh by Arcade's events: games starting and ending. */
+function usePlaying(): ArcadePlaying | null {
+  const queryClient = useQueryClient();
+  const playing = useQuery({ queryKey: ["arcade-playing"], queryFn: api.arcadePlaying });
+  useEffect(() => {
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: ["arcade-playing"] });
+    const stops = [listen("arcade-session", refresh), listen("arcade-changed", refresh)];
+    return () => stops.forEach((stop) => void stop.then((off) => off()));
+  }, [queryClient]);
+  return playing.data ?? null;
+}
 
 /** Minimize, maximize/restore and close, as round gel buttons (the window has no system frame). */
 export function WindowButtons() {
@@ -121,6 +136,8 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
   const { drives } = useDiscs();
   const discIn = drives.some((drive) => drive.media);
   const location = useRouterState({ select: (state) => state.location });
+  const playing = usePlaying();
+  const cast = useCastStatus();
   const urlQuery = location.pathname === "/search" ? String((location.search as { q?: string }).q ?? "") : "";
   const [query, setQuery] = useState(urlQuery);
   const input = useRef<HTMLInputElement>(null);
@@ -171,9 +188,36 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
             >
               <LibraryBig size={16} strokeWidth={2.5} aria-hidden /> <span className="appbar-nav-label">Library</span>
             </Link>
-            {/* Arcade (D-034): the games of the emulators on this computer. */}
-            <Link to="/arcade" className="appbar-nav-item" aria-current={location.pathname === "/arcade" ? "page" : undefined}>
-              <Joystick size={16} strokeWidth={2.5} aria-hidden /> <span className="appbar-nav-label">Arcade</span>
+            {/* Arcade (D-034): the games of the emulators on this computer. A game playing shows on it
+                from every screen (D-197): a green light, and pointed at, the game. */}
+            <Link
+              to="/arcade"
+              className={`appbar-nav-item${playing ? " playing" : ""}`}
+              aria-current={location.pathname === "/arcade" ? "page" : undefined}
+              aria-label={playing ? `Arcade, playing ${playing.title}` : undefined}
+            >
+              <span className="appbar-nav-icon">
+                <Joystick size={16} strokeWidth={2.5} aria-hidden />
+                {playing && <span className="appbar-live-dot" aria-hidden />}
+              </span>{" "}
+              <span className="appbar-nav-label">Arcade</span>
+              {playing && (
+                <span className="appbar-playing" role="tooltip">
+                  {playing.coverKey ? (
+                    <img src={artworkUrl(playing.coverKey)} alt="" style={{ background: playing.coverColor ?? undefined }} />
+                  ) : (
+                    <span className="appbar-playing-art" style={{ background: playing.coverColor ?? undefined }}>
+                      <Joystick size={18} aria-hidden />
+                    </span>
+                  )}
+                  <span className="appbar-playing-text">
+                    <small>
+                      <span className="appbar-live-dot" aria-hidden /> Playing now
+                    </small>
+                    <strong>{playing.title}</strong>
+                  </span>
+                </span>
+              )}
             </Link>
           </nav>
         )}
@@ -204,6 +248,13 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
           >
             <Gamepad2 size={18} strokeWidth={2.4} />
           </button>
+        )}
+        {/* Casting to a Chromecast (D-202): back to its remote from anywhere. */}
+        {searchEnabled && cast && isCasting(cast) && location.pathname !== "/cast" && (
+          <Link to="/cast" className="round-btn casting-button" aria-label={`Casting ${cast.title} to ${cast.device}`} title={`Casting to ${cast.device}: ${cast.title}`}>
+            <Cast size={18} strokeWidth={2.4} />
+            <span className="appbar-live-dot" aria-hidden />
+          </Link>
         )}
         {searchEnabled && drives.length > 0 && (
           <Link to="/discs" className={`round-btn disc-button${discIn ? " has-disc" : ""}`} aria-label={discIn ? "Discs (a disc is in)" : "Discs"} title="Discs">

@@ -21,6 +21,9 @@
 //! - Kega Fusion (Mega Drive, Sega CD, Master System, Game Gear), ZSNES and Snes9x (Super
 //!   Nintendo), Nestopia (NES), nullDC (Dreamcast, Windows) and ares (many consoles): the same, from
 //!   `Fusion.ini`, `zsnesw.cfg`, `snes9x.conf`, `nestopia.xml`, `nullDC.cfg` and `settings.bml` (D-111).
+//! - BlastEm (Mega Drive and its 32X games, Sega CD, Master System, Game Gear): the ROM browser's
+//!   starting folder (`blastem.cfg`, `ui` `initial_path`) and the last folder it opened a game from
+//!   (`sticky_path`), in `%LOCALAPPDATA%\blastem` or `~/.config/blastem`, or beside it (D-200).
 //! - PPSSPP (PSP), Flycast (Dreamcast), Cemu (Wii U), Azahar / Lime3DS / Citra (3DS), xemu (Xbox),
 //!   Xenia (Xbox 360, Windows) and Ryujinx (Switch): their game folders from `ppsspp.ini`,
 //!   `emu.cfg`, `settings.xml`, `qt-config.ini`, `xemu.toml` and `Config.json` (D-116).
@@ -49,6 +52,7 @@ pub enum Emulator {
     Fceux,
     Mgba,
     Fusion,
+    Blastem,
     Zsnes,
     Snes9x,
     Nestopia,
@@ -61,10 +65,12 @@ pub enum Emulator {
     Xemu,
     Xenia,
     Ryujinx,
+    /// D-204: for the Pico, the Copera and the SG-1000.
+    Mame,
 }
 
 impl Emulator {
-    pub const ALL: [Emulator; 25] = [
+    pub const ALL: [Emulator; 27] = [
         Emulator::Dolphin,
         Emulator::Project64,
         Emulator::Rmg,
@@ -80,6 +86,7 @@ impl Emulator {
         Emulator::Zsnes,
         Emulator::Mgba,
         Emulator::Fusion,
+        Emulator::Blastem,
         Emulator::NullDc,
         Emulator::Flycast,
         Emulator::Ppsspp,
@@ -89,6 +96,7 @@ impl Emulator {
         Emulator::Xemu,
         Emulator::Xenia,
         Emulator::Ares,
+        Emulator::Mame,
         Emulator::RetroArch,
     ];
 
@@ -107,6 +115,7 @@ impl Emulator {
             Emulator::Fceux => "fceux",
             Emulator::Mgba => "mgba",
             Emulator::Fusion => "fusion",
+            Emulator::Blastem => "blastem",
             Emulator::Zsnes => "zsnes",
             Emulator::Snes9x => "snes9x",
             Emulator::Nestopia => "nestopia",
@@ -119,6 +128,7 @@ impl Emulator {
             Emulator::Xemu => "xemu",
             Emulator::Xenia => "xenia",
             Emulator::Ryujinx => "ryujinx",
+            Emulator::Mame => "mame",
         }
     }
 
@@ -141,6 +151,7 @@ impl Emulator {
             Emulator::Fceux => "FCEUX",
             Emulator::Mgba => "mGBA",
             Emulator::Fusion => "Kega Fusion",
+            Emulator::Blastem => "BlastEm",
             Emulator::Zsnes => "ZSNES",
             Emulator::Snes9x => "Snes9x",
             Emulator::Nestopia => "Nestopia",
@@ -153,6 +164,7 @@ impl Emulator {
             Emulator::Xemu => "xemu",
             Emulator::Xenia => "Xenia",
             Emulator::Ryujinx => "Ryujinx",
+            Emulator::Mame => "MAME",
         }
     }
 
@@ -172,6 +184,7 @@ impl Emulator {
             Emulator::Fceux => &["fceux", "qfceux"],
             Emulator::Mgba => &["mgba"],
             Emulator::Fusion => &["fusion", "kega"],
+            Emulator::Blastem => &["blastem"],
             Emulator::Zsnes => &["zsnes"],
             Emulator::Snes9x => &["snes9x"],
             Emulator::Nestopia => &["nestopia"],
@@ -184,6 +197,7 @@ impl Emulator {
             Emulator::Xemu => &["xemu"],
             Emulator::Xenia => &["xenia"],
             Emulator::Ryujinx => &["ryujinx"],
+            Emulator::Mame => &["mame", "mame64"],
         }
     }
 
@@ -215,7 +229,8 @@ impl Emulator {
             Emulator::Azahar => Some("org.azahar_emu.Azahar"),
             Emulator::Xemu => Some("app.xemu.xemu"),
             Emulator::Ryujinx => Some("io.github.ryubing.Ryujinx"),
-            Emulator::Project64 | Emulator::Fusion | Emulator::Zsnes | Emulator::NullDc | Emulator::Xenia => None,
+            Emulator::Mame => Some("org.mamedev.MAME"),
+            Emulator::Project64 | Emulator::Fusion | Emulator::Blastem | Emulator::Zsnes | Emulator::NullDc | Emulator::Xenia => None,
         }
     }
 }
@@ -311,6 +326,7 @@ fn installed(emulator: Emulator) -> Option<Program> {
             Emulator::Fceux => &["fceux", "qfceux"],
             Emulator::Mgba => &["mgba-qt", "mgba"],
             Emulator::Fusion => &["kega-fusion", "Fusion", "fusion"],
+            Emulator::Blastem => &["blastem"],
             Emulator::Zsnes => &["zsnes"],
             Emulator::Snes9x => &["snes9x-gtk", "snes9x"],
             Emulator::Nestopia => &["nestopia"],
@@ -321,6 +337,7 @@ fn installed(emulator: Emulator) -> Option<Program> {
             Emulator::Azahar => &["azahar", "lime3ds", "lime3ds-gui", "citra-qt", "citra"],
             Emulator::Xemu => &["xemu"],
             Emulator::Ryujinx => &["ryujinx", "Ryujinx"],
+            Emulator::Mame => &["mame"],
             Emulator::Project64 | Emulator::NullDc | Emulator::Xenia => return None,
         };
         if let Some(path) = binaries.iter().find_map(|b| crate::tools::find_on_path(b)) {
@@ -410,10 +427,28 @@ fn settings(emulator: Emulator, program: &Program) -> (Vec<(PathBuf, bool)>, Opt
         Emulator::Rpcs3 => (rpcs3_dir(program).map(|dir| rpcs3_folders(&dir)).unwrap_or_default(), None),
         Emulator::MelonDs => (melonds_folder(program).map(|p| vec![(p, false)]).unwrap_or_default(), None),
         Emulator::Desmume => (desmume_folders(program), None),
+        // D-204: MAME's `rompath` (in its mame.ini), and the folders in it named for the consoles
+        // Arcade starts in it.
+        Emulator::Mame => (mame_folders(program), None),
         Emulator::RetroArch => match retroarch_dirs(program) {
             Some((playlists, thumbnails)) => (vec![(playlists, false)], Some(thumbnails)),
             None => (Vec::new(), None),
         },
+        // BlastEm's `sticky_path` is the folder alone, on one line.
+        Emulator::Blastem => {
+            let mut folders = Vec::new();
+            for file in settings_files(emulator, program) {
+                let Ok(text) = std::fs::read_to_string(&file) else { continue };
+                let found = if file.file_name().is_some_and(|n| n == "sticky_path") { vec![(PathBuf::from(text.trim()), false)] } else { recent_folders(&text) };
+                for folder in found {
+                    // `$HOME` and `$EXEDIR` (its defaults) are no game folder of the user's.
+                    if !folder.0.as_os_str().is_empty() && !folder.0.to_string_lossy().contains('$') && !folders.contains(&folder) {
+                        folders.push(folder);
+                    }
+                }
+            }
+            (folders, None)
+        }
         Emulator::Mesen
         | Emulator::Fceux
         | Emulator::Mgba
@@ -436,6 +471,56 @@ fn settings(emulator: Emulator, program: &Program) -> (Vec<(PathBuf, bool)>, Opt
     }
 }
 
+/// MAME's game folders (D-204): each of its `rompath` folders (relative ones beside its program, or
+/// in its settings folder on Linux), with the ones in it named for the Pico, the Copera, the SG-1000
+/// and the SC-3000 searched too.
+fn mame_folders(program: &Program) -> Vec<(PathBuf, bool)> {
+    let mut bases: Vec<PathBuf> = Vec::new();
+    if let Program::Native(exe) = program {
+        bases.extend(exe.parent().map(Path::to_path_buf));
+    }
+    #[cfg(not(windows))]
+    {
+        match program {
+            Program::Flatpak(id) => bases.push(home().join(".var/app").join(id).join(".mame")),
+            Program::Native(_) => bases.push(home().join(".mame")),
+        }
+    }
+    let mut folders: Vec<(PathBuf, bool)> = Vec::new();
+    for base in &bases {
+        let ini = ["mame.ini", "ini/mame.ini"].iter().map(|n| base.join(n)).find(|p| p.is_file());
+        let paths = ini.and_then(|p| std::fs::read_to_string(p).ok()).map(|text| mame_rompath(&text)).unwrap_or_else(|| vec!["roms".to_string()]);
+        for entry in paths {
+            let entry = entry.replace("$HOME", &home_text());
+            let path = if Path::new(&entry).is_absolute() { PathBuf::from(&entry) } else { base.join(&entry) };
+            if !path.is_dir() || folders.iter().any(|(p, _)| *p == path) {
+                continue;
+            }
+            for name in ["pico", "copera", "sg1000", "sc3000"] {
+                let inner = path.join(name);
+                if inner.is_dir() {
+                    folders.push((inner, true));
+                }
+            }
+            folders.push((path, false));
+        }
+    }
+    folders
+}
+
+/// The folders of a mame.ini's `rompath` line (separated by `;`).
+fn mame_rompath(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix("rompath").filter(|rest| rest.starts_with(char::is_whitespace)))
+        .map(|rest| rest.trim().trim_matches('"').split(';').map(|p| p.trim().trim_matches('"').to_string()).filter(|p| !p.is_empty()).collect())
+        .unwrap_or_default()
+}
+
+fn home_text() -> String {
+    std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default()
+}
+
 /// The settings files of the emulators read for their recent games: beside a portable copy, else
 /// in the user's settings.
 fn settings_files(emulator: Emulator, program: &Program) -> Vec<PathBuf> {
@@ -443,6 +528,7 @@ fn settings_files(emulator: Emulator, program: &Program) -> Vec<PathBuf> {
         Emulator::Mesen => &["settings.json"],
         Emulator::Fceux => &["fceux.cfg"],
         Emulator::Fusion => &["Fusion.ini"],
+        Emulator::Blastem => &["blastem.cfg", "default.cfg", "sticky_path"],
         Emulator::Zsnes => &["zsnesw.cfg", "zsnesl.cfg", "zsnes.cfg"],
         Emulator::Snes9x => &["snes9x.conf", "snes9x.cfg"],
         Emulator::Nestopia => &["nestopia.xml", "nestopia.conf"],
@@ -468,6 +554,7 @@ fn settings_files(emulator: Emulator, program: &Program) -> Vec<PathBuf> {
             Emulator::Mesen => dirs.extend(env("USERPROFILE").map(|p| p.join("Documents").join("Mesen2"))),
             Emulator::Mgba => dirs.extend(env("APPDATA").map(|p| p.join("mGBA"))),
             Emulator::Ares => dirs.extend(env("LOCALAPPDATA").map(|p| p.join("ares"))),
+            Emulator::Blastem => dirs.extend(env("LOCALAPPDATA").map(|p| p.join("blastem"))),
             Emulator::Ppsspp => dirs.extend(env("USERPROFILE").map(|p| p.join("Documents").join("PPSSPP"))),
             Emulator::Flycast => dirs.extend(env("APPDATA").map(|p| p.join("flycast"))),
             Emulator::Cemu => dirs.extend(env("APPDATA").map(|p| p.join("Cemu"))),
@@ -491,6 +578,7 @@ fn settings_files(emulator: Emulator, program: &Program) -> Vec<PathBuf> {
             Emulator::Azahar => ("config/azahar-emu", "azahar-emu"),
             Emulator::Xemu => ("data/xemu/xemu", "xemu/xemu"),
             Emulator::Ryujinx => ("config/Ryujinx", "Ryujinx"),
+            Emulator::Blastem => ("config/blastem", "blastem"),
             _ => ("config/mgba", "mgba"),
         };
         match program {
@@ -506,6 +594,8 @@ fn settings_files(emulator: Emulator, program: &Program) -> Vec<PathBuf> {
             Emulator::Nestopia => dirs.push(home().join(".nestopia")),
             Emulator::Zsnes => dirs.push(home().join(".zsnes")),
             Emulator::Fusion => dirs.push(home().join(".Kega Fusion")),
+            // Its last folder, with its saves.
+            Emulator::Blastem => dirs.push(xdg("XDG_DATA_HOME", ".local/share").join("blastem")),
             Emulator::Azahar => dirs.extend(["lime3ds-emu", "citra-emu"].iter().map(|n| xdg("XDG_CONFIG_HOME", ".config").join(n))),
             _ => {}
         }
@@ -519,7 +609,7 @@ fn folder_setting(key: &str) -> bool {
     let rom = key.contains("rom") && (key.contains("dir") || key.contains("path") || key.contains("folder"));
     let console = ["md", "gen", "sms", "gg", "scd", "32x", "cd", "iso", "image", "game"].iter().any(|c| key.starts_with(c)) && (key.ends_with("path") || key.ends_with("dir"));
     // Azahar's `Paths\gamedirs\2\path`, xemu's `games_dir`, Cemu's `<Entry>`, PPSSPP's `CurrentDirectory`.
-    let more = (key.contains("gamedirs") && key.ends_with("path")) || key.contains("games_dir") || key.contains("gamesdir") || key == "entry" || key == "currentdirectory";
+    let more = (key.contains("gamedirs") && key.ends_with("path")) || key.contains("games_dir") || key.contains("gamesdir") || key == "entry" || key == "currentdirectory" || key == "initial_path";
     key.contains("lastdir") || key.contains("lastfolder") || key.contains("lastrom") || rom || console || key == "path" || more
 }
 
@@ -971,6 +1061,20 @@ pub(crate) fn section_folder(text: &str, section: &str, recursive_default: bool)
 mod tests {
     use super::*;
 
+    #[test]
+    fn mames_rompath_d204() {
+        assert_eq!(mame_rompath("# CORE SEARCH PATH OPTIONS\nrompath                   roms;D:\\Games\\Pico\nhashpath hash\n"), ["roms", "D:\\Games\\Pico"]);
+        assert_eq!(mame_rompath("rompath \"$HOME/mame/roms\"\n"), ["$HOME/mame/roms"]);
+        assert!(mame_rompath("rompathx roms\n").is_empty());
+        let dir = std::env::temp_dir().join(format!("digitify-mame-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("roms").join("pico")).unwrap();
+        std::fs::write(dir.join("mame.exe"), b"x").unwrap();
+        let folders = mame_folders(&Program::Native(dir.join("mame.exe")));
+        assert!(folders.contains(&(dir.join("roms").join("pico"), true)) && folders.contains(&(dir.join("roms"), false)), "{folders:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// D-174: Citra where its installer puts it (a folder per build under %LOCALAPPDATA%\Citra),
     /// and where a downloaded build unpacks; its main program before its room server.
     #[cfg(windows)]
@@ -1045,6 +1149,31 @@ mod tests {
         assert_eq!(recent_folders(xemu)[..2], [(PathBuf::from("/xbox/discs"), false), (PathBuf::from("/xbox/other"), false)]);
         let ryujinx = "{\n  \"game_dirs\": [\n    \"/switch/games\",\n    \"/switch/more\"\n  ],\n  \"language_code\": \"en_US\"\n}";
         assert_eq!(recent_folders(ryujinx), vec![(PathBuf::from("/switch/games"), false), (PathBuf::from("/switch/more"), false)]);
+    }
+
+    #[test]
+    fn blastem_folders() {
+        // Its ROM browser's starting folder; its defaults ($HOME, $EXEDIR) are left out by its reader.
+        let cfg = "ui {
+	initial_path /roms/megadrive
+	remember_path on
+}
+";
+        assert_eq!(recent_folders(cfg), vec![(PathBuf::from("/roms/megadrive"), false)]);
+        let dir = std::env::temp_dir().join(format!("digitify-blastem-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("blastem.cfg"), "ui {
+	initial_path $HOME
+}
+").unwrap();
+        std::fs::write(dir.join("sticky_path"), "/roms/gamegear
+").unwrap();
+        let exe = dir.join("blastem.exe");
+        std::fs::write(&exe, b"").unwrap();
+        let (folders, _) = settings(Emulator::Blastem, &Program::Native(exe));
+        assert!(folders.contains(&(PathBuf::from("/roms/gamegear"), false)), "{folders:?}");
+        assert!(folders.iter().all(|(f, _)| !f.to_string_lossy().contains('$')));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

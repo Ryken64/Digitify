@@ -88,15 +88,19 @@ export function CollectionCard({ item, width, index }: { item: ItemCard; width?:
       <div className="card-art" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
-        {/* A playlist's ⋯, as a song's (D-185). */}
-        {setOf(item)?.kind === "playlist" && !selecting && <PlaylistQuick id={Number(setOf(item)!.key)} />}
-        {/* A collection's ⋯, as a playlist's (D-185). */}
-        {!setOf(item) && !selecting && <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} />}
+        {!selecting && <SetQuick item={item} />}
       </div>
       <div className="card-title">{item.title}</div>
       <div className="card-sub">{item.subtitle}</div>
     </Link>
   );
+}
+
+/** A playlist's ⋯, as a song's, and a collection's, as a playlist's (D-185), in every view (D-207). */
+function SetQuick({ item }: { item: ItemCard }) {
+  const set = setOf(item);
+  if (set?.kind === "playlist") return <PlaylistQuick id={Number(set.key)} />;
+  return set ? null : <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} />;
 }
 
 /** A collection as a row of the list view. */
@@ -113,6 +117,7 @@ export function CollectionRowItem({ item, top, index }: { item: ItemCard; top: n
       <span className="cell" />
       <span className="cell" />
       <span className="cell">{labelOf(item)}</span>
+      <span className="row-quick">{!selecting && <SetQuick item={item} />}</span>
     </Link>
   );
 }
@@ -125,6 +130,7 @@ export function CollectionShelfItem({ item, height, index }: { item: ItemCard; h
       <div className="shelf-cover collection-shelf" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ width: height * shapeOf(item).aspect, aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
+        {!selecting && <SetQuick item={item} />}
       </div>
     </Link>
   );
@@ -138,6 +144,7 @@ export function CollectionDetailRow({ item, top, height, index }: { item: ItemCa
       <div className="detail-cover" data-shape={shapeOf(item).shape} data-vt={`c${item.collection!.id}`} style={{ height: height - 26, aspectRatio: shapeOf(item).aspect, position: "relative" }}>
         <Art item={item} />
         <Tick selecting={selecting} checked={checked} />
+        {!selecting && <SetQuick item={item} />}
       </div>
       <div className="detail-body">
         <div className="detail-title">
@@ -172,6 +179,7 @@ export function CollectionCarouselItem({ item, front, style, onPick }: { item: I
       }}
     >
       <Art item={item} />
+      {front && <SetQuick item={item} />}
     </Link>
   );
 }
