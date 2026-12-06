@@ -4,8 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import { motionAllowed } from "../reader/chrome";
 import { Popover } from "radix-ui";
-import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, Search, Shuffle } from "lucide-react";
-import { api, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
+import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
+import { api, errorText, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
+import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
 import { GridDragProvider, moved } from "../../lib/gridDrag";
 import { coverShapeOf, usePreferences, type Layout, cardSizeOf, cardSizeChange, sizeKeyOf } from "../../lib/preferences";
@@ -128,6 +129,8 @@ const DURATION_SORTS: { value: SortKey; label: string }[] = [
 /** Play and Shuffle for a music view's tracks, in the view's order. */
 /** The last count shown, so a new category's tools don't flicker while its own arrives (D-183). */
 let lastToolTotal: number | null = null;
+/** Whether the last view had something for Surprise me, kept while the next one's count arrives. */
+let lastSurprise = false;
 
 function PlayAll({ params }: { params: Omit<QueryParams, "offset" | "limit"> }) {
   const playAndShow = usePlayAndShow();
@@ -193,6 +196,30 @@ function SurpriseButton({ base }: { base: Omit<QueryParams, "offset" | "limit"> 
   );
 }
 
+/** Whether each of Library's header buttons was shown in the view before (a tab rebuilds the view). */
+const slotShown = new Map<string, boolean>();
+
+/**
+ * A button of Library's header that stays in its place when it has nothing to do there, faded out
+ * (D-227). A new tab or category draws a new header: one that was shown in the view before and isn't
+ * now fades out (and the other way in) instead of being simply gone.
+ */
+function HeadSlot({ name, shown, children }: { name: string; shown: boolean; children: ReactNode }) {
+  const [entry] = useState(() => {
+    const was = slotShown.get(name);
+    return was === undefined || was === shown ? "" : shown ? " slot-in" : " slot-out";
+  });
+  const [first] = useState(shown);
+  useEffect(() => {
+    slotShown.set(name, shown);
+  }, [name, shown]);
+  return (
+    <div className={`head-slot${shown ? "" : " off"}${shown === first ? entry : ""}`} aria-hidden={!shown || undefined}>
+      {children}
+    </div>
+  );
+}
+
 /** The "Select" toggle; Ctrl+A selects everything and Esc stops selecting. */
 function SelectToggle({ base, collections, itemsShown }: { base: Omit<QueryParams, "offset" | "limit">; collections: number[]; itemsShown: boolean }) {
   const selection = useSelection();
@@ -217,6 +244,52 @@ function SelectToggle({ base, collections, itemsShown }: { base: Omit<QueryParam
     <button type="button" className="btn btn-sm" aria-pressed={selection.active} onClick={selection.active ? selection.stop : selection.start}>
       <ListChecks size={15} /> {selection.active ? "Selecting" : "Select"}
     </button>
+  );
+}
+
+/**
+ * Library's Refresh (D-216): the category (or the whole library) looked at as it is on disk now:
+ * new files in its watched folders, files gone or back, and files changed where they are read again.
+ * What it found shows under the button for a while.
+ */
+function RefreshButton({ category }: { category: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const timer = window.setTimeout(() => setNote(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [note]);
+  const run = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await api.libraryRefresh(category);
+      const parts = [
+        r.newFiles ? `${plural(r.newFiles, "new file")} coming in` : null,
+        r.updated ? `${plural(r.updated, "item")} updated` : null,
+        r.found ? `${plural(r.found, "file")} back` : null,
+        r.missing ? `${plural(r.missing, "file")} missing` : null,
+        r.failed ? `${plural(r.failed, "file")} couldn't be read` : null,
+      ].filter(Boolean);
+      setNote(parts.length ? parts.join(" · ") : "Everything is up to date");
+    } catch (reason) {
+      setNote(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="refresh-wrap">
+      <button type="button" className="btn" disabled={busy} title="Look again for new, changed and missing files" onClick={() => void run()}>
+        <RefreshCw size={16} className={busy ? "spin" : undefined} /> Refresh
+      </button>
+      {note && (
+        <span className="refresh-note" role="status">
+          {note}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -392,6 +465,10 @@ export function LibraryView({
   // count arrives, instead of vanishing and coming back (D-183).
   if (total != null) lastToolTotal = total;
   const toolTotal = total ?? lastToolTotal;
+  // Surprise me only where there's something to pick; while a view's count is on its way it stays as
+  // it was, rather than taking the last view's count (a collections count in Favorites, D-227).
+  const surprising = onlyCollections ? false : total == null ? lastSurprise : total > 0;
+  if (total != null || onlyCollections) lastSurprise = surprising;
   const lead = leadCards.length;
   const selection = useSelectionState(source);
   // Entrance animations play for a moment after the view, filter or sort changes, not while scrolling.
@@ -454,7 +531,24 @@ export function LibraryView({
       <div className={`library-view${selection.active ? " selecting" : ""}${cardDrag ? " arranging-in-place" : ""}`}>
         <div style={{ padding: "16px 40px 0" }}>
           {back}
+          {/* Surprise me, Select and Refresh at the Library header's right, where Arcade has
+              Refresh, Collections and Configuration (D-225); Select is there even in an empty view. */}
           <CategoryStrip
+            actions={
+              <>
+                {/* Each keeps its place where it has nothing to do, faded out, so the others don't move
+                    as the view changes (D-227). */}
+                <HeadSlot name="surprise" shown={surprising}>
+                  <SurpriseButton base={params} />
+                </HeadSlot>
+                <HeadSlot name="select" shown={!sets}>
+                  <SelectToggle base={params} collections={leadCards.map((c) => c.id)} itemsShown={!onlyCollections} />
+                </HeadSlot>
+                <HeadSlot name="refresh" shown={!base.search && !sets}>
+                  <RefreshButton category={base.category ?? null} />
+                </HeadSlot>
+              </>
+            }
             tools={
               <>
               {!base.search && (
@@ -469,8 +563,6 @@ export function LibraryView({
                   <CardSizeSlider value={cardSizeOf(preferences, sizeKeyOf(base))} onChange={(size) => update((current) => cardSizeChange(current, sizeKeyOf(base), size))} />
                 </label>
               )}
-              {toolTotal != null && toolTotal > 0 && !onlyCollections && <SurpriseButton base={params} />}
-              {toolTotal != null && toolTotal > 0 && !sets && <SelectToggle base={params} collections={leadCards.map((c) => c.id)} itemsShown={!onlyCollections} />}
               <label className="arcade-sort">
                 <span>Sort</span>
                 <select value={sets ? sets.sort : sort} onChange={(event) => (sets ? sets.onSort(event.target.value) : setSort(event.target.value as SortKey | ""))}>
@@ -498,10 +590,10 @@ export function LibraryView({
                 <div className="count">
                   {sets
                     ? sets.loading
-                      ? " "
+                      ? " "
                       : `${lead.toLocaleString()} ${lead === 1 ? sets.noun[0] : sets.noun[1]}`
                     : itemTotal == null
-                      ? " "
+                      ? " "
                       : onlyCollections
                         ? `${lead.toLocaleString()} ${lead === 1 ? "collection" : "collections"}`
                         : `${itemTotal.toLocaleString()} ${itemTotal === 1 ? "item" : "items"}`}

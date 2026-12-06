@@ -301,11 +301,16 @@ impl YtDlp {
                 template.push(work.join("cover.%(ext)s"));
                 template
             })
-            .args(quality.args(audio))
-            .arg("--")
-            .arg(url);
+            .args(quality.args(audio));
+        // Its share of the speed limit (D-218), as it starts.
+        if let Some(rate) = crate::transfers::share() {
+            command.arg("--limit-rate").arg(rate.to_string());
+        }
+        command.arg("--").arg(url);
         let (mut child, lines) = self.spawn(command)?;
         let mut formats: Vec<String> = Vec::new();
+        // Each format's bytes so far, for the bytes downloaded (D-218).
+        let mut counted: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
         let mut file: Option<PathBuf> = None;
         let mut errors = String::new();
         // The last things it said, for the log when it fails.
@@ -324,6 +329,13 @@ impl YtDlp {
                         let format = fields.next().unwrap_or_default();
                         let number = |value: Option<&str>| value.and_then(|v| v.parse::<f64>().ok()).filter(|v| *v > 0.0);
                         let done = number(fields.next());
+                        // What came since its last word; not its first (going on after a pause, what's
+                        // already here would count again).
+                        if let Some(bytes) = done.map(|d| d as u64) {
+                            if let Some(before) = counted.insert(format.to_string(), bytes) {
+                                crate::transfers::downloaded(bytes.saturating_sub(before));
+                            }
+                        }
                         let (total, estimate) = (number(fields.next()), number(fields.next()));
                         if let (Some(done), Some(total)) = (done, total.or(estimate)) {
                             let stages = formats.len().max(1) as f64;

@@ -5,7 +5,6 @@ import { listen } from "@tauri-apps/api/event";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ProfileButton } from "../features/profile/ProfileButton";
-import { ImportsButton } from "../features/online/History";
 import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
@@ -21,7 +20,7 @@ import { isCasting, useCastStatus } from "../lib/cast";
 const appWindow = getCurrentWindow();
 
 /** The game playing now (D-197), kept fresh by Arcade's events: games starting and ending. */
-function usePlaying(): ArcadePlaying | null {
+export function usePlaying(): ArcadePlaying | null {
   const queryClient = useQueryClient();
   const playing = useQuery({ queryKey: ["arcade-playing"], queryFn: api.arcadePlaying });
   useEffect(() => {
@@ -261,9 +260,7 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
             <Disc3 size={18} strokeWidth={2.4} />
           </Link>
         )}
-        {/* Downloads and imports, from anywhere (D-145). */}
-        {searchEnabled && <ImportsButton />}
-        {/* Your profile (D-149), beside Downloads. */}
+        {/* Downloads and imports are in the bar at the bottom (D-217). Your profile (D-149). */}
         {searchEnabled && <ProfileButton />}
         {searchEnabled && (
           <Link to="/settings" className="round-btn" aria-label="Settings" title="Settings">

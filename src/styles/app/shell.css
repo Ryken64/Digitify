@@ -107,7 +107,7 @@ button,
 .busy-indicator {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(22px + var(--statusbar, 0px));
   z-index: 2147483000;
   display: inline-flex;
   align-items: center;
@@ -123,6 +123,12 @@ button,
   transform: translateX(-50%);
   pointer-events: none;
   animation: busy-in 160ms var(--ease, ease-out);
+}
+.copy-note svg {
+  color: var(--success, #30a46c);
+}
+.copy-note.failed svg {
+  color: var(--warning);
 }
 @keyframes busy-in {
   from {

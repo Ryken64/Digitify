@@ -118,6 +118,7 @@ pub fn image(url: &str) -> Option<Vec<u8>> {
     space(url);
     let response = request.call().ok()?;
     let mut bytes = Vec::new();
-    response.into_reader().take(10 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
+    // Big enough for an animated cover (D-214).
+    response.into_reader().take(32 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
     (!bytes.is_empty()).then_some(bytes)
 }

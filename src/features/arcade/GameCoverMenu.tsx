@@ -31,7 +31,7 @@ export function useGameCover(game: ArcadeGame) {
     }
   };
   const choose = async () => {
-    const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "bmp"] }] });
+    const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }] });
     if (typeof path === "string") await run(() => api.arcadeSetCover(game.id, path));
   };
   const items = (

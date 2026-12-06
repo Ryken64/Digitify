@@ -215,6 +215,8 @@ textarea {
   place-items: center;
   width: 36px;
   height: 36px;
+  /* Round always: a long title beside it (a dialog's) can't squeeze it into an oval (D-231). */
+  flex-shrink: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;

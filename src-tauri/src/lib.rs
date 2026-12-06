@@ -11,6 +11,7 @@ mod builder;
 mod cast;
 mod categories;
 mod check;
+mod clipboard;
 mod chapters;
 mod config;
 mod copies;
@@ -42,11 +43,14 @@ mod updates;
 mod session;
 mod player;
 mod profile;
+mod refresh;
 mod reshape;
 mod series;
 mod setup;
 mod stats;
+mod storage;
 mod tools;
+mod transfers;
 mod tray;
 mod watch;
 mod watched;
@@ -210,6 +214,7 @@ pub fn run() {
             watched::watched_set_category,
             watched::watched_remove,
             watched::watched_look_now,
+            refresh::library_refresh,
             files::files_relink,
             library::categories_list,
             library::library_query,
@@ -239,6 +244,7 @@ pub fn run() {
             library::item_set_backdrop,
             library::item_remove,
             library::file_reveal,
+            clipboard::items_copy_files,
             organize::collections_list,
             organize::collection_tree,
             organize::collection_create,
@@ -313,6 +319,11 @@ pub fn run() {
             online::online_queue,
             online::online_cancel,
             online::online_retry,
+            online::online_pause,
+            transfers::transfers_stats,
+            transfers::transfers_set_limit,
+            storage::storage_disks,
+            storage::storage_usage,
             online::online_clear,
             online::online_keys_status,
             online::online_download_items,
@@ -324,6 +335,7 @@ pub fn run() {
             films::episodes_arrange,
             films::episode_remove,
             films::series_add_files,
+            films::films_guess,
             films::episode_set_thumb,
             films::episode_thumbs_fill,
             online::ytdlp_status,
@@ -388,6 +400,7 @@ pub fn run() {
             import::book_from_images,
             categories::categories_arrange,
             import::import_start,
+            import::import_drop_check,
             import::import_cancel,
             player::player_command,
             player::player_set_rect,

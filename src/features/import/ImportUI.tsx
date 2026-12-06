@@ -1,8 +1,10 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CircleCheck, Download, LoaderCircle, TriangleAlert, X } from "lucide-react";
-import type { ImportMode, ImportProgress } from "../../lib/api";
-import { useImporter } from "../../lib/importer";
+import { useQuery } from "@tanstack/react-query";
+import { Ban, Download, TriangleAlert } from "lucide-react";
+import { api, type FilmsChoice, type ImportMode } from "../../lib/api";
+import { plural } from "../../lib/format";
+import { refusal, useImporter } from "../../lib/importer";
 import { usePreferences } from "../../lib/preferences";
 import { useCategories } from "../../lib/queries";
 import { Dialog, Field } from "../../components/common";
@@ -20,6 +22,38 @@ export function ImportReviewDialog() {
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const paths = importer.pending ?? [];
+  // Movies & Series asks what the videos are (D-229), as From Videos does: each one a movie, or a
+  // series' episodes (a new series, or one already there).
+  const films = category === "video";
+  const guess = useQuery({ queryKey: ["films-guess", paths], queryFn: () => api.filmsGuess(paths), enabled: films && paths.length > 0, staleTime: Infinity });
+  const allSeries = useQuery({ queryKey: ["films-series"], queryFn: api.filmsSeries, enabled: films });
+  const [asSeries, setAsSeries] = useState(false);
+  const [target, setTarget] = useState<"new" | number>("new");
+  const [seriesName, setSeriesName] = useState("");
+  const [season, setSeason] = useState(1);
+  useEffect(() => {
+    setAsSeries(false);
+    setTarget("new");
+    setSeriesName("");
+    setSeason(1);
+  }, [importer.pending]);
+  // Files named as episodes (Show S01E02) start as that series' episodes: the one already there, or a new one by that name.
+  useEffect(() => {
+    const found = guess.data;
+    if (!found?.episodes) return;
+    setAsSeries(true);
+    const existing = found.series ? allSeries.data?.find((s) => s.title.toLowerCase() === found.series!.toLowerCase()) : undefined;
+    setTarget(existing ? existing.id : "new");
+    setSeriesName(found.series ?? "");
+  }, [guess.data, allSeries.data]);
+  const existing = typeof target === "number" ? allSeries.data?.find((s) => s.id === target) : undefined;
+  useEffect(() => {
+    if (!guess.data?.episodes) setSeason(existing ? existing.lastSeason : 1);
+  }, [existing, guess.data]);
+  const seriesReady = !films || !asSeries || target !== "new" || seriesName.trim().length > 0;
+  const choice: FilmsChoice | null = films
+    ? { series: asSeries ? { existing: target === "new" ? null : target, name: target === "new" ? seriesName.trim() : null, season } : null }
+    : null;
 
   useEffect(() => {
     if (importer.pending) {
@@ -36,7 +70,7 @@ export function ImportReviewDialog() {
     setBusy(true);
     update({ importMode: remember ? mode : "ask" });
     if (!category) return;
-    await importer.start(mode, category);
+    await importer.start(mode, category, choice);
     setBusy(false);
   };
 
@@ -51,7 +85,7 @@ export function ImportReviewDialog() {
           <button type="button" className="btn" onClick={importer.closeReview}>
             Cancel
           </button>
-          <button type="button" className="btn btn-primary" disabled={busy || !category} onClick={() => void submit()}>
+          <button type="button" className="btn btn-primary" disabled={busy || !category || !seriesReady} onClick={() => void submit()}>
             <Download size={16} /> Import
           </button>
         </>
@@ -97,6 +131,46 @@ export function ImportReviewDialog() {
           </select>
         </Field>
       )}
+      {films && (
+        <>
+          <Field label="They become">
+            <div className="segmented" role="group" aria-label="They become">
+              <button type="button" aria-pressed={!asSeries} onClick={() => setAsSeries(false)}>
+                Each one a movie
+              </button>
+              <button type="button" aria-pressed={asSeries} onClick={() => setAsSeries(true)}>
+                A series' episodes
+              </button>
+            </div>
+          </Field>
+          {asSeries && (
+            <>
+              <Field label="Series">
+                <select className="input" value={target === "new" ? "new" : String(target)} onChange={(event) => setTarget(event.target.value === "new" ? "new" : Number(event.target.value))}>
+                  <option value="new">A new series</option>
+                  {allSeries.data?.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title} ({plural(s.episodes, "episode")})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {target === "new" && (
+                <Field label="Name">
+                  <input className="input" value={seriesName} maxLength={200} placeholder="The series' name" onChange={(event) => setSeriesName(event.target.value)} />
+                </Field>
+              )}
+              {guess.data?.episodes ? (
+                <p className="hint">Their names say their seasons and episodes (S01E02…): each goes to its season, in that order.</p>
+              ) : (
+                <Field label="Season" hint={existing ? "Its episodes are numbered on from the last one in that season, in the files' order." : "Its episodes are numbered from 1, in the files' order."}>
+                  <input className="input from-videos-season" type="number" min={0} max={999} value={season} onChange={(event) => setSeason(Math.max(0, Math.min(999, Number(event.target.value) || 0)))} />
+                </Field>
+              )}
+            </>
+          )}
+        </>
+      )}
       <label className="checkbox">
         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
         Use this choice by default next time
@@ -106,93 +180,33 @@ export function ImportReviewDialog() {
   );
 }
 
-function summary(job: ImportProgress): string {
-  switch (job.phase) {
-    case "scanning":
-      return "Looking for media…";
-    case "importing":
-      return `Importing ${job.processed.toLocaleString()} of ${job.total.toLocaleString()}`;
-    case "done":
-      return job.total === 0 ? "No supported media found" : "Import finished";
-    case "cancelled":
-      return "Import cancelled";
-    default:
-      return "Import failed";
-  }
-}
-
-/** Progress for running and finished imports, in the bottom corner. */
-export function ImportPanel() {
-  const { jobs, cancel, dismiss } = useImporter();
-  const job = jobs.length ? jobs[jobs.length - 1] : null;
-  const clean = job?.phase === "done" && job.failed === 0 && job.errors.length === 0;
-
-  // A finished import clears itself (D-183): soon when it went well, a little later when something
-  // failed (what failed stays in the title bar's Downloads history, with Retry).
-  const finished = job?.phase === "done" || job?.phase === "cancelled";
-  useEffect(() => {
-    if (!job || !finished) return;
-    const timer = window.setTimeout(() => dismiss(job.jobId), clean ? 6000 : 12000);
-    return () => window.clearTimeout(timer);
-  }, [job, finished, clean, dismiss]);
-
-  if (!job) return null;
-  const running = job.phase === "scanning" || job.phase === "importing";
-  const fraction = job.total > 0 ? job.processed / job.total : 0;
-  return (
-    <section className="import-panel" aria-live="polite" aria-label="Import progress">
-      <header>
-        {running ? (
-          <LoaderCircle size={18} className="spin" aria-hidden />
-        ) : job.failed > 0 || job.phase === "failed" ? (
-          <TriangleAlert size={18} color="var(--warning)" aria-hidden />
-        ) : (
-          <CircleCheck size={18} color="var(--success)" aria-hidden />
-        )}
-        <span>{summary(job)}</span>
-        {running ? (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => cancel(job.jobId)}>
-            Cancel
-          </button>
-        ) : (
-          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(job.jobId)}>
-            <X size={16} />
-          </button>
-        )}
-      </header>
-      <div className={`progress${job.phase === "scanning" ? " indeterminate" : ""}`}>
-        <span style={{ width: job.phase === "scanning" ? undefined : `${Math.round(fraction * 100)}%` }} />
-      </div>
-      {running && job.current && <div className="current">{job.current}</div>}
-      <div className="stats">
-        <span className="chip accent">{job.imported.toLocaleString()} added</span>
-        {job.duplicates > 0 && <span className="chip">{job.duplicates.toLocaleString()} already in library</span>}
-        {job.skipped > 0 && <span className="chip">{job.skipped.toLocaleString()} not for this category, left out</span>}
-        {job.failed > 0 && <span className="chip warning">{job.failed.toLocaleString()} failed</span>}
-      </div>
-      {job.errors.length > 0 && (
-        <details>
-          <summary>Details</summary>
-          <ul>
-            {job.errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
+/**
+ * Files dragged over the window (D-228): where they'd go and whether they can. Only a Library
+ * category takes them, and only what it holds; a drop it won't take says why, for a moment.
+ */
 export function DropOverlay() {
-  const { dragging } = useImporter();
-  if (!dragging) return null;
+  const { drop, dropError } = useImporter();
   return (
-    <div className="drop-overlay">
-      <div>
-        <Download size={32} color="var(--accent)" aria-hidden />
-        Drop to import into your library
-      </div>
-    </div>
+    <>
+      {drop && (
+        <div className={`drop-overlay ${drop.state}`}>
+          <div>
+            {drop.state === "ok" || drop.state === "checking" ? <Download size={32} aria-hidden /> : <Ban size={32} aria-hidden />}
+            {drop.state === "ok" ? (
+              <span>Drop to add to {drop.category?.name}</span>
+            ) : drop.state === "checking" ? (
+              <span>Looking at what's for {drop.category?.name}…</span>
+            ) : (
+              <span>{refusal(drop).replace(" Nothing was added.", "")}</span>
+            )}
+          </div>
+        </div>
+      )}
+      {dropError && (
+        <div className="busy-indicator copy-note failed" role="alert">
+          <TriangleAlert size={16} aria-hidden /> {dropError}
+        </div>
+      )}
+    </>
   );
 }

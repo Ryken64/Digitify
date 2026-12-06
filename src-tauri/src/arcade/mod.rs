@@ -1072,7 +1072,23 @@ pub async fn arcade_find_covers(app: AppHandle, state: State<'_, AppState>, ids:
             }
             Ok(out)
         })?;
-        let queued = find_covers(&app, &library, &ids, &local, download, None, steam_covers.unwrap_or(false))?;
+        // "Its launcher's cover" (D-220): a PC game takes the cover its launcher shows, whatever its
+        // shape; Steam-size covers keep to the covers found for other games.
+        let steam_shape = steam_covers.unwrap_or(false);
+        let (launchers, others): (Vec<i64>, Vec<i64>) = if reset && steam_shape {
+            let pc: HashSet<i64> = library.db.with(|conn| {
+                let mut stmt = conn.prepare("SELECT id FROM arcade_games WHERE platform = 'pc'")?;
+                let rows = stmt.query_map([], |row| row.get::<_, i64>(0))?;
+                Ok(rows.collect::<Result<HashSet<_>, _>>()?)
+            })?;
+            ids.into_iter().partition(|id| pc.contains(id))
+        } else {
+            (Vec::new(), ids)
+        };
+        let mut queued = find_covers(&app, &library, &others, &local, download, None, steam_shape)?;
+        if !launchers.is_empty() {
+            queued += find_covers(&app, &library, &launchers, &local, download, None, false)?;
+        }
         let _ = app.emit("arcade-changed", ());
         Ok(queued)
     })

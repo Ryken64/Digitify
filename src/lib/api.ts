@@ -160,6 +160,17 @@ export interface DownloadQuality {
 }
 
 /** A series in Movies & Series that videos can join as episodes (D-135). */
+/** What videos added to Movies & Series become (D-229): each a movie (no series), or a series' episodes. */
+export interface FilmsChoice {
+  series: { existing: number | null; name: string | null; season: number } | null;
+}
+/** What the files picked for Movies & Series look like: how many videos, all named as episodes, the series they name. */
+export interface FilmsGuess {
+  videos: number;
+  episodes: boolean;
+  series: string | null;
+}
+
 export interface FilmSeries {
   id: number;
   title: string;
@@ -194,6 +205,14 @@ export interface YtDlpStatus {
   ffmpeg: boolean;
 }
 
+export interface LibraryRefreshReport {
+  newFiles: number;
+  updated: number;
+  missing: number;
+  found: number;
+  failed: number;
+}
+
 export interface OnlineJob {
   id: number;
   batch: number;
@@ -208,6 +227,44 @@ export interface OnlineJob {
   itemId: number | null;
   /** The online-only item this download takes the place of. */
   replaces: number | null;
+  /** The service's picture of it (D-218). */
+  thumbnail: string | null;
+}
+
+/** What's coming in, measured (D-218). */
+export interface TransferStats {
+  /** Bytes downloaded since Digitify started: read every second for the speed. */
+  downloaded: number;
+  /** The speed limit in bytes a second; 0 for none. */
+  limit: number;
+  paused: boolean;
+}
+
+/** A disk of this computer (D-218). */
+export interface DiskInfo {
+  label: string;
+  mount: string;
+  kind: "ssd" | "hdd" | "unknown";
+  removable: boolean;
+  total: number;
+  available: number;
+  /** The library, and so imports and downloads, is on it. */
+  library: boolean;
+  /** Little room left: under 10 GB, or under 5% and 50 GB. */
+  low: boolean;
+}
+
+/** What Digitify takes on one disk (D-218), in bytes. */
+export interface DiskUsage {
+  mount: string;
+  /** Media copied into the library. */
+  library: number;
+  /** Files left where they are. */
+  linked: number;
+  /** Covers, thumbnails and previews. */
+  artwork: number;
+  database: number;
+  backups: number;
 }
 
 export interface OnlineKeysStatus {
@@ -946,6 +1003,12 @@ export const api = {
   onlineQueue: () => invoke<OnlineJob[]>("online_queue"),
   onlineCancel: (id: number | null) => invoke<void>("online_cancel", { id }),
   onlineRetry: (id: number) => invoke<void>("online_retry", { id }),
+  /** Downloads & imports (D-218): pausing downloads, their speed and limit, and the disks. */
+  onlinePause: (paused: boolean) => invoke<void>("online_pause", { paused }),
+  transfersStats: () => invoke<TransferStats>("transfers_stats"),
+  transfersSetLimit: (bytesPerSecond: number) => invoke<void>("transfers_set_limit", { bytesPerSecond }),
+  storageDisks: () => invoke<DiskInfo[]>("storage_disks"),
+  storageUsage: () => invoke<DiskUsage[]>("storage_usage"),
   onlineClear: () => invoke<void>("online_clear"),
   onlineKeysStatus: () => invoke<OnlineKeysStatus>("online_keys_status"),
   onlineKeysSet: (service: "youtube" | "spotify" | "soundcloud", first: string | null, second: string | null) =>
@@ -982,6 +1045,8 @@ export const api = {
   watchedSetCategory: (id: number, category: string) => invoke<void>("watched_set_category", { id, category }),
   watchedRemove: (id: number) => invoke<void>("watched_remove", { id }),
   watchedLookNow: () => invoke<number>("watched_look_now"),
+  /** Library's Refresh (D-216): the watched folders, files gone or back, and files changed where they are, read again. */
+  libraryRefresh: (category: string | null) => invoke<LibraryRefreshReport>("library_refresh", { category }),
   arcadeForget: (id: number) => invoke<void>("arcade_forget", { id }),
   arcadeReveal: (id: number) => invoke<void>("arcade_reveal", { id }),
   /** Starts the game in its emulator; `n64` picks Project64 or RMG for Nintendo 64 games. */
@@ -1085,9 +1150,14 @@ export const api = {
       return report;
     }),
   fileReveal: (id: number) => invoke<void>("file_reveal", { id }),
+  /** Copy (D-221): the items' files on the clipboard; how many. */
+  itemsCopyFiles: (ids: number[]) => invoke<number>("items_copy_files", { ids }),
 
-  importStart: (paths: string[], mode: ImportMode, category: string | null) =>
-    invoke<number>("import_start", { request: { paths, mode, category } }),
+  importStart: (paths: string[], mode: ImportMode, category: string | null, films: FilmsChoice | null = null) =>
+    invoke<number>("import_start", { request: { paths, mode, category, films } }),
+  filmsGuess: (paths: string[]) => invoke<FilmsGuess>("films_guess", { paths }),
+  /** What a drop into a category can't take (D-228): the names of files it doesn't hold and of folders with nothing it holds. */
+  importDropCheck: (paths: string[], category: string) => invoke<string[]>("import_drop_check", { paths, category }),
   importCancel: (jobId: number) => invoke<void>("import_cancel", { jobId }),
 
   playerCommand: (args: unknown[]) => invoke<void>("player_command", { args }),
@@ -1241,6 +1311,8 @@ export interface ArcadeCoverChoice {
   preview: string;
   width: number;
   height: number;
+  /** It moves (D-214): an animated cover, kept moving if chosen. */
+  animated: boolean;
 }
 
 /** The game playing now (D-197). */
@@ -1406,7 +1478,14 @@ export interface PictureView {
 }
 
 /** Artwork served by the core's private `digitify` scheme. */
+/** An animated cover's key ends in `anim` (D-214), after its hash's 32 characters. */
+export function isAnimatedKey(key: string): boolean {
+  return key.length > 32 && key.endsWith("anim");
+}
+
+/** A cover's address. An animated one moves (one file at any size), still with Lighter effects (D-214). */
 export function artworkUrl(key: string, size: "thumb" | "cover" = "thumb"): string {
+  if (isAnimatedKey(key)) return document.documentElement.dataset.perf === "light" ? `${MEDIA}/${size}/${key}?still` : `${MEDIA}/cover/${key}`;
   return `${MEDIA}/${size}/${key}`;
 }
 

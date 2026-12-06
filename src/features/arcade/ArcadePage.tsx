@@ -4,7 +4,7 @@ import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Heart, Joystick, Layers, LoaderCircle, Settings2, X, LayoutGrid, ArrowLeft, BadgeCheck } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Heart, Joystick, Layers, LoaderCircle, RefreshCw, Settings2, X, LayoutGrid, ArrowLeft, BadgeCheck } from "lucide-react";
 import { api, errorText, onLinux, type ArcadeGame } from "../../lib/api";
 import type { ArcadeFilter } from "../../lib/preferences";
 import { usePreferences } from "../../lib/preferences";
@@ -12,7 +12,7 @@ import { GridDragProvider, useGridDragProps } from "../../lib/gridDrag";
 import { CardSizeSlider } from "../../components/common";
 import { LogoMark } from "./logos";
 import { CoverPicker } from "./CoverPicker";
-import { belongsTo, CollectionBar, CollectionsBoard, COMPLETED_ID, defaultCollection, FAVORITES_ID, useCollections, GameQuick } from "./Collections";
+import { belongsTo, CollectionBar, CollectionsBoard, COMPLETED_ID, defaultCollection, FAVORITES_ID, useCollections, GameQuick, ArcadeSelect } from "./Collections";
 import { GamePanel } from "./GamePanel";
 import { GameList, GameListRail, type ListHeading, type ListTools } from "./GameList";
 import { motionAllowed } from "../reader/chrome";
@@ -178,11 +178,24 @@ export function ArcadePage() {
     void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });
   };
 
-  const scan = async () => {
+  // `launchers` (Refresh, D-209): also the covers and icons as the launchers show them now, and
+  // Steam's hours when Keep Steam's hours up to date is on (D-215).
+  const scan = async (launchers = false) => {
     setScanning(true);
     setNotice(null);
     try {
-      setNotice(scanSummary(await api.arcadeScan(arcade.downloadCovers)));
+      const report = await api.arcadeScan(arcade.downloadCovers);
+      const renewed = launchers ? await api.arcadeFollowLauncherCovers(arcade.downloadCovers).catch(() => 0) : 0;
+      const hours = launchers && arcade.steamHoursAuto ? await api.arcadeSteamHoursApply().catch(() => 0) : 0;
+      setNotice(
+        scanSummary(report) +
+          (renewed ? ` · ${renewed} launcher ${renewed === 1 ? "cover" : "covers"} updated` : "") +
+          (hours ? ` · Steam's hours brought for ${hours} ${hours === 1 ? "game" : "games"}` : ""),
+      );
+      if (hours) {
+        void queryClient.invalidateQueries({ queryKey: ["arcade-steam-hours"] });
+        void queryClient.invalidateQueries({ queryKey: ["stats"] });
+      }
       refresh();
     } catch (reason) {
       setNotice(errorText(reason));
@@ -261,9 +274,16 @@ export function ArcadePage() {
     : collection
       ? { key: `collection:${collection.id}`, name: collection.name, logo: <CollectionLogo id={collection.id} size={14} className="arcade-list-logo" /> }
       : { key: `view:${view.current}`, name: viewName(view.current), logo: <ViewLogo view={view.current} size={14} className="arcade-list-logo" /> };
+  // A game's ⋯ › Select (D-209): selecting starts, or goes on, with that game ticked.
+  const selectGame = useCallback((id: number) => {
+    setSelecting(true);
+    setSelected(null);
+    setPicked((current) => new Set(current).add(id));
+  }, []);
   const listTools: ListTools | null =
     board === "collections" ? null : { canSurprise: shown.length > 1, onSurprise: surprise, selecting, onSelect: () => (selecting ? stopSelecting() : setSelecting(true)) };
   return (
+    <ArcadeSelect.Provider value={selectGame}>
     <div className={`arcade-view${selecting ? " selecting" : ""}${listOpen ? " with-list" : " with-rail"}`}>
       {!listOpen && <GameListRail onShow={showList} tools={listTools} />}
       {listOpen && (
@@ -303,6 +323,10 @@ export function ArcadePage() {
               <LoaderCircle size={16} className="spin" /> Looking for games…
             </span>
           )}
+          {/* Looks again for games, and takes the launchers' covers and icons as they are now (D-209). */}
+          <button type="button" className="btn" disabled={scanning} title="Look again for games, covers, icons and Steam's hours" onClick={() => void scan(true)}>
+            <RefreshCw size={16} className={scanning ? "spin" : undefined} /> Refresh
+          </button>
           {/* Collections' own screen (D-149); on it, and inside a collection, the same place goes back
               to all the games (D-184). */}
           {board !== "games" ? (
@@ -479,6 +503,7 @@ export function ArcadePage() {
       </div>
       {game && !selecting && <GamePanel game={game} running={status.data?.running ?? null} onClose={() => setSelected(null)} onPlay={() => void launch(game)} />}
     </div>
+    </ArcadeSelect.Provider>
   );
 }
 

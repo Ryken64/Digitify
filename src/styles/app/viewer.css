@@ -201,9 +201,32 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
-  background-size: cover;
-  background-position: center;
+}
+/* The photo placed as Adjust background says (D-212), the fade over it. */
+.app-wallpaper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.app-wallpaper::after,
+.wallpaper-adjust-fade {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--wallpaper-fade);
+  pointer-events: none;
+}
+.wallpaper-adjust {
+  --wallpaper-fade: linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 55%, var(--bg) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.wallpaper-adjust .picture-adjuster-frame {
+  background: var(--bg);
 }
 
 /* Actual size's 1:1, in the buttons' own size (D-194). */

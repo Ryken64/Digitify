@@ -1,6 +1,6 @@
 [package]
 name = "digitify"
-version = "0.13.0"
+version = "0.14.0"
 description = "Digitify: a home for all your media (Library) and a universal launcher for your games (Arcade)"
 authors = ["Digitify contributors"]
 license = "MIT"
@@ -41,7 +41,7 @@ imagesize = "0.15"
 kamadak-exif = "0.6"
 # Arcade's PC games (D-037): Xbox package family names, and recognizing a running game.
 sha2 = "0.10"
-sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
 # Comic archives besides ZIP (D-017): RAR via RARLAB's UnRAR source, 7z read-only, TAR.
 unrar = "0.5.8"
 sevenz-rust2 = { version = "0.24.2", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
@@ -74,6 +74,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Registry",
     "Win32_System_StationsAndDesktops",
     "Win32_System_RemoteDesktop",
+    # Copy (D-221): a file on the clipboard.
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
 ] }
 
 # Linux (D-031): drive ioctls, the X11 video host inside the GTK window, and the desktop keyring.

@@ -15,7 +15,7 @@ import { QuickMenu } from "../../components/QuickMenu";
  * A playlist's ⋯ on its card (D-185), wherever the library shows it (every view of Playlists): the
  * same button as a song's, with Play, Add music, its songs, Rename and Delete.
  */
-export function PlaylistQuick({ id }: { id: number }) {
+export function PlaylistQuick({ id, selectId }: { id: number; selectId?: number }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const playAndShow = usePlayAndShow();
@@ -50,7 +50,7 @@ export function PlaylistQuick({ id }: { id: number }) {
     </>
   );
   return (
-    <QuickMenu label={playlist.name} dialogs={dialogs}>
+    <QuickMenu label={playlist.name} dialogs={dialogs} selectId={selectId}>
             <DropdownMenu.Item className="menu-item" disabled={!playlist.tracks} onSelect={() => void play()}>
               <Play size={16} /> Play
             </DropdownMenu.Item>

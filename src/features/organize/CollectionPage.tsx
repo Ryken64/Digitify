@@ -85,13 +85,13 @@ export function CollectionBar({ category, id }: { category: Category; id: number
 /**
  * A collection's ⋯ on its card (D-185), as a playlist's: open it, Add media, Rename and Delete.
  */
-export function CollectionQuick({ category: key, id, name }: { category: string; id: number; name: string }) {
+export function CollectionQuick({ category: key, id, name, selectId }: { category: string; id: number; name: string; selectId?: number }) {
   const navigate = useNavigate();
   const category = useCategories().data?.find((c) => c.key === key);
   const actions = useCollectionActions(category, id, name);
   if (!category) return null;
   return (
-    <QuickMenu label={name} dialogs={actions.dialogs}>
+    <QuickMenu label={name} dialogs={actions.dialogs} selectId={selectId}>
       <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/library/$scope", params: { scope: key }, search: { tab: "collections", collection: id } })}>
         <FolderOpen size={16} /> Open
       </DropdownMenu.Item>

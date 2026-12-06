@@ -6,7 +6,7 @@ import { useArrival } from "../lib/arrival";
 import { usePreferences } from "../lib/preferences";
 
 /** Library's header and its sections as buttons, like Arcade's (D-042); Home's tiles do the same on Home. */
-export function CategoryStrip({ tools }: { tools?: ReactNode }) {
+export function CategoryStrip({ tools, actions }: { tools?: ReactNode; actions?: ReactNode }) {
   const categories = useCategories();
   const dashboard = useDashboard();
   const total = dashboard.data?.totals.items;
@@ -26,6 +26,8 @@ export function CategoryStrip({ tools }: { tools?: ReactNode }) {
             <p>Your pictures, music, videos, movies and series, books, comics and manga, kept on this computer.</p>
           </div>
         </div>
+        {/* Where Arcade's Refresh, Collections and Configuration are (D-225). */}
+        {actions && <div className="arcade-head-actions library-head-actions">{actions}</div>}
       </header>
       {/* The sections as Arcade's view buttons, with the view's find, Select, Size and Sort beside
           them, as in Arcade's toolbar (D-043). */}

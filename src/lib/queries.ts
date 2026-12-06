@@ -38,7 +38,7 @@ export function useLibraryVersion(): number {
 export function libraryChanged(queryClient: QueryClient) {
   libraryVersion++;
   versionListeners.forEach((listener) => listener());
-  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["collection-items"], ["online-count"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"]]) {
+  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["collection-items"], ["online-count"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"], ["aspects"]]) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }

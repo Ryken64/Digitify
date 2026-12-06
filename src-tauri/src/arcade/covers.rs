@@ -459,6 +459,8 @@ pub struct CoverChoice {
     pub preview: String,
     pub width: u32,
     pub height: u32,
+    /// It moves (D-214): kept moving if chosen.
+    pub animated: bool,
 }
 
 /// Looks for every cover of a game (D-118) and keeps them to choose from: each found once (the
@@ -495,7 +497,10 @@ pub async fn arcade_cover_choices(app: AppHandle, state: State<'_, AppState>, ar
         if steam_covers == Some(true) {
             found.sort_by_key(|(_, bytes)| !steam_shaped(bytes));
         }
+        // The animated ones (D-214) after the still ones, a few of them kept besides those.
+        let (moving, mut found): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, bytes)| crate::artwork::moves(bytes));
         found.truncate(most_kept);
+        found.extend(moving.into_iter().take(4));
         Ok(found)
     })
     .await?;
@@ -509,7 +514,8 @@ pub async fn arcade_cover_choices(app: AppHandle, state: State<'_, AppState>, ar
         if image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 82).encode_image(&small).is_err() {
             continue;
         }
-        choices.push(CoverChoice { index: kept.len(), source: source.clone(), preview: format!("data:image/jpeg;base64,{}", crate::tools::base64(&jpeg)), width, height });
+        let animated = crate::artwork::moves(&bytes);
+        choices.push(CoverChoice { index: kept.len(), source: source.clone(), preview: format!("data:image/jpeg;base64,{}", crate::tools::base64(&jpeg)), width, height, animated });
         kept.push((source, bytes));
     }
     if let Ok(mut all) = arcade.choices.lock() {
@@ -586,7 +592,7 @@ pub(super) fn follow_launcher_covers(library: &Library, download: bool) -> AppRe
             },
         };
         let Some(bytes) = bytes else { continue };
-        if key.as_deref() == Some(&blake3::hash(&bytes).to_hex()[..32]) {
+        if key.as_deref() == Some(crate::artwork::key_of(&bytes).as_str()) {
             continue;
         }
         if set_cover(library, id, &bytes, "store").is_ok() {

@@ -153,6 +153,14 @@ export interface EbookPreferences {
   brightness: number;
 }
 
+/** Digitify's background's place (D-212): Fill or Fit, how far it's zoomed in (1–4) and which point is in the middle (percent). */
+export interface WallpaperView {
+  fit: "fill" | "fit";
+  zoom: number;
+  x: number;
+  y: number;
+}
+
 export interface Preferences {
   /** The visual identity the appearance settings belong to (a marker for settings saved before D-016). */
   style: "breeze";
@@ -230,6 +238,8 @@ export interface Preferences {
   importMode: "ask" | ImportMode;
   /** What yt-dlp downloads from links (D-133). */
   downloads: DownloadQuality;
+  /** The most bytes a second downloads take together (D-218); 0 for no limit. One of DOWNLOAD_LIMITS. */
+  downloadLimit: number;
   /** The video player's Back leaves the video playing in a corner (D-141); otherwise it closes it. */
   videoBackToCorner: boolean;
   /** Which corner the small video sits in (D-145): top or bottom, left or right. */
@@ -248,6 +258,8 @@ export interface Preferences {
   /** Digitify's background (D-198, Home's until then, D-033): a photo behind the whole app but Big
    *  Picture, the readers and the players, by item id; none for the plain page. */
   homeWallpaper: number | null;
+  /** How the background sits (D-212): Fill covers the window (zoomed and moved as dragged), Fit shows the whole photo. */
+  wallpaperView: WallpaperView;
   /** Seconds each photo stays up in the image viewer's slideshow. */
   slideshowSeconds: number;
   /** Arcade (D-034): covers from GameTDB, the Nintendo 64 emulator, and how the games are shown. */
@@ -406,6 +418,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   shelfLook: "breeze",
   importMode: "ask",
   downloads: { video: "best", container: "mkv", audio: "mp3" },
+  downloadLimit: 0,
   videoBackToCorner: true,
   pipCorner: "br",
   music: DEFAULT_MUSIC,
@@ -416,6 +429,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   shortcuts: {},
   home: { order: [...HOME_SECTIONS], hidden: [] },
   homeWallpaper: null,
+  wallpaperView: { fit: "fill", zoom: 1, x: 50, y: 50 },
   slideshowSeconds: 5,
   arcade: {
     downloadCovers: true,
@@ -444,6 +458,11 @@ function picker<T>(raw: unknown, defaults: T) {
 }
 
 const isBoolean = (v: unknown) => typeof v === "boolean";
+const isWallpaperView = (v: unknown) => {
+  const w = v as WallpaperView | null;
+  const within = (n: unknown, low: number, high: number) => typeof n === "number" && n >= low && n <= high;
+  return !!w && (w.fit === "fill" || w.fit === "fit") && within(w.zoom, 1, 4) && within(w.x, 0, 100) && within(w.y, 0, 100);
+};
 const isBrightness = (v: unknown) => typeof v === "number" && v >= 40 && v <= 100;
 
 function isMusicSource(v: unknown): v is MusicSource {
@@ -510,6 +529,9 @@ function sanitizeVolumes(raw: unknown): Preferences["volumes"] {
   const isVolume = (v: unknown) => typeof v === "number" && v >= 0 && v <= 100;
   return { video: Math.round(pick("video", isVolume)), music: Math.round(pick("music", isVolume)) };
 }
+
+/** The download speed limits to choose from (D-218), in bytes a second; 0 is none. */
+export const DOWNLOAD_LIMITS = [0, 512 * 1024, 1024 ** 2, 2 * 1024 ** 2, 5 * 1024 ** 2, 10 * 1024 ** 2, 25 * 1024 ** 2, 50 * 1024 ** 2];
 
 function sanitizeDownloads(raw: unknown): DownloadQuality {
   const pick = picker(raw, DEFAULT_PREFERENCES.downloads);
@@ -830,6 +852,7 @@ function sanitize(raw: unknown): Preferences {
     shelfLook: pick("shelfLook", (v) => ["breeze", "wood", "glass", "metal"].includes(v as string)),
     importMode: pick("importMode", (v) => v === "ask" || v === "reference" || v === "copy"),
     downloads: sanitizeDownloads((raw as Raw<Preferences>)?.downloads),
+    downloadLimit: pick("downloadLimit", (v) => typeof v === "number" && DOWNLOAD_LIMITS.includes(v)),
     videoBackToCorner: pick("videoBackToCorner", isBoolean),
     pipCorner: pick("pipCorner", (v) => v === "tl" || v === "tr" || v === "bl" || v === "br"),
     music: sanitizeMusic((raw as Raw<Preferences>)?.music),
@@ -840,6 +863,7 @@ function sanitize(raw: unknown): Preferences {
     shortcuts: sanitizeShortcuts((raw as Raw<Preferences>)?.shortcuts),
     home: sanitizeHome((raw as Raw<Preferences>)?.home),
     homeWallpaper: pick("homeWallpaper", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
+    wallpaperView: pick("wallpaperView", isWallpaperView),
     slideshowSeconds: pick("slideshowSeconds", (v) => typeof v === "number" && SLIDESHOW_SECONDS.includes(v)),
     arcade: sanitizeArcade((raw as Raw<Preferences>)?.arcade),
   };

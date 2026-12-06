@@ -54,6 +54,10 @@ pub struct ImportRequest {
     /// Started by a watched folder (D-060): kept in the history only when it added or failed something.
     #[serde(default, skip_deserializing)]
     pub watched: bool,
+    /// Added to Movies & Series (D-229): each video a movie, or a series' episodes. None: as their
+    /// names say (episodes named `S01E02` make a series, D-018).
+    #[serde(default)]
+    pub films: Option<crate::films::FilmsChoice>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -174,6 +178,44 @@ fn run(
                 other => vec![other],
             })
             .collect();
+    }
+    // Movies & Series, told what the videos are (D-229).
+    if let (Some(choice), Some("video")) = (&request.films, picked_handler.as_deref()) {
+        match &choice.series {
+            // Each one a movie, even one named as an episode.
+            None => {
+                candidates = candidates
+                    .into_iter()
+                    .flat_map(|candidate| match candidate {
+                        Candidate::Series { episodes, .. } => episodes.into_iter().map(|(path, _)| Candidate::Single { kind: Kind::Video, path }).collect(),
+                        other => vec![other],
+                    })
+                    .collect();
+            }
+            // All of them one series' episodes; anything not a video is left out.
+            Some(target) => {
+                let mut videos: Vec<PathBuf> = Vec::new();
+                for candidate in candidates {
+                    match candidate {
+                        Candidate::Single { kind: Kind::Video, path } => videos.push(path),
+                        Candidate::Series { episodes, .. } => videos.extend(episodes.into_iter().map(|(path, _)| path)),
+                        _ => progress.skipped += 1,
+                    }
+                }
+                videos.sort_by(|a, b| natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
+                progress.total = videos.len();
+                progress.phase = "importing";
+                progress.current = target.name.clone();
+                emit(app, progress);
+                let added = crate::films::import_series(library, &videos, request.mode, target)?;
+                progress.imported = added;
+                progress.duplicates = videos.len().saturating_sub(added);
+                progress.processed = videos.len();
+                progress.phase = "done";
+                progress.current = None;
+                return Ok(());
+            }
+        }
     }
     progress.total = candidates.len();
     progress.phase = "importing";
@@ -326,6 +368,71 @@ impl Candidate {
             Candidate::FromVideo { path, .. } => vec![path],
         }
     }
+}
+
+/// Whether a category of `handler` holds files of `kind` (D-125): Music takes videos too, their
+/// sound becoming MP3s (D-132); Books takes comics (D-183); a folder of pictures for Books or a
+/// comic category is a book made of them (`folder`).
+fn holds(handler: &str, kind: Kind, folder: bool) -> bool {
+    match handler {
+        "generic" => true,
+        "image" => kind == Kind::Image,
+        "video" => kind == Kind::Video,
+        "audio" => matches!(kind, Kind::Audio | Kind::Video),
+        "book" => matches!(kind, Kind::Ebook | Kind::Pdf | Kind::ComicArchive) || (folder && kind == Kind::Image),
+        "comic" => matches!(kind, Kind::ComicArchive | Kind::Pdf) || (folder && kind == Kind::Image),
+        _ => false,
+    }
+}
+
+/// What a drop into a Library category can't take (D-228): each file it doesn't hold, and each
+/// folder with nothing in it that it holds. Empty: all of it can go in, as Add files and Add a
+/// folder would take it.
+#[tauri::command]
+pub async fn import_drop_check(state: State<'_, AppState>, paths: Vec<String>, category: String) -> AppResult<Vec<String>> {
+    let library = state.library()?;
+    let handler: String = library.db.with(|conn| {
+        conn.query_row("SELECT handler FROM categories WHERE key = ?1", [&category], |row| row.get(0))
+            .optional()?
+            .ok_or_else(|| AppError::msg("That category isn't in this library."))
+    })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter(|path| {
+                let path = Path::new(path);
+                if path.is_dir() {
+                    // Stops at the first file it holds.
+                    !WalkDir::new(path)
+                        .follow_links(false)
+                        .into_iter()
+                        .filter_map(Result::ok)
+                        .any(|e| e.file_type().is_file() && kind_of(e.path()).is_some_and(|kind| holds(&handler, kind, true)))
+                } else {
+                    !kind_of(path).is_some_and(|kind| holds(&handler, kind, false))
+                }
+            })
+            .map(|path| Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(path))
+            .collect()
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))
+}
+
+/// The video files in `paths` (folders looked through), in their names' order.
+pub fn video_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        if path.is_dir() {
+            found.extend(WalkDir::new(path).follow_links(false).into_iter().filter_map(Result::ok).filter(|e| e.file_type().is_file()).map(|e| e.into_path()));
+        } else if path.is_file() {
+            found.push(path.clone());
+        }
+    }
+    found.retain(|path| matches!(kind_of(path), Some(Kind::Video)));
+    found.sort_by(|a, b| natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
+    found.dedup();
+    found
 }
 
 /// `pictures`: they're being added to a picture category (D-125), so every image counts, even one
@@ -1198,7 +1305,7 @@ fn insert(
             draft.description,
             art.map(|a| a.key.as_str()),
             art.map(|a| a.color.as_str()),
-            Value::Object(draft.metadata.clone()).to_string(),
+            Value::Object(with_snapshot(draft, art.map(|a| a.key.as_str()))).to_string(),
         ],
     )?;
     let item_id = tx.last_insert_rowid();
@@ -1213,6 +1320,148 @@ fn insert(
     reindex(&tx, item_id)?;
     tx.commit()?;
     Ok(item_id)
+}
+
+/// The item's details as its file gave them (D-216), kept as `fromFile`: a later Refresh changes
+/// a detail only while it still reads as the file gave it, so what was changed by hand stays.
+fn snapshot(draft: &Draft, cover: Option<&str>) -> Value {
+    json!({
+        "title": draft.title,
+        "year": draft.year,
+        "artist": draft.people.iter().find(|(_, role)| *role == "artist").map(|(name, _)| name.clone()),
+        "coverKey": cover,
+        "meta": Value::Object(draft.metadata.clone()),
+    })
+}
+
+fn with_snapshot(draft: &Draft, cover: Option<&str>) -> Map<String, Value> {
+    let mut metadata = draft.metadata.clone();
+    metadata.insert("fromFile".into(), snapshot(draft, cover));
+    metadata
+}
+
+/// What Refresh found when it read a changed file again (D-216).
+pub enum Reread {
+    /// The item took what changed in its file.
+    Updated,
+    /// Only the file's size and date were noted (several files, or a kind read as a whole).
+    Noted,
+}
+
+/// Reads a file that changed where it is again (D-216): its size, date and fingerprint, and for an
+/// item of one file, its details and cover. A detail changes only while it reads as the file gave
+/// it last time (`fromFile`); one changed by hand stays. A photo's thumbnail always follows its file
+/// (unless a cover of its own was chosen), turned as the viewer turned it.
+pub fn reread(library: &Library, file_id: i64, item_id: i64, category: &str, path: &Path, single: bool) -> AppResult<Reread> {
+    let metadata = std::fs::metadata(path)?;
+    let size = metadata.len();
+    let modified = files::modified_unix(&metadata);
+    let quick_hash = files::quick_hash(path, size)?;
+    let note = |conn: &Connection| -> AppResult<()> {
+        conn.execute("UPDATE files SET size = ?2, modified_at = ?3, quick_hash = ?4, status = 'ok', last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", params![file_id, size as i64, modified, quick_hash])?;
+        Ok(())
+    };
+    let (title, year, cover, meta_text, series): (String, Option<i64>, Option<String>, String, bool) = library.db.with(|conn| {
+        Ok(conn.query_row("SELECT title, year, cover_key, metadata, coalesce(json_extract(metadata, '$.kind') = 'series', 0) FROM items WHERE id = ?1", [item_id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
+        })?)
+    })?;
+    let file = FileDraft { path: path.to_path_buf(), size, modified, quick_hash: quick_hash.clone(), part: None };
+    let mut meta: Map<String, Value> = serde_json::from_str(&meta_text).unwrap_or_default();
+    let draft = match (category, kind_of(path)) {
+        _ if !single || series => None,
+        ("pictures", Some(Kind::Image)) => {
+            let mut d = describe_picture(path, &[], vec![file]);
+            d.ready_art = pictures::store_artwork(library, path, pictures::View::from_metadata(&meta)).map_err(|e| log::warn!("thumbnail for {} skipped: {e}", path.display())).ok();
+            Some(d)
+        }
+        ("music", Some(Kind::Audio)) => Some(describe_track(path, vec![file])),
+        (_, Some(kind @ (Kind::Ebook | Kind::Pdf | Kind::ComicArchive | Kind::Video))) => Some(describe_single(kind, path, vec![file])),
+        _ => None,
+    };
+    let Some(draft) = draft else {
+        library.db.with(|conn| note(conn))?;
+        return Ok(Reread::Noted);
+    };
+    let art = store_artwork(library, &draft);
+    let old = meta.get("fromFile").cloned();
+    let was = |key: &str| old.as_ref().and_then(|o| o.get(key)).cloned();
+    // A detail reads as the file gave it: unchanged since (without a record, from before D-216, only
+    // the photo facts and empty details count).
+    let same = |key: &str, now: Value| old.is_some() && was(key).unwrap_or(Value::Null) == now;
+    let picture = category == "pictures";
+    let by_hand = meta.get("coverByHand").and_then(Value::as_bool) == Some(true);
+    let cover_follows = !by_hand && (picture || cover.is_none() || same("coverKey", json!(cover)));
+    let title_follows = same("title", json!(title));
+    let year_follows = year.is_none() || same("year", json!(year));
+    let artist_now: Option<String> = library.db.with(|conn| {
+        Ok(conn
+            .query_row("SELECT p.name FROM item_people ip JOIN people p ON p.id = ip.person_id WHERE ip.item_id = ?1 AND ip.role = 'artist' ORDER BY ip.position LIMIT 1", [item_id], |row| row.get(0))
+            .optional()?)
+    })?;
+    let artist_follows = artist_now.is_none() || same("artist", json!(artist_now));
+    let new_artist = draft.people.iter().find(|(_, role)| *role == "artist").map(|(name, _)| name.clone());
+    // The file's facts (EXIF, length, album, genre…), each while unchanged by hand.
+    let old_meta = was("meta").and_then(|m| m.as_object().cloned());
+    for (key, value) in &draft.metadata {
+        let current = meta.get(key).cloned().unwrap_or(Value::Null);
+        let follows = match &old_meta {
+            Some(o) => o.get(key).cloned().unwrap_or(Value::Null) == current,
+            None => picture || current.is_null() || key == "durationSec",
+        };
+        if follows {
+            meta.insert(key.clone(), value.clone());
+        }
+    }
+    if picture {
+        // Shown turned as the viewer turned it: a quarter turn swaps width and height.
+        let view = pictures::View::from_metadata(&meta);
+        if view.rotate % 180 == 90 {
+            if let (Some(w), Some(h)) = (draft.metadata.get("width").cloned(), draft.metadata.get("height").cloned()) {
+                meta.insert("width".into(), h);
+                meta.insert("height".into(), w);
+            }
+        }
+    }
+    // A photo whose thumbnail couldn't be made keeps the one it had.
+    let cover_key = match (&art, cover_follows) {
+        (Some(a), true) => Some(a.key.clone()),
+        (None, true) if !picture => None,
+        _ => cover.clone(),
+    };
+    meta.insert("fromFile".into(), snapshot(&draft, art.as_ref().map(|a| a.key.as_str())));
+    library.db.with(|conn| {
+        let tx = conn.transaction()?;
+        note(&tx)?;
+        if cover_key != cover {
+            tx.execute("UPDATE items SET cover_key = ?2, cover_color = coalesce(?3, cover_color) WHERE id = ?1", params![item_id, cover_key, art.as_ref().map(|a| a.color.clone())])?;
+        }
+        if title_follows && draft.title != title {
+            tx.execute("UPDATE items SET title = ?2, sort_title = ?3 WHERE id = ?1", params![item_id, draft.title, sort_key(&draft.title)])?;
+            tx.execute("UPDATE parts SET title = ?2 WHERE item_id = ?1 AND kind = 'track'", params![item_id, draft.title])?;
+        }
+        if year_follows && draft.year.is_some() && draft.year != year {
+            tx.execute("UPDATE items SET year = ?2 WHERE id = ?1", params![item_id, draft.year])?;
+        }
+        if artist_follows && new_artist.is_some() && new_artist != artist_now {
+            tx.execute("DELETE FROM item_people WHERE item_id = ?1 AND role = 'artist'", [item_id])?;
+            if let Some(name) = &new_artist {
+                let person = upsert_person(&tx, name)?;
+                tx.execute("INSERT OR IGNORE INTO item_people (item_id, person_id, role, position) VALUES (?1, ?2, 'artist', 0)", params![item_id, person])?;
+            }
+        }
+        if let Some(duration) = draft.parts.first().and_then(|p| p.duration_ms) {
+            tx.execute("UPDATE parts SET duration_ms = ?2 WHERE item_id = ?1 AND kind = 'track'", params![item_id, duration])?;
+        }
+        tx.execute(
+            "UPDATE items SET metadata = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+            params![item_id, Value::Object(meta).to_string()],
+        )?;
+        reindex(&tx, item_id)?;
+        tx.commit()?;
+        Ok(())
+    })?;
+    Ok(Reread::Updated)
 }
 
 /// Records a digital version with its files, and optionally the draft's parts (tracks, pages).
@@ -1314,5 +1563,53 @@ mod tests {
         assert_eq!(title_from_name(Path::new("Metropolis (1927).mkv")), ("Metropolis".into(), Some(1927)));
         assert_eq!(title_from_name(Path::new("His_Girl_Friday.[1940].mp4")), ("His Girl Friday".into(), Some(1940)));
         assert_eq!(title_from_name(Path::new("Moby-Dick.epub")), ("Moby-Dick".into(), None));
+    }
+}
+
+#[cfg(test)]
+mod reread_tests {
+    use super::*;
+
+    fn photo(path: &Path, width: u32, color: [u8; 3]) {
+        image::RgbImage::from_pixel(width, 30, image::Rgb(color)).save(path).unwrap();
+    }
+
+    #[test]
+    fn a_changed_photo_takes_its_new_picture_and_keeps_its_own_title() {
+        let root = std::env::temp_dir().join(format!("digitify-d216-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = crate::library_folder::LibraryFolder::prepare(&root.join("lib")).unwrap();
+        let db = crate::db::Database::open(&folder.db_path(), &folder.backups_dir()).unwrap();
+        let library = Library { db, folder };
+        let path = root.join("Beach.png");
+        photo(&path, 40, [200, 40, 40]);
+        let Prepared::Draft(draft) = prepare(&library, &Candidate::Picture { path: path.clone(), album: Vec::new() }).unwrap() else { panic!("not a draft") };
+        let category: i64 = library.db.with(|conn| Ok(conn.query_row("SELECT id FROM categories WHERE key = 'pictures'", [], |row| row.get(0))?)).unwrap();
+        save(&library, *draft, ImportMode::Reference, category, "Pictures").unwrap();
+        let (item, file, cover, meta): (i64, i64, String, String) = library
+            .db
+            .with(|conn| Ok(conn.query_row("SELECT i.id, f.id, i.cover_key, i.metadata FROM items i JOIN versions v ON v.item_id = i.id JOIN files f ON f.version_id = v.id", [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?))
+            .unwrap();
+        assert!(meta.contains("\"fromFile\""), "an import keeps what the file said");
+        library.db.with(|conn| Ok(conn.execute("UPDATE items SET title = 'Our beach' WHERE id = ?1", [item])?)).unwrap();
+
+        // Edited where it is: wider, another colour.
+        photo(&path, 60, [40, 40, 200]);
+        assert!(matches!(reread(&library, file, item, "pictures", &path, true).unwrap(), Reread::Updated));
+        let (title, cover_now, width, size): (String, String, i64, i64) = library
+            .db
+            .with(|conn| {
+                Ok(conn.query_row(
+                    "SELECT i.title, i.cover_key, json_extract(i.metadata, '$.width'), f.size FROM items i JOIN versions v ON v.item_id = i.id JOIN files f ON f.version_id = v.id",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )?)
+            })
+            .unwrap();
+        assert_ne!(cover_now, cover, "a thumbnail of the new picture");
+        assert_eq!(title, "Our beach", "the title given by hand stays");
+        assert_eq!(width, 60, "the photo's facts follow its file");
+        assert_eq!(size as u64, std::fs::metadata(&path).unwrap().len());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

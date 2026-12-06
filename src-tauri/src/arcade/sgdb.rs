@@ -48,12 +48,22 @@ pub fn search(key: &str, title: &str) -> Vec<(i64, String)> {
         .collect()
 }
 
+/// How many animated box arts a search brings besides the still ones (D-214).
+const ANIMATED_GRIDS: usize = 3;
+
+/// Still box art, then a few animated ones (D-214), as Steam can show them.
 fn grids(key: &str, path: &str, limit: usize) -> Vec<String> {
-    grids_sized(key, path, DIMENSIONS, limit)
+    let mut out = grids_sized(key, path, DIMENSIONS, limit);
+    out.extend(grids_typed(key, path, DIMENSIONS, "animated", ANIMATED_GRIDS));
+    out
 }
 
 fn grids_sized(key: &str, path: &str, dimensions: &str, limit: usize) -> Vec<String> {
-    get(key, &format!("{path}?dimensions={dimensions}&types=static&nsfw=false&humor=false"))
+    grids_typed(key, path, dimensions, "static", limit)
+}
+
+fn grids_typed(key: &str, path: &str, dimensions: &str, types: &str, limit: usize) -> Vec<String> {
+    get(key, &format!("{path}?dimensions={dimensions}&types={types}&nsfw=false&humor=false"))
         .and_then(|json| json.get("data")?.as_array().cloned())
         .unwrap_or_default()
         .iter()
@@ -82,7 +92,8 @@ pub fn first_for(key: &str, title: &str, steam_shape: bool) -> Option<String> {
     let found = search(key, title);
     let game = found.iter().find(|(_, name)| simple(name) == wanted).or(found.first())?;
     let path = format!("/grids/game/{}", game.0);
-    steam_shape.then(|| grids_sized(key, &path, "600x900", 1).into_iter().next()).flatten().or_else(|| grids(key, &path, 1).into_iter().next())
+    // Still ones only: a cover found by itself doesn't move unless the user picks one that does (D-214).
+    steam_shape.then(|| grids_sized(key, &path, "600x900", 1).into_iter().next()).flatten().or_else(|| grids_sized(key, &path, DIMENSIONS, 1).into_iter().next())
 }
 
 fn simple(s: &str) -> String {

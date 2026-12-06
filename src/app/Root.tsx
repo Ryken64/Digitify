@@ -10,9 +10,11 @@ import { ImporterProvider } from "../lib/importer";
 import { PreferencesProvider, usePreferences } from "../lib/preferences";
 import { useAppStatus, useLibraryEvents } from "../lib/queries";
 import { TitleBar } from "../components/TitleBar";
-import { DropOverlay, ImportPanel, ImportReviewDialog } from "../features/import/ImportUI";
+import { StatusBar } from "../components/StatusBar";
+import { DownloadLimitSync } from "../lib/transfers";
+import { DropOverlay, ImportReviewDialog } from "../features/import/ImportUI";
 import { BookBuilderDialog } from "../features/builder/BookBuilder";
-import { ImportUrlDialog, OnlineQueuePanel } from "../features/online/ImportUrl";
+import { ImportUrlDialog, OnlineQueueRefresh } from "../features/online/ImportUrl";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { BuilderContext, ImportUrlContext } from "./catalog";
 import { AppShortcuts } from "./AppShortcuts";
@@ -33,7 +35,8 @@ import { CloseConfirm, WhatsNew, UpdateDialog } from "../features/app/AppDialogs
 import { BigPictureCursor, BigPictureLauncher } from "../features/bigpicture/Launcher";
 import { blockHistoryKeys } from "../components/BackButton";
 import { watchCasting } from "../lib/cast";
-import { BusyIndicator } from "./BusyIndicator";
+import { BusyIndicator, CopyNote } from "./BusyIndicator";
+import { wallpaperStyle } from "../components/WallpaperAdjust";
 
 /** Colors per section (D-054): tells the preferences which section is on screen. */
 function SectionColor() {
@@ -53,7 +56,8 @@ export function Root() {
   const status = useAppStatus();
   // Decided from the route being rendered rather than the address: while a navigation is in
   // progress the address already changed, and deciding from it would mount the old page again.
-  const fullWindow = useRouterState({ select: (state) => state.matches.some((match) => match.routeId === "/read/$id" || match.routeId === "/watch/$id" || match.routeId === "/disc/$letter/$title" || match.routeId === "/bp") });
+  // The image viewer takes the whole window too, with its own top bar and window buttons (D-222).
+  const fullWindow = useRouterState({ select: (state) => state.matches.some((match) => match.routeId === "/read/$id" || match.routeId === "/watch/$id" || match.routeId === "/view/$id" || match.routeId === "/disc/$letter/$title" || match.routeId === "/bp") });
   const bigPictureRoute = useRouterState({ select: (state) => state.matches.some((match) => match.routeId === "/bp") });
   const [builderCategory, setBuilderCategory] = useState<string | null>(null);
   const [importUrlCategory, setImportUrlCategory] = useState<string | null>(null);
@@ -101,6 +105,7 @@ export function Root() {
         <SleepTimerRunner />
         <TrayHold />
         <SteamHoursAuto />
+        <DownloadLimitSync />
         <DiscordPresence />
         <ProgramPicker />
         <ControllerSync />
@@ -109,8 +114,9 @@ export function Root() {
         <ArcadeSession />
         <BigPictureLauncher />
         <BusyIndicator />
+        <CopyNote />
         {fullWindow ? (
-          // Readers, the players and Big Picture take the whole window.
+          // Readers, the players, the image viewer and Big Picture take the whole window.
           <>
             <Outlet />
             {/* From Big Picture, readers and the player are used with its cursor. */}
@@ -130,15 +136,16 @@ export function Root() {
                 ) : (
                   <Onboarding status={status.data} />
                 )}
+                {/* Recent games, Downloads and imports, and the version (D-217). */}
+                {libraryOpen && <StatusBar version={status.data.version} />}
               </div>
               {libraryOpen && (
                 <>
                   <ImportReviewDialog />
-                  <ImportPanel />
                   <DropOverlay />
                   <BookBuilderDialog category={builderCategory} onClose={() => setBuilderCategory(null)} />
                   <ImportUrlDialog category={importUrlCategory} onClose={() => setImportUrlCategory(null)} />
-                  <OnlineQueuePanel />
+                  <OnlineQueueRefresh />
                   <DiscNotice />
                   <CommandPalette />
                   <FloatingVideo />
@@ -181,5 +188,18 @@ function quickMenuFor(target: Element | null): HTMLElement | null {
 function AppWallpaper() {
   const { preferences } = usePreferences();
   if (preferences.homeWallpaper == null) return null;
-  return <div className="app-wallpaper" aria-hidden style={{ backgroundImage: `var(--wallpaper-fade), url("${pictureUrl(preferences.homeWallpaper)}")` }} />;
+  // Placed as Adjust background says (D-212); the fade over it is the wallpaper's ::after.
+  return (
+    <div className="app-wallpaper" aria-hidden>
+      {/* A photo whose file is gone shows nothing, not a broken picture. */}
+      <img
+        key={preferences.homeWallpaper}
+        src={pictureUrl(preferences.homeWallpaper)}
+        alt=""
+        draggable={false}
+        style={wallpaperStyle(preferences.wallpaperView)}
+        onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+      />
+    </div>
+  );
 }

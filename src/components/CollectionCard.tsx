@@ -99,8 +99,8 @@ export function CollectionCard({ item, width, index }: { item: ItemCard; width?:
 /** A playlist's ⋯, as a song's, and a collection's, as a playlist's (D-185), in every view (D-207). */
 function SetQuick({ item }: { item: ItemCard }) {
   const set = setOf(item);
-  if (set?.kind === "playlist") return <PlaylistQuick id={Number(set.key)} />;
-  return set ? null : <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} />;
+  if (set?.kind === "playlist") return <PlaylistQuick id={Number(set.key)} selectId={item.id} />;
+  return set ? null : <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} selectId={item.id} />;
 }
 
 /** A collection as a row of the list view. */

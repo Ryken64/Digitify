@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle, Search } from "lucide-react";
+import { Check, Film, LoaderCircle, Search } from "lucide-react";
 import { api, errorText, type ArcadeCoverChoice, type ArcadeGame } from "../../lib/api";
 import { Dialog } from "../../components/common";
 
@@ -146,6 +146,11 @@ export function CoverPicker({ games, onClose }: { games: ArcadeGame[]; onClose: 
           {choices.map((choice, i) => (
             <button key={choice.index} type="button" role="radio" aria-checked={picked === i} className={`cover-choice${picked === i ? " picked" : ""}`} onClick={() => setPicked(i)} onDoubleClick={() => void use()}>
               <img src={choice.preview} alt="" />
+              {choice.animated && (
+                <span className="cover-choice-animated" title="This cover moves">
+                  <Film size={12} strokeWidth={2.6} aria-hidden /> Animated
+                </span>
+              )}
               <span className="cover-choice-source">{choice.source}</span>
               <span className="cover-choice-size">
                 {choice.width} × {choice.height}

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { listen } from "@tauri-apps/api/event";
-import { Link as RouterLink } from "@tanstack/react-router";
-import { Check, ChevronDown, ChevronUp, CircleCheck, Cloud, Download, Link2, LoaderCircle, RotateCcw, Search, TriangleAlert, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, CircleCheck, Cloud, Download, Link2, LoaderCircle, Search, TriangleAlert } from "lucide-react";
 import { api, errorText, type OnlineEntry, type OnlineJob, type OnlinePreview } from "../../lib/api";
 import { libraryChanged, useCategories } from "../../lib/queries";
+import { useOnlineQueue } from "../../lib/transfers";
 import { Dialog, Field, Switch } from "../../components/common";
 import { DownloadOptions, useDownloadQuality } from "./DownloadDialog";
 
@@ -351,103 +350,16 @@ export function JobIcon({ job }: { job: OnlineJob }): ReactNode {
   }
 }
 
-/** The import queue (D-028): each link being downloaded or saved, with cancel and retry. */
-export function OnlineQueuePanel() {
+/**
+ * Links coming in (D-028) refresh the Library as each one lands. What's coming in shows in the bar
+ * at the bottom and its Downloads & Imports page (D-217, D-218); no panel in the corner (D-232).
+ */
+export function OnlineQueueRefresh() {
   const queryClient = useQueryClient();
-  const initial = useQuery({ queryKey: ["online-queue"], queryFn: api.onlineQueue });
-  const [jobs, setJobs] = useState<OnlineJob[]>([]);
-  const [open, setOpen] = useState(true);
-  // Once everything is done the corner clears by itself (D-183): soon when all went well, a little
-  // later when something failed. The history stays in the title bar's Downloads button.
-  const [away, setAway] = useState(false);
+  const jobs = useOnlineQueue();
+  const finished = useMemo(() => jobs.filter((job) => job.state === "done" || job.state === "skipped").length, [jobs]);
   useEffect(() => {
-    if (initial.data) setJobs(initial.data);
-  }, [initial.data]);
-  useEffect(() => {
-    const stop = listen<OnlineJob[]>("online-queue", ({ payload }) => {
-      setJobs(payload);
-      if (payload.some((job) => job.state === "pending" || job.state === "working")) {
-        setOpen(true);
-        setAway(false);
-      }
-    });
-    return () => void stop.then((unlisten) => unlisten());
-  }, []);
-  const running = jobs.filter((job) => job.state === "pending" || job.state === "working");
-  const finishedCount = useMemo(() => jobs.filter((job) => job.state === "done" || job.state === "skipped").length, [jobs]);
-  useEffect(() => {
-    if (finishedCount) libraryChanged(queryClient);
-  }, [finishedCount, queryClient]);
-  const anyFailed = jobs.some((job) => job.state === "failed");
-  useEffect(() => {
-    if (jobs.length === 0 || running.length > 0) return;
-    const timer = window.setTimeout(() => setAway(true), anyFailed ? 12_000 : 6_000);
-    return () => window.clearTimeout(timer);
-  }, [jobs.length, running.length, anyFailed]);
-  if (jobs.length === 0 || away) return null;
-  const failed = jobs.filter((job) => job.state === "failed").length;
-  const finished = jobs.length - running.length;
-  const fraction = jobs.length ? (finished + running.reduce((sum, job) => sum + (job.progress ?? 0), 0)) / jobs.length : 0;
-  return (
-    <section className="online-queue" aria-live="polite" aria-label="Import queue">
-      <header>
-        {running.length ? <LoaderCircle size={18} className="spin" aria-hidden /> : failed ? <TriangleAlert size={18} color="var(--warning)" aria-hidden /> : <CircleCheck size={18} color="var(--success)" aria-hidden />}
-        <span>
-          {running.length ? `Importing ${finished + 1} of ${jobs.length}` : "Imports finished"}
-          {failed > 0 && ` · ${failed} failed`}
-        </span>
-        <button type="button" className="icon-btn" aria-label={open ? "Hide the list" : "Show the list"} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-        </button>
-        {running.length > 0 ? (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void api.onlineCancel(null)}>
-            Cancel all
-          </button>
-        ) : (
-          <button type="button" className="icon-btn" aria-label="Clear the list" title="Clear the list" onClick={() => void api.onlineClear()}>
-            <X size={16} />
-          </button>
-        )}
-      </header>
-      <div className="progress">
-        <span style={{ width: `${Math.round(fraction * 100)}%` }} />
-      </div>
-      {open && (
-        <ul className="online-jobs">
-          {jobs.map((job) => (
-            <li key={job.id} className={`online-job ${job.state}`}>
-              <JobIcon job={job} />
-              <span className="online-job-text">
-                {job.itemId != null && (job.state === "done" || job.state === "skipped") ? (
-                  <RouterLink to="/item/$id" params={{ id: String(job.itemId) }} className="online-job-title">
-                    {job.title}
-                  </RouterLink>
-                ) : (
-                  <span className="online-job-title">{job.title}</span>
-                )}
-                <span className="online-job-status">
-                  {job.service} · {jobText(job)}
-                </span>
-                {job.state === "working" && job.action === "download" && (
-                  <span className="progress thin">
-                    <span style={{ width: `${Math.round((job.progress ?? 0) * 100)}%` }} />
-                  </span>
-                )}
-              </span>
-              {(job.state === "pending" || job.state === "working") && (
-                <button type="button" className="icon-btn" aria-label={`Cancel ${job.title}`} title="Cancel" onClick={() => void api.onlineCancel(job.id)}>
-                  <X size={15} />
-                </button>
-              )}
-              {(job.state === "failed" || job.state === "cancelled") && (
-                <button type="button" className="icon-btn" aria-label={`Retry ${job.title}`} title="Retry" onClick={() => void api.onlineRetry(job.id)}>
-                  <RotateCcw size={15} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+    if (finished) libraryChanged(queryClient);
+  }, [finished, queryClient]);
+  return null;
 }

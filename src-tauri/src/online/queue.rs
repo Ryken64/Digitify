@@ -55,6 +55,8 @@ struct Job {
     error: Option<String>,
     item: Option<i64>,
     cancel: Arc<AtomicBool>,
+    /// Stopped by Pause (D-218), not cancelled: it waits again, and yt-dlp's part of it is kept.
+    requeue: Arc<AtomicBool>,
     /// Its row in the imports history once it has ended (D-137).
     history: Option<i64>,
 }
@@ -128,6 +130,8 @@ pub struct JobView {
     pub item_id: Option<i64>,
     /// The online-only item this download takes the place of.
     pub replaces: Option<i64>,
+    /// The service's picture of it, for Downloads & imports (D-218).
+    pub thumbnail: Option<String>,
 }
 
 impl Job {
@@ -145,6 +149,7 @@ impl Job {
             error: self.error.clone(),
             item_id: self.item,
             replaces: self.replaces,
+            thumbnail: self.entry.thumbnail.clone(),
         }
     }
 }
@@ -158,6 +163,8 @@ struct Shared {
     wake: Condvar,
     next: AtomicU64,
     started: AtomicBool,
+    /// Downloads paused (D-218): no job starts, and those running wait again.
+    paused: AtomicBool,
 }
 
 #[derive(Default)]
@@ -220,7 +227,7 @@ impl OnlineState {
                 };
                 let item = if state == JobState::Skipped { existing } else { None };
                 let collection = if entry.audio { None } else { collection };
-                let mut job = Job { id, batch, position, entry, download, category, playlist, collection, replaces, quality: request.quality.clone(), state, progress: None, error, item, cancel: Arc::new(AtomicBool::new(false)), history: None };
+                let mut job = Job { id, batch, position, entry, download, category, playlist, collection, replaces, quality: request.quality.clone(), state, progress: None, error, item, cancel: Arc::new(AtomicBool::new(false)), requeue: Arc::new(AtomicBool::new(false)), history: None };
                 job.remember(&library);
                 job.file_in_collection(&library);
                 jobs.push(job);
@@ -250,6 +257,7 @@ impl OnlineState {
         if self.shared.started.swap(true, Ordering::SeqCst) {
             return;
         }
+        sweep_leftovers(&library);
         for n in 0..WORKERS {
             let (shared, app, library) = (self.shared.clone(), app.clone(), library.clone());
             let _ = std::thread::Builder::new().name(format!("online-import-{n}")).spawn(move || work(app, library, shared));
@@ -268,12 +276,43 @@ impl OnlineState {
                         job.progress = None;
                         if let Some(library) = &library {
                             job.remember(library);
+                            // What it had downloaded before a pause (D-218) goes.
+                            if let Ok(dir) = downloads_dir(library, &job.category) {
+                                let kept = dir.join(work_name(job.id));
+                                if kept.exists() {
+                                    remove_folder(&kept);
+                                }
+                                let _ = std::fs::remove_file(dir.join(format!("{}.part", work_name(job.id))));
+                            }
                         }
                     }
-                    JobState::Working => job.cancel.store(true, Ordering::Relaxed),
+                    JobState::Working => {
+                        job.requeue.store(false, Ordering::Relaxed);
+                        job.cancel.store(true, Ordering::Relaxed);
+                    }
                     _ => {}
                 }
             }
+        }
+        emit(app, &self.shared);
+    }
+
+    pub fn paused(&self) -> bool {
+        self.shared.paused.load(Ordering::Relaxed)
+    }
+
+    /// Pauses downloads, or lets them go on (D-218). Paused, no job starts, and the downloads
+    /// running stop and wait again; yt-dlp's go on from where they were when resumed.
+    pub fn pause(&self, app: &AppHandle, paused: bool) {
+        self.shared.paused.store(paused, Ordering::Relaxed);
+        if paused {
+            let jobs = self.shared.jobs.lock().unwrap_or_else(|e| e.into_inner());
+            for job in jobs.iter().filter(|j| j.state == JobState::Working && j.download) {
+                job.requeue.store(true, Ordering::Relaxed);
+                job.cancel.store(true, Ordering::Relaxed);
+            }
+        } else {
+            self.shared.wake.notify_all();
         }
         emit(app, &self.shared);
     }
@@ -286,6 +325,7 @@ impl OnlineState {
                 job.error = None;
                 job.progress = None;
                 job.cancel = Arc::new(AtomicBool::new(false));
+                job.requeue = Arc::new(AtomicBool::new(false));
             }
         }
         self.shared.wake.notify_all();
@@ -303,16 +343,18 @@ fn work(app: AppHandle, fallback: Arc<Library>, shared: Arc<Shared>) {
         let picked = {
             let mut jobs = shared.jobs.lock().unwrap_or_else(|e| e.into_inner());
             loop {
-                if let Some(job) = jobs.iter_mut().find(|j| j.state == JobState::Pending) {
+                // Paused (D-218), a download waits; saving a link still goes on.
+                let paused = shared.paused.load(Ordering::Relaxed);
+                if let Some(job) = jobs.iter_mut().find(|j| j.state == JobState::Pending && !(paused && j.download)) {
                     job.state = JobState::Working;
                     job.progress = job.download.then_some(0.0);
-                    break (job.id, job.entry.clone(), job.download, job.category.clone(), job.replaces, job.quality.clone(), job.cancel.clone());
+                    break (job.id, job.entry.clone(), job.download, job.category.clone(), job.replaces, job.quality.clone(), job.cancel.clone(), job.requeue.clone());
                 }
                 jobs = shared.wake.wait(jobs).unwrap_or_else(|e| e.into_inner());
             }
         };
         emit(&app, &shared);
-        let (id, entry, download, category, replaces, quality, cancel) = picked;
+        let (id, entry, download, category, replaces, quality, cancel, requeue) = picked;
         // The library open now (it may have been switched since the queue started).
         let library = app.state::<AppState>().library().unwrap_or_else(|_| fallback.clone());
         let mut last_emit = Instant::now();
@@ -326,7 +368,8 @@ fn work(app: AppHandle, fallback: Arc<Library>, shared: Arc<Shared>) {
                     emit(&app, &shared);
                 }
             };
-            fetch_file(&app, &library, &entry, &category, &quality, &cancel, progress).and_then(|(path, cover)| {
+            let job = Download { id, cancel: &cancel, keep: &requeue };
+            fetch_file(&app, &library, &entry, &category, &quality, &job, progress).and_then(|(path, cover)| {
                 let saved = save_download(&library, &entry, &category, &path, cover.as_deref(), replaces);
                 if saved.is_err() {
                     let _ = std::fs::remove_file(&path);
@@ -345,6 +388,13 @@ fn work(app: AppHandle, fallback: Arc<Library>, shared: Arc<Shared>) {
                     job.error = already.then(|| "Already in your library.".into());
                     job.item = Some(item);
                     job.progress = job.download.then_some(1.0);
+                }
+                // Stopped by Pause (D-218): it waits again, and starts when downloads go on.
+                Err(_) if cancel.load(Ordering::Relaxed) && requeue.load(Ordering::Relaxed) => {
+                    job.state = JobState::Pending;
+                    job.progress = None;
+                    job.cancel = Arc::new(AtomicBool::new(false));
+                    job.requeue = Arc::new(AtomicBool::new(false));
                 }
                 Err(_) if cancel.load(Ordering::Relaxed) => {
                     job.state = JobState::Cancelled;
@@ -442,13 +492,53 @@ fn file_base(entry: &Entry) -> String {
 
 /// Downloads an entry with yt-dlp (D-133) into a folder of its own inside the downloads folder,
 /// then moves the file next to the others under the entry's name. Returns it with its cover.
-fn fetch_with_ytdlp(app: &AppHandle, library: &Library, entry: &Entry, category: &str, quality: &Quality, cancel: &AtomicBool, progress: &mut dyn FnMut(f64)) -> AppResult<(PathBuf, Option<Vec<u8>>)> {
+/// The download a worker is on: its job (its folder is named after it), whether it's cancelled, and
+/// whether it was stopped by Pause, keeping what it had (D-218).
+struct Download<'a> {
+    id: u64,
+    cancel: &'a AtomicBool,
+    keep: &'a AtomicBool,
+}
+
+/// The folder of a job's yt-dlp download, inside its category's downloads folder (and with
+/// `.part` after it, the file of its direct download).
+fn work_name(id: u64) -> String {
+    format!(".downloading-{}-job{id}", std::process::id())
+}
+
+/// Takes away what downloads left when Digitify ended in the middle of them (paused ones too).
+fn sweep_leftovers(library: &Library) {
+    let names: Vec<String> = library
+        .db
+        .with(|conn| {
+            let mut stmt = conn.prepare("SELECT name FROM categories")?;
+            let rows = stmt.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
+            Ok(rows)
+        })
+        .unwrap_or_default();
+    let media = library.folder.media_dir();
+    let mine = format!(".downloading-{}-", std::process::id());
+    let _ = std::thread::Builder::new().name("downloads-sweep".into()).spawn(move || {
+        for name in names {
+            let Ok(entries) = std::fs::read_dir(media.join(files::safe_name(&name)).join("Downloads")) else { continue };
+            for entry in entries.filter_map(Result::ok) {
+                let file_name = entry.file_name().to_string_lossy().to_string();
+                if file_name.starts_with(".downloading-") && !file_name.starts_with(&mine) {
+                    let _ = if entry.path().is_dir() { std::fs::remove_dir_all(entry.path()) } else { std::fs::remove_file(entry.path()) };
+                }
+            }
+        }
+    });
+}
+
+fn fetch_with_ytdlp(app: &AppHandle, library: &Library, entry: &Entry, category: &str, quality: &Quality, job: &Download, progress: &mut dyn FnMut(f64)) -> AppResult<(PathBuf, Option<Vec<u8>>)> {
     let source = entry.download.as_deref().filter(|u| u.starts_with("https://") || u.starts_with("http://")).ok_or_else(|| AppError::msg("This can't be downloaded."))?;
     let tool = ytdlp::locate(&crate::config::config_dir(app)?).ok_or_else(|| AppError::msg("yt-dlp is missing from this installation. Reinstall Digitify, or update yt-dlp in Settings › Online services."))?;
     let dir = downloads_dir(library, category)?;
-    // A folder of its own (two downloads can start at the same moment).
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let work = dir.join(format!(".downloading-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    // A folder of its own (two downloads can start at the same moment), named after its job: paused
+    // (D-218), it's kept, and yt-dlp goes on from what it holds.
+    let work = dir.join(work_name(job.id));
+    let cancel = job.cancel;
     let mut attempt = 0;
     let outcome = loop {
         let outcome = tool.download(source, entry.audio, quality, &work, cancel, progress);
@@ -469,7 +559,10 @@ fn fetch_with_ytdlp(app: &AppHandle, library: &Library, entry: &Entry, category:
         let cover = cover.and_then(|c| std::fs::read(c).ok());
         Ok((target, cover))
     });
-    remove_folder(&work);
+    let paused = outcome.is_err() && cancel.load(Ordering::Relaxed) && job.keep.load(Ordering::Relaxed);
+    if !paused {
+        remove_folder(&work);
+    }
     outcome
 }
 
@@ -489,10 +582,13 @@ fn remove_folder(folder: &std::path::Path) {
 /// progress, stopping when cancelled: a direct file or a SoundCloud track its uploader allows
 /// downloading, or anything else yt-dlp can download (D-133). Returns it with a cover when the
 /// download brought one.
-fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str, quality: &Quality, cancel: &AtomicBool, mut progress: impl FnMut(f64)) -> AppResult<(PathBuf, Option<Vec<u8>>)> {
+fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str, quality: &Quality, job: &Download, mut progress: impl FnMut(f64)) -> AppResult<(PathBuf, Option<Vec<u8>>)> {
+    // It shares the speed limit with the other downloads running (D-218).
+    let _running = crate::transfers::Running::start();
     if entry.ytdlp {
-        return fetch_with_ytdlp(app, library, entry, category, quality, cancel, &mut progress);
+        return fetch_with_ytdlp(app, library, entry, category, quality, job, &mut progress);
     }
+    let cancel = job.cancel;
     let source = entry.download.as_deref().ok_or_else(|| AppError::msg("This can't be downloaded."))?;
     let mut request = match entry.provider.as_str() {
         // A direct link is downloaded from exactly the link that was pasted.
@@ -506,9 +602,18 @@ fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str,
         _ => return Err(AppError::msg("This can't be downloaded, so it's saved as an online item.")),
     };
     request = request.timeout(Duration::from_secs(60 * 60));
+    // What a pause kept of it (D-218), in a file of its own, is asked for from where it stopped.
+    let dir = downloads_dir(library, category)?;
+    let partial = dir.join(format!("{}.part", work_name(job.id)));
+    let kept = std::fs::metadata(&partial).map(|m| m.len()).unwrap_or(0);
+    if kept > 0 {
+        request = request.set("Range", &format!("bytes={kept}-"));
+    }
     // A direct link's errors speak of "the site" rather than a service name.
     let service = if entry.provider == "web" { "the site" } else { entry.service.as_str() };
     let response = http::send(service, request, None)?;
+    // The site may send it all again instead; then it starts over.
+    let resumed = kept > 0 && response.status() == 206;
     let content_type = response.content_type().to_ascii_lowercase();
     if content_type.starts_with("text/") || content_type.contains("html") || content_type.contains("json") {
         return Err(AppError::msg("The link didn't give a media file (it led to a page instead)."));
@@ -524,16 +629,15 @@ fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str,
         .filter(|e| super::link::media_of_extension(e).is_some())
         .or_else(|| extension_for(&content_type).map(str::to_string))
         .ok_or_else(|| AppError::msg(format!("The file isn't audio or video Digitify can play ({}).", if content_type.is_empty() { "unknown type" } else { &content_type })))?;
-    let total = response.header("content-length").and_then(|v| v.parse::<u64>().ok());
+    let total = response.header("content-length").and_then(|v| v.parse::<u64>().ok()).map(|n| if resumed { n + kept } else { n });
 
-    let dir = downloads_dir(library, category)?;
     let target = files::unique_path(&dir, &format!("{}.{extension}", files::safe_name(&file_base(entry))));
-    let partial = target.with_extension(format!("{extension}.part"));
     let outcome = (|| -> AppResult<()> {
         let mut reader = response.into_reader();
-        let mut out = std::io::BufWriter::new(std::fs::File::create(&partial)?);
+        let file = if resumed { std::fs::OpenOptions::new().append(true).open(&partial)? } else { std::fs::File::create(&partial)? };
+        let mut out = std::io::BufWriter::new(file);
         let mut buffer = vec![0u8; 64 * 1024];
-        let mut done: u64 = 0;
+        let mut done: u64 = if resumed { kept } else { 0 };
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err(AppError::msg("cancelled"));
@@ -544,6 +648,8 @@ fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str,
             }
             out.write_all(&buffer[..read])?;
             done += read as u64;
+            // Counted for the speed, and held to the limit (D-218).
+            crate::transfers::took(read as u64);
             if let Some(total) = total.filter(|t| *t > 0) {
                 progress((done as f64 / total as f64).min(0.99));
             }
@@ -558,7 +664,10 @@ fn fetch_file(app: &AppHandle, library: &Library, entry: &Entry, category: &str,
         Ok(())
     })();
     if let Err(e) = outcome {
-        let _ = std::fs::remove_file(&partial);
+        // Stopped by Pause (D-218): what came is kept, to go on from.
+        if !(cancel.load(Ordering::Relaxed) && job.keep.load(Ordering::Relaxed)) {
+            let _ = std::fs::remove_file(&partial);
+        }
         return Err(e);
     }
     std::fs::rename(&partial, &target)?;

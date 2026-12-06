@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
-import { BookOpen, ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Trash, Eye, Heart } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Cloud, Copy, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Trash, Eye, Heart } from "lucide-react";
+import { copyable, copyFiles } from "../../lib/copyFiles";
 import { photoContext, viewList } from "../../lib/routes";
 import { isTyping } from "../../lib/shortcuts";
 import { BackButton } from "../../components/BackButton";
@@ -404,6 +405,12 @@ export function ItemPage() {
               !onlineOnly && <PlaylistButton tracks={item.parts.filter((part) => part.kind === "track").map((part) => part.id)} />
             ) : (
               !onlineOnly && <CollectionButton item={item} />
+            )}
+            {/* Copy (D-221): its file on the clipboard, to paste in a chat or a folder. */}
+            {copyable({ handler: item.handler, online: onlineOnly, missing: !item.versions.some((v) => v.files.some((f) => f.status === "ok")) }) && (
+              <button type="button" className="btn" title="Copy its file, to paste in a chat or a folder" onClick={() => void copyFiles([item.id])}>
+                <Copy size={16} /> Copy
+              </button>
             )}
             {/* Details, artwork, cover shape and color, background, a series' episodes: all in Edit details (D-175). */}
             <button type="button" className="btn" onClick={() => setEditing(true)}>

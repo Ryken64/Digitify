@@ -116,10 +116,12 @@ export function useAspects(params: ViewProps["params"], slots: number[], total: 
   const shapes = useQuery({ queryKey: ["shapes", params], queryFn: () => api.queryShapes(params), staleTime: 30_000 });
   const photos = useQuery({ queryKey: ["aspects", params], queryFn: () => api.queryAspects(params), staleTime: 30_000 });
   return useMemo(() => {
-    const codes = shapes.data ?? "";
     const count = total - lead;
+    // Shapes and photos' own sizes read for the items as they were (one just added, say) would give
+    // every item after it the one before's: until they're read again for these, none is used (D-233).
+    const codes = shapes.data?.length === count * 2 ? shapes.data : "";
     const base = aspectsOf(codes, count, SHAPE_ASPECT[shape], preferences.coverShapes);
-    const own = photos.data ?? [];
+    const own = photos.data?.length === count ? photos.data : [];
     const merged = base.map((a, i) => (own[i] > 0 ? own[i] : a));
     let onlyPhotos = count > 0 && codes.length >= count * 2;
     let hasPhotos = false;

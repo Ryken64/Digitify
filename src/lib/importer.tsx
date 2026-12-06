@@ -1,8 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type Category, type ImportMode, type ImportProgress } from "./api";
+import { api, errorText, type Category, type FilmsChoice, type ImportMode, type ImportProgress } from "./api";
+import { useCategories } from "./queries";
+
+/**
+ * Files dragged over the window (D-228): they can go only into the Library category open, and only
+ * what it holds. `nowhere`: no category is open; `checking`: being looked at; `refused`: some of
+ * them it doesn't hold (`refused` names them); `ok`: all of them can go in.
+ */
+export interface DropState {
+  state: "nowhere" | "checking" | "ok" | "refused";
+  category: Category | null;
+  refused: string[];
+}
 
 interface ImporterContext {
   /** Paths waiting for confirmation in the import dialog. */
@@ -10,13 +23,16 @@ interface ImporterContext {
   /** The category they go into (D-125): the one they were added from, or none yet (dropped files). */
   pendingCategory: Category | null;
   jobs: ImportProgress[];
-  dragging: boolean;
+  /** Files being dragged over the window, and whether they can be dropped (D-228). */
+  drop: DropState | null;
+  /** Why the last drop wasn't taken, for a moment. */
+  dropError: string | null;
   error: string | null;
   pickFiles: (category?: Category | null) => Promise<void>;
   pickFolder: (category?: Category | null) => Promise<void>;
   review: (paths: string[], category?: Category | null) => void;
   closeReview: () => void;
-  start: (mode: ImportMode, category: string | null) => Promise<void>;
+  start: (mode: ImportMode, category: string | null, films?: FilmsChoice | null) => Promise<void>;
   cancel: (jobId: number) => void;
   dismiss: (jobId: number) => void;
 }
@@ -34,9 +50,25 @@ const KINDS: Record<string, string[]> = {
 
 function fileFilter(category: Category | null | undefined) {
   // Music takes videos too: their sound becomes an MP3 (D-132).
-  const kinds = category?.handler === "audio" ? [...KINDS.audio, ...KINDS.video] : category ? KINDS[category.handler] : undefined;
+  // Books holds comics and manga too (D-183).
+  const kinds =
+    category?.handler === "audio" ? [...KINDS.audio, ...KINDS.video] : category?.handler === "book" ? [...KINDS.book, ...KINDS.comic] : category ? KINDS[category.handler] : undefined;
   const extensions = kinds ?? [...new Set(Object.values(KINDS).flat())];
   return { name: category ? category.name : "Media", extensions };
+}
+
+/** The names refused, as a sentence: "a.pdf", "a.pdf and b.txt", "a.pdf, b.txt and 3 more". */
+function listed(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+/** Why a drop isn't taken, said where the drop would go. */
+export function refusal(drop: DropState): string {
+  if (drop.state === "nowhere") return "Open a category in the Library to add files there by dropping them.";
+  const name = drop.category?.name ?? "This category";
+  return `${name} doesn't hold ${listed(drop.refused)}. Nothing was added.`;
 }
 
 export function ImporterProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
@@ -47,8 +79,21 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
     setPendingCategory(category);
   }, []);
   const [jobs, setJobs] = useState<ImportProgress[]>([]);
-  const [dragging, setDragging] = useState(false);
+  const [drop, setDrop] = useState<DropState | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The category open in the Library, read when files are dragged in (D-228): /library/<its key>,
+  // not Everything or Favorites, which hold every kind.
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const categories = useCategories();
+  const here = useRef<Category | null>(null);
+  const scope = pathname.startsWith("/library/") ? decodeURIComponent(pathname.slice("/library/".length).split("/")[0]) : null;
+  here.current = (scope && categories.data?.find((c) => c.key === scope)) || null;
+  useEffect(() => {
+    if (!dropError) return;
+    const timer = window.setTimeout(() => setDropError(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [dropError]);
 
   useEffect(() => {
     const unlisten = listen<ImportProgress>("import-progress", ({ payload }) => {
@@ -62,22 +107,48 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
     };
   }, []);
 
-  // Files and folders dropped anywhere on the window open the import review.
+  // Files and folders dropped on a Library category go into it, as Add files and Add a folder add
+  // them (D-228); anywhere else, or something the category doesn't hold, isn't taken.
   useEffect(() => {
     if (!enabled) return;
+    // The look at what's being dragged, kept for the drop.
+    let check: Promise<DropState> | null = null;
+    const look = (paths: string[]): Promise<DropState> => {
+      const category = here.current;
+      if (!category) return Promise.resolve({ state: "nowhere", category: null, refused: [] });
+      return api.importDropCheck(paths, category.key).then(
+        (refused): DropState => ({ state: refused.length ? "refused" : "ok", category, refused }),
+        (): DropState => ({ state: "refused", category, refused: paths.map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? p) }),
+      );
+    };
     const unlisten = getCurrentWebview().onDragDropEvent((event) => {
       const { type } = event.payload;
-      if (type === "enter" || type === "over") setDragging(true);
-      else if (type === "leave") setDragging(false);
-      else if (type === "drop") {
-        setDragging(false);
-        if (event.payload.paths.length > 0) setPending(event.payload.paths);
+      if (type === "enter") {
+        setDropError(null);
+        const paths = event.payload.paths;
+        setDrop({ state: here.current ? "checking" : "nowhere", category: here.current, refused: [] });
+        const mine = (check = look(paths));
+        void mine.then((result) => {
+          if (check === mine) setDrop((current) => (current ? result : current));
+        });
+      } else if (type === "leave") {
+        check = null;
+        setDrop(null);
+      } else if (type === "drop") {
+        const paths = event.payload.paths;
+        const pending = check ?? look(paths);
+        check = null;
+        setDrop(null);
+        void pending.then((result) => {
+          if (result.state === "ok" && result.category && paths.length > 0) setPending(paths, result.category);
+          else setDropError(refusal(result));
+        });
       }
     });
     return () => {
       void unlisten.then((stop) => stop());
     };
-  }, [enabled]);
+  }, [enabled, setPending]);
 
   const pickFiles = useCallback(async (category?: Category | null) => {
     const selected = await open({ multiple: true, directory: false, filters: [fileFilter(category)], title: category ? `Add to ${category.name}` : "Import files" });
@@ -92,11 +163,11 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
   }, [setPending]);
 
   const start = useCallback(
-    async (mode: ImportMode, category: string | null) => {
+    async (mode: ImportMode, category: string | null, films: FilmsChoice | null = null) => {
       if (!pending) return;
       setError(null);
       try {
-        await api.importStart(pending, mode, category);
+        await api.importStart(pending, mode, category, films);
         setPending(null);
       } catch (reason) {
         setError(errorText(reason));
@@ -110,7 +181,8 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
       pending,
       pendingCategory,
       jobs,
-      dragging,
+      drop,
+      dropError,
       error,
       pickFiles,
       pickFolder,
@@ -123,7 +195,7 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
       cancel: (jobId) => void api.importCancel(jobId),
       dismiss: (jobId) => setJobs((current) => current.filter((job) => job.jobId !== jobId)),
     }),
-    [pending, pendingCategory, jobs, dragging, error, pickFiles, pickFolder, start, setPending],
+    [pending, pendingCategory, jobs, drop, dropError, error, pickFiles, pickFolder, start, setPending],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

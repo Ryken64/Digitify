@@ -175,10 +175,12 @@ pub fn load(path: &Path, view: View) -> AppResult<DynamicImage> {
     Ok(image)
 }
 
-/// Thumbnail and cover for a photo (upright, with the viewer's turn).
+/// Thumbnail and cover for a photo (upright, with the viewer's turn). Keyed by the file's size and
+/// date too (D-216), so a photo edited where it is gets a thumbnail of its own, not the old one.
 pub fn store_artwork(library: &Library, path: &Path, view: View) -> AppResult<artwork::Artwork> {
     let image = load(path, view)?;
-    artwork::store_image(&library.folder, image, &format!("{}:{view:?}", path.display()))
+    let stamp = std::fs::metadata(path).ok().map(|m| format!(":{}:{}", m.len(), crate::files::modified_unix(&m).unwrap_or(0))).unwrap_or_default();
+    artwork::store_image(&library.folder, image, &format!("{}:{view:?}{stamp}", path.display()))
 }
 
 /// The file behind a picture item.

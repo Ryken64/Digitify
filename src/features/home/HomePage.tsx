@@ -18,6 +18,7 @@ import { addProgramGame } from "../arcade/shared";
 import { Collage, RotatingCollage } from "../../components/Collage";
 import { CategoryIcon, Cover, Dialog } from "../../components/common";
 import { MediaCard } from "../../components/MediaCard";
+import { WallpaperAdjustDialog } from "../../components/WallpaperAdjust";
 import { RowScroller } from "../../components/RowScroller";
 import { useLaunch } from "../arcade/shared";
 import { useAutoBackupStatus, useRelink } from "../settings/LibraryTools";
@@ -513,6 +514,7 @@ export function HomePage() {
   const { preferences, resolvedTheme, update } = usePreferences();
   const ambient = useAmbient();
   const [editing, setEditing] = useState(false);
+  const [adjustingWallpaper, setAdjustingWallpaper] = useState(false);
   const games = useHomeGames();
   const autoBackup = useAutoBackupStatus();
   const reorder = useReorder((from, to) => update((current) => ({ home: { ...current.home, order: arrayMove(current.home.order, from, to) } })));
@@ -615,10 +617,16 @@ export function HomePage() {
         </div>
         <div className="greeting-actions">
           {editing && preferences.homeWallpaper != null && (
-            <button type="button" className="btn" onClick={() => update({ homeWallpaper: null })}>
-              Remove Digitify's background
-            </button>
+            <>
+              <button type="button" className="btn" onClick={() => setAdjustingWallpaper(true)}>
+                <Move size={17} strokeWidth={2.4} aria-hidden /> Adjust background
+              </button>
+              <button type="button" className="btn" onClick={() => update({ homeWallpaper: null })}>
+                Remove Digitify's background
+              </button>
+            </>
           )}
+          {adjustingWallpaper && <WallpaperAdjustDialog onClose={() => setAdjustingWallpaper(false)} />}
           {/* Achievements first (D-100), then Customize Home. */}
           <Link to="/achievements" className="btn">
             <Award size={17} strokeWidth={2.4} aria-hidden /> Achievements

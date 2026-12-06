@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
  */
 const QUIET = new Set([
   "app_status", "app_quit", "dashboard_get", "items_cards", "items_blurbs", "image_previews", "items_bulk_actions",
-  "item_get", "series_get", "episodes_list", "chapters_get", "bookmarks_list", "resume_get", "year_review", "achievements_list",
+  "import_drop_check", "films_guess", "item_get", "series_get", "episodes_list", "chapters_get", "bookmarks_list", "resume_get", "year_review", "achievements_list",
   "playlists_list", "categories_list", "collections_list", "collection_tree", "watched_list",
   "backup_list", "backup_auto_status", "autostart_get", "online_keys_status", "ytdlp_status", "films_series", "library_stats",
   "custom_order_slots", "track_playlists", "music_artists", "music_tracks", "online_embed_host", "disc_contents", "drives_list",
@@ -16,7 +16,7 @@ const QUIET = new Set([
   "activity_calendar", "picture_set_view", "reader_open", "watch_open", "arcade_status", "arcade_games",
   "arcade_launchbox_status", "arcade_steamgriddb_status", "arcade_launch", "online_inspect", "ytdlp_update",
   "arcade_cover_choices", "arcade_launchbox_download", "import_start", "import_cancel", "cd_rip", "disc_import",
-  "disc_job_cancel", "media_now_playing",
+  "disc_job_cancel", "media_now_playing", "items_copy_files",
 ]);
 const QUIET_PREFIXES = ["library_query", "player_", "ambient_", "dev_"];
 

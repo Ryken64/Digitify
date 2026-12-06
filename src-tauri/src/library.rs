@@ -1424,7 +1424,7 @@ pub async fn item_set_cover(state: State<'_, AppState>, id: i64, path: String) -
         let art = artwork::store(&library.folder, &bytes)?;
         library.db.with(|conn| {
             conn.execute(
-                "UPDATE items SET cover_key = ?2, cover_color = ?3, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                "UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
                 params![id, art.key, art.color],
             )?;
             Ok(())
@@ -1443,7 +1443,7 @@ pub async fn items_set_cover(state: State<'_, AppState>, ids: Vec<i64>, path: St
             let tx = conn.transaction()?;
             for id in &ids {
                 tx.execute(
-                    "UPDATE items SET cover_key = ?2, cover_color = ?3, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                    "UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
                     params![id, art.key, art.color],
                 )?;
             }

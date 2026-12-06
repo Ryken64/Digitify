@@ -15,6 +15,7 @@ import { ReaderPage } from "../features/reader/ReaderPage";
 import { DiscPlayPage, WatchPage } from "../features/player/VideoPlayer";
 import { CastPage } from "../features/player/CastView";
 import { DiscsPage } from "../features/discs/DiscsPage";
+import { DownloadsPage } from "../features/online/DownloadsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { BigPicturePage, type BigPictureSearch } from "../features/bigpicture/BigPicture";
 import { Root } from "./Root";
@@ -101,6 +102,8 @@ const routeTree = rootRoute.addChildren([
   // A film or an episode on a Chromecast, and its remote (D-202).
   createRoute({ getParentRoute: () => rootRoute, path: "/cast", component: CastPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/discs", component: DiscsPage }),
+  // Downloads and imports (D-218), from the bar at the bottom.
+  createRoute({ getParentRoute: () => rootRoute, path: "/downloads", component: DownloadsPage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings",

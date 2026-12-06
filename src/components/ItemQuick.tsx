@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BookOpen, Check, CheckCheck, ChevronRight, Eye, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart } from "lucide-react";
+import { BookOpen, Check, CheckCheck, ChevronRight, Copy, Eye, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart } from "lucide-react";
 import { api, type ItemCard } from "../lib/api";
 import { libraryChanged, useCollectionTree, useItem, playlistsChanged } from "../lib/queries";
 import { useMusic } from "../lib/music/MusicProvider";
@@ -10,6 +10,7 @@ import { usePlayAndShow } from "../features/music/playAndShow";
 import { NewPlaylistDialog, usePlaylists } from "../features/music/Tracks";
 import { AddToCollectionDialog } from "../features/organize/dialogs";
 import { QuickMenu } from "./QuickMenu";
+import { copyable, copyFiles } from "../lib/copyFiles";
 
 /**
  * An item's collections, as menu items (D-185): its category's collections (one level, D-090) with a
@@ -158,7 +159,7 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
     </>
   );
   return (
-    <QuickMenu label={item.title} onOpenChange={setOpen} dialogs={dialogs}>
+    <QuickMenu label={item.title} onOpenChange={setOpen} dialogs={dialogs} selectId={item.id}>
             {/* An online song plays in its service's player, not in the queue (D-185). */}
             {song && !item.online && (
               <>
@@ -186,6 +187,12 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
             {item.handler === "image" && (
               <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/view/$id", params: { id: String(item.id) } })}>
                 <Eye size={16} /> View
+              </DropdownMenu.Item>
+            )}
+            {/* Copy (D-221): its file, to paste in a chat or a folder. */}
+            {copyable(item) && (
+              <DropdownMenu.Item className="menu-item" onSelect={() => void copyFiles([item.id])}>
+                <Copy size={16} /> Copy
               </DropdownMenu.Item>
             )}
             {(watch || read) && (

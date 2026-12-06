@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
 import { ArrowDownUp, Check, ChevronDown, ChevronRight, Dices, ListChecks, PanelLeftClose, PanelLeftOpen, Play, Search } from "lucide-react";
@@ -219,8 +220,10 @@ export function GameList({
     rows[Math.max(0, Math.min(rows.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))]?.focus();
   };
 
+  const aside = useRef<HTMLElement>(null);
   return (
-    <aside className={`arcade-list${dragWidth != null ? " resizing" : ""}`} style={{ width }} aria-label="Games">
+    <aside ref={aside} className={`arcade-list${dragWidth != null ? " resizing" : ""}`} style={{ width }} aria-label="Games">
+      <ListCap list={aside} width={width} />
       {/* Its top (D-204): Find games and Hide the list, then Sort, then Surprise me and Select side by
           side; every row as wide as the others, every field and button as tall. */}
       <div className="arcade-list-top">
@@ -335,6 +338,49 @@ export function GameList({
       />
     </aside>
   );
+}
+
+/**
+ * The list's background carried up behind the title bar to the window's top (D-226): with the
+ * looks whose title bar floats as a rounded capsule (Breeze, Cinematic, Frutiger Aero), the list
+ * doesn't stop short under it. Drawn inside the window's own layer, under the title bar, as wide
+ * as the list, fading out toward the top so nothing of it shows above the bar.
+ */
+function ListCap({ list, width }: { list: RefObject<HTMLElement | null>; width: number }) {
+  const [place, setPlace] = useState<{ left: number; top: number; host: Element } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = list.current;
+      const host = el?.closest(".app");
+      if (!el || !host) return;
+      const box = el.getBoundingClientRect();
+      // Where it rests: without the few pixels it's still sliding in from.
+      const shift = new DOMMatrixReadOnly(getComputedStyle(el).transform === "none" ? undefined : getComputedStyle(el).transform).m41;
+      setPlace({ left: Math.round(box.left - shift), top: Math.round(box.top), host });
+    };
+    measure();
+    // The list's own ref is set only after this runs the first time, so again on the next frame;
+    // and once it has slid in (its 220 ms), and as the window changes.
+    const frame = window.requestAnimationFrame(measure);
+    const timer = window.setTimeout(measure, 260);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", measure);
+    };
+  }, [list]);
+  // It comes in with the list, as one background: the same slide, at the same point of it.
+  const join = useCallback(
+    (cap: HTMLDivElement | null) => {
+      const slide = list.current?.getAnimations().find((a) => (a as CSSAnimation).animationName === "arcade-list-in");
+      const own = cap?.getAnimations()[0];
+      if (own) own.currentTime = slide ? slide.currentTime : 220;
+    },
+    [list],
+  );
+  if (!place || place.top <= 0) return null;
+  return createPortal(<div ref={join} className="arcade-list-cap" aria-hidden style={{ left: Math.max(0, place.left), width, height: place.top }} />, place.host);
 }
 
 /**

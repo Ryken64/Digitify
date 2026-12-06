@@ -34,8 +34,8 @@ fn route<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Routed {
     let path = request.uri().path();
     let mut segments = path.trim_start_matches('/').splitn(2, '/');
     match (segments.next(), segments.next()) {
-        (Some("thumb"), Some(key)) => artwork(app, key, false),
-        (Some("cover"), Some(key)) => artwork(app, key, true),
+        (Some("thumb"), Some(key)) => artwork(app, key, false, still(request)),
+        (Some("cover"), Some(key)) => artwork(app, key, true, still(request)),
         (Some("ambient"), Some(track)) => ambient_track(app, track, request),
         (Some("page"), Some(page)) => book_page(app, page, request),
         (Some("book"), Some(version)) => ebook_file(app, version, request),
@@ -46,8 +46,13 @@ fn route<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Routed {
     }
 }
 
-/// Cached artwork, addressed by its content key.
-fn artwork<R: Runtime>(app: &AppHandle<R>, key: &str, full_size: bool) -> Routed {
+/// `?still` asks for an animated cover's first frame (Lighter effects, D-214).
+fn still(request: &Request<Vec<u8>>) -> bool {
+    request.uri().query().is_some_and(|query| query.split('&').any(|pair| pair == "still"))
+}
+
+/// Cached artwork, addressed by its content key; an animated cover moving, unless asked `still`.
+fn artwork<R: Runtime>(app: &AppHandle<R>, key: &str, full_size: bool, still: bool) -> Routed {
     let valid = !key.is_empty() && key.len() <= 64 && key.bytes().all(|b| b.is_ascii_alphanumeric());
     if !valid {
         return Err((StatusCode::BAD_REQUEST, "invalid artwork key".into()));
@@ -56,12 +61,23 @@ fn artwork<R: Runtime>(app: &AppHandle<R>, key: &str, full_size: bool) -> Routed
         .state::<AppState>()
         .library()
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
-    let dir = if full_size { library.folder.covers_dir() } else { library.folder.thumbs_dir() };
-    let bytes = std::fs::read(dir.join(format!("{key}.jpg")))
-        .map_err(|_| (StatusCode::NOT_FOUND, format!("no artwork for {key}")))?;
+    let moving = (!still && key.len() > 32 && key.ends_with(crate::artwork::ANIMATED))
+        .then(|| std::fs::read(library.folder.covers_dir().join(format!("{key}.anim"))).ok())
+        .flatten();
+    let (bytes, mime) = match moving {
+        Some(bytes) => {
+            let mime = crate::artwork::animated_mime(&bytes);
+            (bytes, mime)
+        }
+        None => {
+            let dir = if full_size { library.folder.covers_dir() } else { library.folder.thumbs_dir() };
+            let bytes = std::fs::read(dir.join(format!("{key}.jpg"))).map_err(|_| (StatusCode::NOT_FOUND, format!("no artwork for {key}")))?;
+            (bytes, "image/jpeg")
+        }
+    };
     Response::builder()
         .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "image/jpeg")
+        .header(header::CONTENT_TYPE, mime)
         .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .body(bytes)

@@ -127,12 +127,23 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
 
 /// One look at every watched folder: new files go to the importer, one job per folder.
 pub fn look(app: &AppHandle) -> AppResult<usize> {
+    look_in(app, None)
+}
+
+/// One look at the watched folders of a category (all of them without one), as Library's Refresh
+/// asks (D-216), files skipped before tried again.
+pub fn look_again(app: &AppHandle, category: Option<&str>) -> AppResult<usize> {
+    forget_tried();
+    look_in(app, category)
+}
+
+fn look_in(app: &AppHandle, only: Option<&str>) -> AppResult<usize> {
     let state = app.state::<AppState>();
     let library = state.library()?;
     let folders: Vec<(String, String)> = library.db.with(|conn| {
         let rows = conn
-            .prepare("SELECT w.path, c.key FROM watched_folders w JOIN categories c ON c.id = w.category_id")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .prepare("SELECT w.path, c.key FROM watched_folders w JOIN categories c ON c.id = w.category_id WHERE ?1 IS NULL OR c.key = ?1")?
+            .query_map([only], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_, _>>()?;
         Ok(rows)
     })?;
@@ -178,7 +189,7 @@ pub fn look(app: &AppHandle) -> AppResult<usize> {
         }
         handed += fresh.len();
         log::info!("watched folder {folder}: {} new files for {category}", fresh.len());
-        crate::import::start(app.clone(), library.clone(), ImportRequest { paths: fresh, mode: ImportMode::Reference, category: Some(category), watched: true })?;
+        crate::import::start(app.clone(), library.clone(), ImportRequest { paths: fresh, mode: ImportMode::Reference, category: Some(category), watched: true, films: None })?;
     }
     Ok(handed)
 }

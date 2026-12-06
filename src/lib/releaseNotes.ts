@@ -12,6 +12,43 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.14.0",
+    date: "2026-12-06",
+    added: [
+      { icon: "gamepad", title: "Animated covers", text: "Covers that move (animated PNG, WebP or GIF, as SteamGridDB's animated ones) move everywhere, as on Steam, and stand still with Lighter effects. Arcade's Find covers shows SteamGridDB's animated covers too, marked Animated." },
+      { icon: "image", title: "Adjust background", text: "Place Digitify's background as you like: drag it, zoom in, and choose Fill (covering the window) or Fit (the whole photo). From Customize Home, or from the image viewer next to Use as Digitify's background." },
+      { icon: "gamepad", title: "Refresh in Arcade", text: "Arcade's Refresh, next to Collections and Configuration, looks again for games on this computer, and takes the covers and icons the launchers show now." },
+      { icon: "library", title: "Select from a right-click", text: "A right-click on an item in the Library or a game in Arcade offers Select: it starts selecting with that one ticked." },
+      { icon: "monitor", title: "A bar at the bottom", text: "A thin bar along the bottom of the window: Recent, with the games you played lately (open one in Arcade, or play it from there); Downloads, with what's coming in; and Digitify's version, which shows what's new." },
+      { icon: "download", title: "Downloads and imports, a page of its own", text: "Opened from the bar: the download speed as it goes, your disks and how much of each is Digitify's, a warning when the library's disk runs low, the watched folders, Pause and a speed limit for downloads, and Add." },
+      { icon: "library", title: "Refresh in the Library", text: "Library's Refresh looks again at your files: what's new in the watched folders, files gone or back, and files changed where they are (an edited photo, a song's new tags) read again, keeping what you changed by hand." },
+      { icon: "gamepad", title: "Steam's hours on Refresh", text: "With Keep Steam's hours up to date on, Arcade's Refresh brings Steam's play time up to date too." },
+      { icon: "library", title: "Drop files on a category", text: "Drop files or a folder on a category in the Library to add them, as Add files and Add a folder do. Only what the category holds goes in: anything else is named and left out, and anywhere but a Library category says where to drop them." },
+      { icon: "film", title: "Movies or a series, from files", text: "Adding files or a folder to Movies & Series asks whether they're each a movie or a series' episodes (a new series, or one already there). Files named as episodes (S01E02) start as their series', each in its season." },
+      { icon: "folder", title: "Movies & Series' own folder", text: "Videos made movies or episodes from Videos take their copies from Videos' folder (and its Downloads) to Movies & Series', a series' in a folder of its own." },
+      { icon: "image", title: "Copy", text: "Right-click a picture, a GIF, a video or a song on your computer (or use its ⋯, or its page) and choose Copy: paste it in a Discord chat, a mail or a folder to send or copy the file." },
+    ],
+    fixed: [
+      "The image viewer takes the whole window again: no bar of the app over its own, at the top or the bottom, in the app and from Big Picture.",
+      "\"Its launcher's cover\" gives Epic Games' and Steam's games their launcher's cover with Steam-size covers on too (Fortnite and Rocket League took LaunchBox's).",
+      "The bar at the bottom is a flat, thinner strip along the window's edge, and no longer moves the window.",
+      "Downloads and imports fits on one screen: each part scrolls on its own.",
+      "Library's Refresh is where Arcade's Configuration is, as big, with Surprise me and Select beside it; Select stays in a view with nothing in it.",
+      "With Breeze, Cinematic and Frutiger Aero, Arcade's list of games goes up behind the title bar, fading out toward the top, and comes in as one with it.",
+      "Changing between Media, Collections and Favorites (and the other views) in the Library, the title holds still and Surprise me fades out where there's nothing to pick instead of flickering.",
+      "Library's Refresh shows what it found over Sort, not behind it.",
+      "The bar's button reads Downloads & Imports.",
+      "No more panel in the corner while something downloads or imports: the bar at the bottom shows it.",
+      "Recent, in the bar, opens with nothing lit until the pointer gets to a game.",
+      "Settings' Back stays in place as the page scrolls.",
+      "Close buttons are round, never squeezed into an oval (Add to…'s, say).",
+      "Adding a picture of another shape no longer throws the grid out of line until the screen changes.",
+      "A game's right-click menu has a line before Select, as the Library's.",
+      "In List view, the Collection, Playlist and Artist tags are no longer cut off: just their icon, at the cover's corner.",
+      "Your profile's Share as image shows the covers as the profile does: framed as you set them, and none cut off.",
+    ],
+  },
+  {
     version: "0.13.0",
     date: "2026-12-04",
     added: [

@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play, RotateCcw, Shapes } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListChecks, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play, RotateCcw, Shapes } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { useGameCover } from "./GameCoverMenu";
@@ -600,6 +600,9 @@ export async function chooseGameIcon(game: ArcadeGame): Promise<boolean> {
   return true;
 }
 
+/** In Arcade, a game's ⋯ has Select (D-209): selecting starts, with that game ticked. */
+export const ArcadeSelect = createContext<((id: number) => void) | null>(null);
+
 /**
  * A game's ⋯ and its menu (D-185), on its box and on its row in Arcade's list (D-199): favorite,
  * completed, its collections, its cover, its icon in the list, and its details.
@@ -608,6 +611,7 @@ export function GameMenu({ game, games, onDetails, className = "arcade-quick-but
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const cover = useGameCover(game);
+  const select = useContext(ArcadeSelect);
   // In Arcade its panel opens over the list; elsewhere (Home) Arcade opens on it.
   const details = onDetails ?? (() => void navigate({ to: "/arcade", search: { game: game.id } }));
   const collections = useCollections();
@@ -694,6 +698,15 @@ export function GameMenu({ game, games, onDetails, className = "arcade-quick-but
             <DropdownMenu.Item className="menu-item" onSelect={details}>
               <Info size={16} /> Details
             </DropdownMenu.Item>
+            {/* Select past its own line (D-219), as in Library's ⋯. */}
+            {select && (
+              <>
+                <DropdownMenu.Separator className="menu-separator" />
+                <DropdownMenu.Item className="menu-item" onSelect={() => select(game.id)}>
+                  <ListChecks size={16} /> Select
+                </DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

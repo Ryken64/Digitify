@@ -71,6 +71,8 @@ export function PictureAdjuster({
   overlay,
   aspect,
   round,
+  contain = false,
+  hint,
 }: {
   picture: string;
   view: ProfileView;
@@ -83,6 +85,9 @@ export function PictureAdjuster({
   /** A cover's shape (width ÷ height), and whether it's a round CD. */
   aspect?: number;
   round?: boolean;
+  /** The whole picture in the frame, not covering it (Digitify's background's Fit, D-212). */
+  contain?: boolean;
+  hint?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<{ x: number; y: number; view: ProfileView } | null>(null);
@@ -90,6 +95,19 @@ export function PictureAdjuster({
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragging || !frame.current) return;
     const box = frame.current.getBoundingClientRect();
+    // A whole picture (Fit, D-212) follows the pointer across the room around it.
+    const img = frame.current.querySelector("img");
+    if (contain && img?.naturalWidth && img.naturalHeight) {
+      const fit = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+      const roomX = box.width - img.naturalWidth * fit;
+      const roomY = box.height - img.naturalHeight * fit;
+      // Along a side with no room (the picture fills it, zoomed in or not), as a covering one moves.
+      const along = (moved: number, room: number, size: number, from: number) => (room > 1 ? from + (moved / room) * 100 : from - (moved / size) * (100 / dragging.view.zoom));
+      const x = along(event.clientX - dragging.x, roomX, box.width, dragging.view.x);
+      const y = along(event.clientY - dragging.y, roomY, box.height, dragging.view.y);
+      onChange({ ...dragging.view, x: clamp(x, 0, 100), y: clamp(y, 0, 100) });
+      return;
+    }
     // Dragging right brings the left of the picture into view: the middle moves left.
     const dx = ((event.clientX - dragging.x) / box.width) * (100 / dragging.view.zoom);
     const dy = ((event.clientY - dragging.y) / box.height) * (100 / dragging.view.zoom);
@@ -111,7 +129,7 @@ export function PictureAdjuster({
         onPointerCancel={() => setDragging(null)}
         onWheel={(event) => onChange({ ...view, zoom: clamp(Math.round((view.zoom - event.deltaY / 600) * 100) / 100, 1, 4) })}
       >
-        <img src={picture} alt="" style={viewStyle(view)} draggable={false} />
+        <img src={picture} alt="" style={contain ? { ...viewStyle(view), objectFit: "contain" } : viewStyle(view)} draggable={false} />
         {overlay}
       </div>
       <label className="picture-adjuster-zoom">
@@ -127,7 +145,7 @@ export function PictureAdjuster({
           onChange={(event) => onChange({ ...view, zoom: Number(event.target.value) })}
         />
       </label>
-      <p className="hint">Drag the picture to choose what's in the middle; zoom in with the slider or the mouse wheel.</p>
+      <p className="hint">{hint ?? "Drag the picture to choose what's in the middle; zoom in with the slider or the mouse wheel."}</p>
     </div>
   );
 }

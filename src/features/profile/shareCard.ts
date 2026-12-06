@@ -1,4 +1,5 @@
-import { artworkUrl, type Profile, type ProfileExtras, type ProfileView } from "../../lib/api";
+import { artworkUrl, type ArcadeGame, type Profile, type ProfileExtras, type ProfileView } from "../../lib/api";
+import { coverViewOf } from "../../components/common";
 import { gameAspect } from "../arcade/shared";
 import { hours, initials, sinceLabel, type ProfileSummary } from "./data";
 
@@ -58,6 +59,32 @@ function framed(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number,
   const px = x + (w * v.x) / 100;
   const py = y + (h * v.y) / 100;
   ctx.drawImage(img, px + (ox - px) * v.zoom, py + (oy - py) * v.zoom, iw * v.zoom, ih * v.zoom);
+}
+
+/** Draws a whole picture in the box, its middle kept, with nothing cut. */
+function contain(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const iw = img.naturalWidth * scale;
+  const ih = img.naturalHeight * scale;
+  ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+}
+
+/**
+ * A game's cover as Arcade and the profile page show it (D-213): framed as adjusted (D-184); the
+ * launcher's own art, or one of the box's shape, covering the box; any other shape whole over a blur
+ * of itself (D-198, D-206). The caller clips.
+ */
+function gameCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, game: ArcadeGame, x: number, y: number, w: number, h: number) {
+  const view = coverViewOf(game);
+  if (view) return framed(ctx, img, x, y, w, h, view);
+  const shape = img.naturalWidth / img.naturalHeight;
+  const whole = game.store !== "epic" && game.store !== "heroic" && Math.abs(shape / (w / h) - 1) > 0.06;
+  if (!whole) return cover(ctx, img, x, y, w, h);
+  ctx.save();
+  ctx.filter = "blur(14px) saturate(1.15) brightness(0.62)";
+  cover(ctx, img, x - w * 0.1, y - h * 0.1, w * 1.2, h * 1.2);
+  ctx.restore();
+  contain(ctx, img, x, y, w, h);
 }
 
 /** The frame's shape as a path, grown by `grow` on every side (D-150). */
@@ -125,7 +152,8 @@ export async function drawShareCard(profile: Profile, summary: ProfileSummary, e
   const [banner, avatar, ...covers] = await Promise.all([
     profile.banner ? load(profile.banner) : Promise.resolve(null),
     profile.avatar ? load(profile.avatar) : Promise.resolve(null),
-    ...summary.topGames.slice(0, 5).map((g) => (g.coverKey ? load(artworkUrl(g.coverKey, "cover")) : Promise.resolve(null))),
+    // The small copy when the full-size one isn't there, as the page shows it.
+    ...summary.topGames.slice(0, 5).map((g) => (g.coverKey ? load(artworkUrl(g.coverKey, "cover")).then((img) => img ?? load(artworkUrl(g.coverKey!, "thumb"))) : Promise.resolve(null))),
   ]);
   const trackCovers = await Promise.all(tracks.map((t) => (t.coverKey ? load(artworkUrl(t.coverKey, "thumb")) : Promise.resolve(null))));
 
@@ -293,7 +321,7 @@ export async function drawShareCard(profile: Profile, summary: ProfileSummary, e
     roundRect(ctx, cx, rowY, w, coverH, 12);
     ctx.clip();
     const img = covers[i];
-    if (img) cover(ctx, img, cx, rowY, w, coverH);
+    if (img) gameCover(ctx, img, game, cx, rowY, w, coverH);
     else {
       ctx.fillStyle = "rgba(255,255,255,0.8)";
       ctx.font = `800 16px ${FONT}`;
@@ -360,7 +388,9 @@ export async function drawShareCard(profile: Profile, summary: ProfileSummary, e
     ctx.save();
     roundRect(ctx, x + 12, songY + 12, 60, 60, 10);
     ctx.clip();
-    if (art) cover(ctx, art, x + 12, songY + 12, 60, 60);
+    const view = coverViewOf(track);
+    if (art && view) framed(ctx, art, x + 12, songY + 12, 60, 60, view);
+    else if (art) cover(ctx, art, x + 12, songY + 12, 60, 60);
     else {
       ctx.fillStyle = withAlpha(accent, 0.5);
       ctx.fillRect(x + 12, songY + 12, 60, 60);

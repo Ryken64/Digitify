@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { WallpaperAdjustDialog } from "../../components/WallpaperAdjust";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Expand, FileText, Info, LoaderCircle, Pause, Play, RotateCcw, RotateCw, Scan, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Expand, FileText, Info, LoaderCircle, Move, Pause, Play, RotateCcw, RotateCw, Scan, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
 import { api, errorText, pictureUrl, type ItemDetail, type PictureView, type QueryParams } from "../../lib/api";
 import { useItem } from "../../lib/queries";
@@ -64,6 +65,7 @@ export function PictureViewerPage() {
   infoRef.current = info;
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [adjustingWallpaper, setAdjustingWallpaper] = useState(false);
   // How big the photo is drawn, against its actual size (1 = one of its pixels per screen pixel,
   // D-194); none means the default: whole in the window when it's bigger, at its actual size when
   // it's smaller (never stretched), as Windows' viewer opens a photo.
@@ -192,7 +194,7 @@ export function PictureViewerPage() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (isTyping(event)) return;
+      if (isTyping(event) || adjustingWallpaper) return;
       poke();
       const keys: Record<string, () => void> = {
         Escape: () => (infoRef.current ? setInfo(false) : close()),
@@ -454,8 +456,14 @@ export function PictureViewerPage() {
         >
           <Wallpaper size={17} />
         </button>
+        {data && preferences.homeWallpaper === data.id && (
+          <button type="button" className="round-btn" aria-label="Adjust background" title="Adjust background" onClick={() => setAdjustingWallpaper(true)}>
+            <Move size={17} />
+          </button>
+        )}
       </footer>
 
+      {adjustingWallpaper && <WallpaperAdjustDialog onClose={() => setAdjustingWallpaper(false)} />}
       <PlayerHints shown={showBars} hints={hints} />
       {info && data && <InfoPanel item={data} meta={meta} />}
       {notice && <div className="pv-notice" role="status">{notice}</div>}

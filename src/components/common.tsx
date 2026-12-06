@@ -1,6 +1,6 @@
 import { spineColors } from "../lib/color";
 import { CARD_SIZES } from "../lib/preferences";
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import {
   AudioLines,
@@ -143,6 +143,21 @@ function fallbackColors(color: string): CSSProperties {
 }
 
 /** Artwork, or a neutral tile with the title when there is none (`iconOnly`: just its symbol, for small spots). */
+/** Lighter effects, followed as they're turned on and off: animated covers stand still then (D-214). */
+const lightListeners = new Set<() => void>();
+let lightWatch: MutationObserver | null = null;
+function watchLight(listener: () => void) {
+  lightListeners.add(listener);
+  if (!lightWatch) {
+    lightWatch = new MutationObserver(() => lightListeners.forEach((l) => l()));
+    lightWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-perf"] });
+  }
+  return () => {
+    lightListeners.delete(listener);
+  };
+}
+const lightOn = () => document.documentElement.dataset.perf === "light";
+
 /**
  * Artwork that stays sharp (D-183): the small copy (400 px wide) while it's drawn no bigger than
  * that, the full-size one (up to 1400 px) once it's drawn bigger, counting the screen's scaling: a
@@ -151,6 +166,8 @@ function fallbackColors(color: string): CSSProperties {
  */
 export function useSharpArtwork(key: string | null | undefined, size: "thumb" | "cover" = "thumb") {
   const [full, setFull] = useState(size === "cover");
+  // Read so an animated cover's address follows Lighter effects (artworkUrl reads it too).
+  useSyncExternalStore(watchLight, lightOn);
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const img = ref.current;
