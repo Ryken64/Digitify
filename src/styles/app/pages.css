@@ -1672,6 +1672,20 @@
 .category-list li.hidden {
   opacity: 0.6;
 }
+/* Settings › Arcade (D-237): a store or console with no games yet, greyed but still arranged and
+   switched like the rest; its controls stay as clear as the others'. */
+.category-list li.no-games {
+  border-style: dashed;
+  background: transparent;
+}
+.category-list li.no-games > .label,
+.category-list li.maker-group.no-games > .maker-group-head .label {
+  opacity: 0.5;
+}
+.category-list li.no-games > .setup-logo {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
 /* A maker's group (D-183): its head row, then its consoles inside, indented. */
 .category-list li.maker-group {
   flex-direction: column;
@@ -1760,6 +1774,13 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+/* As wide as a short name: a controller's long id can't squeeze the text beside it (D-235). */
+.setting > .controller-listen {
+  flex-shrink: 1;
+  width: 280px;
+  min-width: 160px;
+  text-overflow: ellipsis;
+}
 .controller-none {
   display: flex;
   align-items: center;
@@ -1768,7 +1789,7 @@
 }
 .controller-test {
   margin-top: 12px;
-  padding: 14px;
+  padding: 16px 18px 18px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--field);
@@ -1776,60 +1797,114 @@
 .controller-test.ignored {
   opacity: 0.5;
 }
+.controller-test-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
 .controller-test-name {
-  display: block;
-  margin-bottom: 10px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--text);
 }
+.controller-test-note {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+/* Two sticks, then the triggers over the buttons: fixed columns, so nothing moves as values change. */
 .controller-test-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: 128px 128px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
 }
 .controller-stick {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 128px;
   margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .controller-stick-pad {
   position: relative;
-  width: 96px;
-  height: 96px;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
   border: 2px solid var(--line-strong, var(--line));
   border-radius: 50%;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
+.controller-stick-cross,
+.controller-stick-cross::before {
+  position: absolute;
+  inset: 50% 12px auto;
+  height: 1px;
+  background: var(--line);
+  content: "";
+}
+.controller-stick-cross::before {
+  inset: auto;
+  left: 50%;
+  top: -40px;
+  width: 1px;
+  height: 80px;
+}
 .controller-stick-dot {
   position: absolute;
+  top: calc(50% - 9px);
+  left: calc(50% - 9px);
   width: 18px;
   height: 18px;
-  margin: -9px 0 0 -9px;
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
 }
+.controller-stick figcaption {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  font-size: 12px;
+}
+.controller-stick figcaption b {
+  font-weight: 800;
+}
+.controller-stick-values {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.controller-test-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
 .controller-triggers {
   display: grid;
-  gap: 8px;
-  min-width: 160px;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
 }
 .controller-trigger {
-  display: flex;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 40px;
   align-items: center;
   gap: 8px;
+  font-size: 12px;
 }
 .controller-trigger b {
-  min-width: 28px;
+  font-weight: 800;
 }
 .controller-trigger-track {
-  flex: 1;
   height: 10px;
   overflow: hidden;
   border-radius: 999px;
@@ -1838,30 +1913,50 @@
 .controller-trigger-track span {
   display: block;
   height: 100%;
+  transform-origin: left;
   background: var(--accent);
 }
+.controller-trigger-value {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .controller-buttons {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
   gap: 6px;
-  flex: 1;
-  min-width: 260px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .controller-buttons li {
-  min-width: 44px;
-  padding: 4px 8px;
+  box-sizing: border-box;
+  height: 30px;
+  overflow: hidden;
+  padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
+  line-height: 28px;
   text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 800;
   font-size: 12px;
-  transition: background 80ms linear;
+  transition:
+    background 80ms linear,
+    border-color 80ms linear,
+    color 80ms linear;
 }
 .controller-buttons li.down {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+@media (max-width: 760px) {
+  .controller-test-body {
+    grid-template-columns: 128px 128px;
+  }
+  .controller-test-side {
+    grid-column: 1 / -1;
+  }
 }

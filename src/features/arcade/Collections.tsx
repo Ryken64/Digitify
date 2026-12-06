@@ -49,7 +49,9 @@ export function allCollections(list: ArcadeCollection[] | undefined): ArcadeColl
 }
 
 export function rulesOf(collection: ArcadeCollection): ArcadeCollectionRules {
-  const rules = { ...NO_RULES, ...(collection.rules ?? {}) };
+  const saved = { ...NO_RULES, ...(collection.rules ?? {}) };
+  // Minecraft's view is Xbox's since D-236.
+  const rules = saved.views.includes("minecraft") ? { ...saved, views: [...new Set(saved.views.map((v) => (v === "minecraft" ? "xbox" : v)))] } : saved;
   // Rules saved while Favorites was still a view (before D-149) say so with their own switch.
   if (rules.views.includes("favorites")) return { ...rules, views: rules.views.filter((v) => v !== "favorites"), favorites: true };
   return rules;
@@ -689,7 +691,7 @@ export function GameMenu({ game, games, onDetails, className = "arcade-quick-but
                     <ImagePlus size={17} /> Choose an icon…
                   </DropdownMenu.Item>
                   <DropdownMenu.Item className="menu-item" disabled={!game.hasIcon} onSelect={() => void api.arcadeSetIcon(game.id, null).then(refresh)}>
-                    <RotateCcw size={17} /> Default icon
+                    <RotateCcw size={17} /> Use default icon
                   </DropdownMenu.Item>
                 </DropdownMenu.SubContent>
               </DropdownMenu.Portal>

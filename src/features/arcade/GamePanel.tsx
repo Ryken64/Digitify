@@ -9,7 +9,7 @@ import { usePreferences } from "../../lib/preferences";
 import { useGameCover } from "./GameCoverMenu";
 import { chooseGameIcon, CollectionMenu } from "./Collections";
 import { GameIcon, ICONS_KEY } from "./GameList";
-import { consoleOf, gameAspect, GameCover, lastPlayed, PLATFORM_NAMES, playTime, playsIn } from "./shared";
+import { consoleOf, gameAspect, GameCover, lastPlayed, PLATFORM_NAMES, playTime, playsIn, STORE_NAMES } from "./shared";
 
 /** A game's panel in Arcade (D-034 onward): its cover, Play, time played, review, keywords, the
  *  emulator it plays in, its file, favorites, completed, cover and collections. */
@@ -143,7 +143,8 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
   const status = useQuery({ queryKey: ["arcade-status"], queryFn: api.arcadeStatus });
   const games = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames });
   const icons = useQuery({ queryKey: ICONS_KEY, queryFn: api.arcadeGameIcons, staleTime: 60_000 }).data ?? {};
-  const emulator = pc ? consoleOf(game) : playsIn(game, preferences.arcade, status.data);
+  // Where a PC game starts: its own launcher's name (Minecraft's, though it shows as Xbox's, D-236).
+  const emulator = pc ? (game.store ? STORE_NAMES[game.store] : consoleOf(game)) : playsIn(game, preferences.arcade, status.data);
   // The emulators found that play its console, to pick one for this game alone (D-148).
   const players = (status.data?.consoles.find((c) => c.key === game.platform)?.players ?? []).filter((key) => status.data?.emulators.find((e) => e.key === key)?.found);
   const consoleDefault = playsIn({ ...game, emulator: null }, preferences.arcade, status.data);
@@ -306,7 +307,7 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
                     <ImagePlus size={17} /> Choose an icon…
                   </DropdownMenu.Item>
                   <DropdownMenu.Item className="menu-item" disabled={!game.hasIcon} onSelect={() => void run(() => api.arcadeSetIcon(game.id, null))}>
-                    <RotateCcw size={17} /> Default icon
+                    <RotateCcw size={17} /> Use default icon
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>

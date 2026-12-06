@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.14.1",
+    date: "2026-12-06",
+    added: [
+      { icon: "gamepad", title: "Every category, to arrange ahead", text: "Settings › Arcade › Categories lists every store and console, with games or not: those without are greyed, and can be put in order and switched on or off like the rest, so they're in place once they have games." },
+    ],
+    fixed: [
+      "Minecraft's games show under Xbox, with Xbox's tag, on Windows and Linux alike; Configuration › Launchers says so.",
+      "A game's Cover menu reads, in this order: Choose an image…, Browse covers…, Use default cover (Use its launcher's cover for a PC game) and Adjust cover; Icon's: Choose an icon… and Use default icon.",
+      "The controller test, in Settings › Controller and in Big Picture, keeps every stick, trigger and button in its place as you press and move them, at a TV's size in Big Picture; Listen to no longer squeezes its text.",
+    ],
+  },
+  {
     version: "0.14.0",
     date: "2026-12-06",
     added: [

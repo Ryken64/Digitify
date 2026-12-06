@@ -5,7 +5,7 @@ import { Switch } from "../../components/common";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "../../lib/api";
-import { addProgramGame, arcadeFilters, CONSOLE_MAKERS, FILTER_LABELS, filledFilters } from "../arcade/shared";
+import { addProgramGame, ALWAYS, arcadeFilters, CONSOLE_MAKERS, FILTER_LABELS, filledFilters } from "../arcade/shared";
 import { LogoMark } from "../arcade/logos";
 import { Setup } from "../arcade/Setup";
 import { Setting } from "./Setting";
@@ -29,10 +29,12 @@ export function ArcadeSettings() {
     }
   };
   const arcade = preferences.arcade;
-  // The rows in their order, hidden ones included.
-  // A store or console without games has no view to arrange (D-101).
+  // The rows in their order, hidden ones included: every store and console this system has, with
+  // or without games, so all of them can be arranged ahead (D-237); those with none are greyed.
   const games = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames });
-  const rows = arcadeFilters(arcade, true, filledFilters(games.data));
+  const rows = arcadeFilters(arcade, true);
+  const filled = filledFilters(games.data);
+  const empty = (filter: ArcadeFilter) => !!filled && !ALWAYS.includes(filter) && !filled.has(filter);
 
   const arrange = (next: ArcadeFilter[]) =>
     update((c) => {
@@ -110,21 +112,24 @@ export function ArcadeSettings() {
       {/* Titled as Library's categories are in Settings (D-184). */}
       <h3 className="settings-subhead">Categories</h3>
       <p className="hint" style={{ margin: "4px 0 10px" }}>
-        Drag the views (or use the arrows) to set the order of Arcade's buttons, and the consoles inside a maker's group the same way; switch off the ones you don't use.
+        Every store and console is here, with games or not: drag them (or use the arrows) to set the order of Arcade's buttons, and the consoles inside a maker's group the same way; switch off the ones you don't use. Greyed ones have no games yet, and take their place once they do.
       </p>
       <ul ref={order.listRef} className="category-list">
         {entries.map((entry, index) => {
           if (typeof entry !== "string") {
             const allHidden = entry.filters.every((f) => arcade.hiddenFilters.includes(f));
+            const withGames = entry.filters.filter((f) => !empty(f)).length;
             return (
-              <li key={`maker:${entry.maker}`} className={`maker-group${allHidden ? " hidden" : ""}`} data-reorder style={order.style(index)}>
+              <li key={`maker:${entry.maker}`} className={`maker-group${allHidden ? " hidden" : ""}${withGames === 0 ? " no-games" : ""}`} data-reorder style={order.style(index)}>
                 <div className="maker-group-head">
                   <span {...order.handle(index)} aria-label={`Drag ${entry.maker}`}>
                     <GripVertical size={18} />
                   </span>
                   <span className="label">
                     <strong>{entry.maker}</strong>
-                    <span className="muted"> · {entry.filters.length} consoles</span>
+                    <span className="muted">
+                      {entry.filters.length} consoles · {withGames === 0 ? "no games yet" : `${withGames} with games`}
+                    </span>
                   </span>
                   <button type="button" className="icon-btn" aria-label={`Move ${entry.maker} up`} disabled={index === 0} onClick={() => move(index, -1)}>
                     <ArrowUp size={16} />
@@ -143,20 +148,22 @@ export function ArcadeSettings() {
                     }
                   />
                 </div>
-                <MakerConsoles maker={entry.maker} filters={entry.filters} hidden={arcade.hiddenFilters} onArrange={arrangeIn} onShow={show} />
+                <MakerConsoles maker={entry.maker} filters={entry.filters} hidden={arcade.hiddenFilters} empty={empty} onArrange={arrangeIn} onShow={show} />
               </li>
             );
           }
           const filter = entry;
           const hidden = arcade.hiddenFilters.includes(filter);
           const label = FILTER_LABELS[filter];
+          const none = empty(filter);
           return (
-            <li key={filter} className={hidden ? "hidden" : undefined} data-reorder style={order.style(index)}>
+            <li key={filter} className={[hidden && "hidden", none && "no-games"].filter(Boolean).join(" ") || undefined} data-reorder style={order.style(index)}>
               <span {...order.handle(index)} aria-label={`Drag ${label}`}>
                 <GripVertical size={18} />
               </span>
               <span className="label">
                 <strong>{label}</strong>
+                {none && <span className="muted">{filter === "others" ? "No games added by you yet" : "Not found on this computer yet"}</span>}
               </span>
               <button type="button" className="icon-btn" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}>
                 <ArrowUp size={16} />
@@ -198,12 +205,14 @@ function MakerConsoles({
   maker,
   filters,
   hidden,
+  empty,
   onArrange,
   onShow,
 }: {
   maker: string;
   filters: ArcadeFilter[];
   hidden: ArcadeFilter[];
+  empty: (filter: ArcadeFilter) => boolean;
   onArrange: (maker: string, filters: ArcadeFilter[]) => void;
   onShow: (filter: ArcadeFilter, shown: boolean) => void;
 }) {
@@ -213,14 +222,16 @@ function MakerConsoles({
       {filters.map((filter, index) => {
         const off = hidden.includes(filter);
         const label = FILTER_LABELS[filter];
+        const none = empty(filter);
         return (
-          <li key={filter} className={off ? "hidden" : undefined} data-reorder style={order.style(index)}>
+          <li key={filter} className={[off && "hidden", none && "no-games"].filter(Boolean).join(" ") || undefined} data-reorder style={order.style(index)}>
             <span {...order.handle(index)} aria-label={`Drag ${label}`}>
               <GripVertical size={16} />
             </span>
             <LogoMark name={filter} className="setup-logo" />
             <span className="label">
               <strong>{label}</strong>
+              {none && <span className="muted">No games yet</span>}
             </span>
             <button type="button" className="icon-btn" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => onArrange(maker, arrayMove(filters, index, index - 1))}>
               <ArrowUp size={15} />

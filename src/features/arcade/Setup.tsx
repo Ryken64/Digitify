@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { AppWindow, CheckCircle2, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, LoaderCircle, Pencil, RefreshCw, RotateCcw, X } from "lucide-react";
+import { AppWindow, CheckCircle2, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, Info, LoaderCircle, Pencil, RefreshCw, RotateCcw, X } from "lucide-react";
 import { api, errorText, onLinux, type ArcadeEmulator, type ArcadeEmulatorStatus, type ArcadeFolder, type ArcadeGame, type ArcadeStatus } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { Dialog, Switch } from "../../components/common";
@@ -80,6 +80,12 @@ function LaunchersTab({ status, games, onRun, onAddProgram }: { status: ArcadeSt
   return (
     <div className="arcade-setup-pane">
       <p className="muted">Each store's installed games, following what you install or remove; each starts through its store.</p>
+      <p className="launcher-note">
+        <Info size={16} aria-hidden />
+        <span>
+          Minecraft's games are found too (Java Edition, Bedrock and your Prism Launcher or MultiMC instances): they show under <b>Xbox</b>, with its badge, and start through Minecraft's own launcher.
+        </span>
+      </p>
       <ul className="arcade-rows emulator-rows launcher-rows">
         {status.stores.map((store) => {
           const options = store.key === "steam" && store.found;

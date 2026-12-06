@@ -34,22 +34,23 @@ export function useGameCover(game: ArcadeGame) {
     const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }] });
     if (typeof path === "string") await run(() => api.arcadeSetCover(game.id, path));
   };
+  // In this order, named so (D-234): one's own picture, covers found, the default back, framing.
   const items = (
     <>
-      <DropdownMenu.Item className="menu-item" onSelect={() => setPicking(true)}>
-        <ImageDown size={17} /> Find covers…
-      </DropdownMenu.Item>
       <DropdownMenu.Item className="menu-item" onSelect={() => void choose()}>
-        <ImagePlus size={17} /> Choose a picture…
+        <ImagePlus size={17} /> Choose an image…
+      </DropdownMenu.Item>
+      <DropdownMenu.Item className="menu-item" onSelect={() => setPicking(true)}>
+        <ImageDown size={17} /> Browse covers…
+      </DropdownMenu.Item>
+      <DropdownMenu.Item className="menu-item" onSelect={() => void run(() => api.arcadeFindCovers([game.id], preferences.arcade.downloadCovers, true))}>
+        <RotateCcw size={17} /> {game.platform === "pc" ? "Use its launcher's cover" : "Use default cover"}
       </DropdownMenu.Item>
       {game.coverKey && (
         <DropdownMenu.Item className="menu-item" onSelect={() => setAdjusting(true)}>
-          <Move size={17} /> Adjust…
+          <Move size={17} /> Adjust cover
         </DropdownMenu.Item>
       )}
-      <DropdownMenu.Item className="menu-item" onSelect={() => void run(() => api.arcadeFindCovers([game.id], preferences.arcade.downloadCovers, true))}>
-        <RotateCcw size={17} /> {game.platform === "pc" ? "Its launcher's cover" : "Default cover"}
-      </DropdownMenu.Item>
     </>
   );
   const dialogs = (

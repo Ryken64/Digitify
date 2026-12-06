@@ -149,10 +149,10 @@ export function BulkBar({
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="menu" side="top" align="center" sideOffset={10}>
               <DropdownMenu.Item className="menu-item" onSelect={onFindCovers}>
-                <ImageDown size={17} /> Find covers…
+                <ImageDown size={17} /> Browse covers…
               </DropdownMenu.Item>
               <DropdownMenu.Item className="menu-item" onSelect={() => void run(() => api.arcadeFindCovers(ids, preferences.arcade.downloadCovers, true), "Default covers back")}>
-                <RotateCcw size={17} /> Default covers
+                <RotateCcw size={17} /> Use default covers
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>

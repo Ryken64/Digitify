@@ -102,6 +102,22 @@ Every product or architecture decision is recorded here with its reason. Anythin
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-237 · Every Arcade category in Settings, greyed until it has games
+- **Date:** 2026-12-06 · **Approved by:** project owner (asked for every category to show in Settings › Arcade › Categories, those not in use greyed out, and still movable and switchable like the rest, so all of them are known and can be arranged)
+- **Decision:** Settings › Arcade › Categories lists every store and console this system can have (Epic and the other Windows-only launchers stay off Linux's list, Heroic and Lutris off Windows'), whether it has games or not. One without games is greyed (dashed outline, name and logo faded, "Not found on this computer yet" for a launcher, "No games yet" for a console); a maker's group says how many of its consoles have games. Each moves, by dragging or the arrows, and switches on and off as before; Arcade itself still shows a view once it has a game (or every one with "Every console and launcher" on, D-101).
+
+### D-236 · Minecraft's games under Xbox, everywhere
+- **Date:** 2026-12-06 · **Approved by:** project owner (asked to merge Minecraft into Xbox, without a Minecraft tag, and for a note in Configuration › Launchers)
+- **Decision:** Minecraft's games (Java Edition, Bedrock, and Prism Launcher or MultiMC instances) show as Xbox's: in the Xbox view, under its heading in the list, with Xbox's badge and name, on Windows and Linux alike (on Linux, Xbox's view holds just them). There's no Minecraft view any more; a view or dynamic collection saved as Minecraft's becomes Xbox's. They still start as before, through Minecraft's own launcher, and a game's details say so. Configuration › Launchers notes that Minecraft's games are found too and show under Xbox. Replaces the Linux part of D-154.
+
+### D-235 · The controller test holds still, in Settings and Big Picture
+- **Date:** 2026-12-06 · **Approved by:** project owner (asked for Settings › Controller's test to stop moving the buttons and everything else, and to look tidy and professional; then the same in Big Picture)
+- **Decision:** each controller's test is a card with its name at the top and fixed columns below: the two sticks (a crosshair, the dot, and their position with its sign always shown: X +0.12 · Y −0.40), then the triggers (a bar and a percentage each) over the buttons in an even grid. Nothing changes size or place as values change; in a narrow window the triggers and buttons go under the sticks. In Big Picture it's the same at a TV's size. With several controllers, Listen to stays as wide as a short name (the controller's name without its long id), so its explanation isn't squeezed.
+
+### D-234 · A game's Cover and Icon menus, reordered and renamed
+- **Date:** 2026-12-06 · **Approved by:** project owner (gave the order and names)
+- **Decision:** a game's Cover menu (in its details and its ⋯) reads **Choose an image…**, **Browse covers…**, **Use default cover** (**Use its launcher's cover** for a PC game) and **Adjust cover**, in that order; its Icon menu **Choose an icon…** and **Use default icon**. Arcade's selection bar's Covers says **Browse covers…** and **Use default covers** to match.
+
 ### D-233 · A new picture of another shape keeps the grid in line
 - **Date:** 2026-12-06 · **Approved by:** project owner (reported that adding a file of a different size threw the grid out of line until the screen changed)
 - **Decision:** when the Library changes (an import, a download, a deletion), each picture's own proportions are read again with everything else, and until they are read for the items as they are now, the grid lays itself out with none rather than with the old ones. Before, a picture added first under Recently added gave every picture after it the one before's shape, cards overlapped the next row, and only leaving the screen put it right.

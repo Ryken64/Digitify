@@ -195,11 +195,11 @@ export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chose
           )}
           {pads.length > 1 && !bigPicture && (
             <Setting title="Listen to" text="With several controllers connected, Big Picture can answer just one.">
-              <select className="select" value={chosen ?? ""} aria-label="Controller Big Picture listens to" onChange={(e) => onChoose(e.target.value || null)}>
+              <select className="select controller-listen" value={chosen ?? ""} aria-label="Controller Big Picture listens to" onChange={(e) => onChoose(e.target.value || null)}>
                 <option value="">Any controller</option>
                 {pads.map((p) => (
-                  <option key={p.index} value={p.id}>
-                    {p.id}
+                  <option key={p.index} value={p.id} title={p.id}>
+                    {p.id.replace(/\s*\(.*$/, "")}
                   </option>
                 ))}
               </select>
@@ -210,40 +210,59 @@ export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chose
             const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
             return (
               <div key={pad.index} className={`controller-test${chosen && chosen !== pad.id ? " ignored" : ""}`}>
-                <strong className="controller-test-name">{pad.id}</strong>
+                <div className="controller-test-head">
+                  <Gamepad2 size={18} />
+                  <strong className="controller-test-name" title={pad.id}>
+                    {pad.id}
+                  </strong>
+                  {chosen && chosen !== pad.id && <span className="controller-test-note">Big Picture doesn't listen to it</span>}
+                </div>
+                {/* Every part keeps its size and place whatever the controller sends (D-235). */}
                 <div className="controller-test-body">
-                  {[
-                    [lx, ly, "Left stick"],
-                    [rx, ry, "Right stick"],
-                  ].map(([x, y, label]) => (
-                    <figure key={label as string} className="controller-stick">
+                  {(
+                    [
+                      [lx, ly, "Left stick"],
+                      [rx, ry, "Right stick"],
+                    ] as [number, number, string][]
+                  ).map(([x, y, label]) => (
+                    <figure key={label} className="controller-stick">
                       <span className="controller-stick-pad">
-                        <span className="controller-stick-dot" style={{ left: `${50 + (x as number) * 42}%`, top: `${50 + (y as number) * 42}%` }} />
+                        <span className="controller-stick-cross" />
+                        <span className="controller-stick-dot" style={{ transform: `translate(${(x * 42).toFixed(2)}px, ${(y * 42).toFixed(2)}px)` }} />
                       </span>
                       <figcaption>
-                        {label} · {(x as number).toFixed(2)}, {(y as number).toFixed(2)}
+                        <b>{label}</b>
+                        <span className="controller-stick-values">
+                          X {signed(x)} · Y {signed(y)}
+                        </span>
                       </figcaption>
                     </figure>
                   ))}
-                  <div className="controller-triggers">
-                    {[6, 7].map((i) => (
-                      <span key={i} className="controller-trigger">
-                        <b>{buttonName(i, kind)}</b>
-                        <span className="controller-trigger-track">
-                          <span style={{ width: `${Math.round((pad.buttons[i]?.value ?? 0) * 100)}%` }} />
-                        </span>
-                      </span>
-                    ))}
+                  <div className="controller-test-side">
+                    <div className="controller-triggers">
+                      {[6, 7].map((i) => {
+                        const value = Math.round((pad.buttons[i]?.value ?? 0) * 100);
+                        return (
+                          <span key={i} className="controller-trigger">
+                            <b>{buttonName(i, kind)}</b>
+                            <span className="controller-trigger-track">
+                              <span style={{ transform: `scaleX(${value / 100})` }} />
+                            </span>
+                            <span className="controller-trigger-value">{value}%</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <ul className="controller-buttons">
+                      {pad.buttons.map((b, i) =>
+                        i === 6 || i === 7 ? null : (
+                          <li key={i} className={b.pressed ? "down" : undefined}>
+                            {buttonName(i, kind)}
+                          </li>
+                        ),
+                      )}
+                    </ul>
                   </div>
-                  <ul className="controller-buttons">
-                    {pad.buttons.map((b, i) =>
-                      i === 6 || i === 7 ? null : (
-                        <li key={i} className={b.pressed ? "down" : undefined}>
-                          {buttonName(i, kind)}
-                        </li>
-                      ),
-                    )}
-                  </ul>
                 </div>
               </div>
             );
@@ -252,4 +271,10 @@ export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chose
       )}
     </section>
   );
+}
+
+/** A stick's position with its sign always shown, so the figures never change width as it moves. */
+function signed(value: number) {
+  const v = Math.abs(value) < 0.005 ? 0 : value;
+  return (v < 0 ? "\u2212" : "+") + Math.abs(v).toFixed(2);
 }

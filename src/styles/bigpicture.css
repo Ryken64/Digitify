@@ -2075,6 +2075,71 @@ html.bp-mode .pv-side {
 .bp-controller-test-body h2 {
   margin: 0 0 8px;
 }
+/* The controller test at a TV's size (D-235): bigger sticks, figures and buttons, in the same fixed places. */
+.bp-controller-test .controller-test {
+  margin-top: 16px;
+  padding: 20px 24px 24px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.bp-controller-test .controller-test-head {
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  font-size: 18px;
+}
+.bp-controller-test .controller-test-note {
+  font-size: 15px;
+}
+.bp-controller-test .controller-test-body {
+  grid-template-columns: 170px 170px minmax(0, 1fr);
+  gap: 28px;
+}
+.bp-controller-test .controller-stick {
+  width: 170px;
+  gap: 10px;
+}
+.bp-controller-test .controller-stick-pad {
+  width: 136px;
+  height: 136px;
+}
+.bp-controller-test .controller-stick-cross::before {
+  top: -56px;
+  height: 112px;
+}
+.bp-controller-test .controller-stick-dot {
+  top: calc(50% - 12px);
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+}
+.bp-controller-test .controller-stick figcaption {
+  font-size: 15px;
+}
+.bp-controller-test .controller-test-side {
+  gap: 18px;
+}
+.bp-controller-test .controller-triggers {
+  gap: 24px;
+}
+.bp-controller-test .controller-trigger {
+  grid-template-columns: 36px minmax(0, 1fr) 52px;
+  gap: 12px;
+  font-size: 16px;
+}
+.bp-controller-test .controller-trigger-track {
+  height: 14px;
+}
+.bp-controller-test .controller-buttons {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+}
+.bp-controller-test .controller-buttons li {
+  height: 44px;
+  border-radius: 14px;
+  line-height: 42px;
+  font-size: 16px;
+}
 .bp-controller-listen {
   margin: 14px 0;
 }

@@ -285,7 +285,7 @@ export const CONSOLES_NEWEST_FIRST: ArcadeConsole[] = [
   "x360", "ogxbox",
   "pce", "copera", "arcade", "atari2600", "other",
 ];
-export const ARCADE_FILTER_ORDER: ArcadeFilter[] = ["all", "all-pc", "all-roms", "steam", "epic", "xbox", "minecraft", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon", "itch", "heroic", "lutris", "others", ...CONSOLES_NEWEST_FIRST];
+export const ARCADE_FILTER_ORDER: ArcadeFilter[] = ["all", "all-pc", "all-roms", "steam", "epic", "xbox", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon", "itch", "heroic", "lutris", "others", ...CONSOLES_NEWEST_FIRST];
 
 export interface ArcadePreferences {
   downloadCovers: boolean;
@@ -632,8 +632,8 @@ function sanitizePlaysIn(value: Record<string, unknown>): Partial<Record<ArcadeC
 function sanitizeArcade(raw: unknown): ArcadePreferences {
   const pick = picker(raw, DEFAULT_PREFERENCES.arcade);
   const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  // Views saved before D-038: "pc" is now All PC games.
-  const saved = value.platform === "pc" ? "all-pc" : value.platform;
+  // Views saved before D-038: "pc" is now All PC games; Minecraft's is Xbox's since D-236.
+  const saved = value.platform === "pc" ? "all-pc" : value.platform === "minecraft" ? "xbox" : value.platform;
   let order = Array.isArray(value.filterOrder) ? [...new Set(value.filterOrder.filter((f): f is ArcadeFilter => isArcadeFilter(f)))] : [];
   // Views added later join at their default place (All games, D-169, first).
   for (const [index, filter] of ARCADE_FILTER_ORDER.entries()) if (!order.includes(filter)) order.splice(Math.min(index, order.length), 0, filter);

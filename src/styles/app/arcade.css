@@ -2055,3 +2055,22 @@
   height: 100%;
   object-fit: contain;
 }
+
+/* Configuration › Launchers: Minecraft's games show under Xbox (D-236). */
+.launcher-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.launcher-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--accent);
+}

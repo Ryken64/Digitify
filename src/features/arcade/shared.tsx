@@ -146,16 +146,25 @@ export const PLATFORM_ASPECT: Record<ArcadePlatform, number> = {
   pc: 0.667,
 };
 
+/** The store a game shows under: Minecraft's games are Xbox's, in its view, with its badge, on
+ *  Windows and Linux alike (D-236). Where it starts (the Minecraft Launcher, Prism…) stays its own. */
+export function shownStore(store: ArcadeStore): ArcadeStore;
+export function shownStore(store: ArcadeStore | null): ArcadeStore | null;
+export function shownStore(store: ArcadeStore | null): ArcadeStore | null {
+  return store === "minecraft" ? "xbox" : store;
+}
+
 /** A game's console, or for a PC game its store ("Steam"). */
 export function consoleOf(game: ArcadeGame): string {
-  return game.platform === "pc" && game.store ? STORE_NAMES[game.store] : PLATFORM_NAMES[game.platform];
+  return game.platform === "pc" && game.store ? STORE_NAMES[shownStore(game.store)] : PLATFORM_NAMES[game.platform];
 }
 
 /** The short badge on a game's box. */
 export function badgeOf(game: ArcadeGame): string {
   // Epic Games by its full name (D-122); the longer names shortened.
   const short: Partial<Record<ArcadeStore, string>> = { ubisoft: "Ubisoft", ea: "EA", amazon: "Amazon", rockstar: "Rockstar", riot: "Riot" };
-  return game.platform === "pc" && game.store ? (short[game.store] ?? STORE_NAMES[game.store]) : PLATFORM_SHORT[game.platform];
+  const store = game.store && shownStore(game.store);
+  return game.platform === "pc" && store ? (short[store] ?? STORE_NAMES[store]) : PLATFORM_SHORT[game.platform];
 }
 
 /** A game's badge on its box, as Settings › Arcade says (D-148): its console's or store's logo and
@@ -166,7 +175,7 @@ export function GameBadge({ game }: { game: ArcadeGame }) {
   if (style === "none") return null;
   const logoOnly = style === "logo" && hasPlatformLogo(game);
   return (
-    <span className={`arcade-badge${logoOnly ? " logo-only" : ""}`} data-platform={game.platform} data-store={game.store ?? undefined} title={logoOnly ? badgeOf(game) : undefined}>
+    <span className={`arcade-badge${logoOnly ? " logo-only" : ""}`} data-platform={game.platform} data-store={shownStore(game.store) ?? undefined} title={logoOnly ? badgeOf(game) : undefined}>
       <PlatformLogo game={game} />
       {logoOnly ? <span className="sr-only">{badgeOf(game)}</span> : badgeOf(game)}
     </span>
@@ -207,7 +216,7 @@ export const FILTER_LABELS: Record<ArcadeFilter, string> = {
   rockstar: "Rockstar Games",
   riot: "Riot Games",
   amazon: "Amazon Games",
-  minecraft: "Minecraft",
+  minecraft: "Xbox",
   itch: "itch.io",
   heroic: "Heroic",
   lutris: "Lutris",
@@ -233,9 +242,10 @@ export function inFilter(game: ArcadeGame, filter: ArcadeFilter): boolean {
       return game.platform !== "pc";
     case "others":
       return game.platform === "pc" && !game.store;
-    // Minecraft's games are Xbox games too (D-154); Linux has no Xbox view, so there they keep their own.
+    // Minecraft's games are Xbox games (D-154, D-236), on Linux too; a view saved as Minecraft's is Xbox's.
     case "xbox":
-      return game.store === "xbox" || (game.store === "minecraft" && !onLinux);
+    case "minecraft":
+      return shownStore(game.store) === "xbox";
     case "steam":
     case "epic":
     case "gog":
@@ -245,7 +255,6 @@ export function inFilter(game: ArcadeGame, filter: ArcadeFilter): boolean {
     case "rockstar":
     case "riot":
     case "amazon":
-    case "minecraft":
     case "itch":
     case "heroic":
     case "lutris":
@@ -255,15 +264,16 @@ export function inFilter(game: ArcadeGame, filter: ArcadeFilter): boolean {
   }
 }
 
-/** Whether a view exists on this system (Epic and Xbox are Windows-only; Heroic is for Linux). */
+/** Whether a view exists on this system (Epic is Windows-only; Heroic is for Linux; Xbox's holds
+ *  Minecraft's games on Linux, D-236). */
 export function filterAvailable(filter: ArcadeFilter): boolean {
-  if (["epic", "xbox", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon"].includes(filter)) return !onLinux;
-  if (filter === "heroic" || filter === "lutris" || filter === "minecraft") return onLinux;
+  if (["epic", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon"].includes(filter)) return !onLinux;
+  if (filter === "heroic" || filter === "lutris") return onLinux;
   return true;
 }
 
 /** Views that are always there; a store's or console's view shows only once it has a game (D-101). */
-const ALWAYS: ArcadeFilter[] = ["all", "all-pc", "all-roms"];
+export const ALWAYS: ArcadeFilter[] = ["all", "all-pc", "all-roms"];
 
 /** The store and console views that have at least one game; `null` while games are loading. */
 export function filledFilters(games: ArcadeGame[] | undefined): Set<ArcadeFilter> | null {
@@ -271,7 +281,7 @@ export function filledFilters(games: ArcadeGame[] | undefined): Set<ArcadeFilter
   const filled = new Set<ArcadeFilter>();
   for (const game of games) {
     if (game.missing) continue;
-    filled.add(game.platform === "pc" ? (game.store === "minecraft" && !onLinux ? "xbox" : (game.store ?? "others")) : game.platform);
+    filled.add(consoleKey(game));
   }
   return filled;
 }
@@ -384,7 +394,7 @@ export function useArcade() {
 
 /** The view a game belongs to: its store's (Others for a program added by hand) or its console's. */
 export function consoleKey(game: Pick<ArcadeGame, "platform" | "store">): ArcadeFilter {
-  return game.platform === "pc" ? (game.store ?? "others") : game.platform;
+  return game.platform === "pc" ? (shownStore(game.store) ?? "others") : game.platform;
 }
 
 /** The games shown, filtered, searched and sorted as the preferences say; `scope` (a collection's,
