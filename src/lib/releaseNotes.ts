@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.14.2",
+    date: "2026-12-07",
+    added: [
+      { icon: "gamepad", title: "Open a launcher or emulator", text: "Arcade › Configuration › Launchers and Emulators: every launcher and emulator Digitify has found has an arrow on its row, Open, to start it on its own, without a game." },
+      { icon: "library", title: "Scroll to top", text: "Scrolled far down Home, a Library view or Arcade, a round arrow rises at the bottom right, as on Steam, and takes you back to the top." },
+    ],
+    fixed: [
+      "Configuration's tabs read Launchers, Emulators, Consoles, Folders & covers, each with how many were found. Steam's options and an emulator's folders open from a small round arrow, with Open always at the right of the box; an emulator's line says how many folders it has.",
+    ],
+  },
+  {
     version: "0.14.1",
     date: "2026-12-06",
     added: [

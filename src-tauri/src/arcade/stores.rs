@@ -495,7 +495,7 @@ const GOG_GAMES: &str = "HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games";
 
 /// GOG Galaxy's program, if it's installed.
 #[cfg(windows)]
-fn gog_galaxy() -> Option<PathBuf> {
+pub(crate) fn gog_galaxy() -> Option<PathBuf> {
     let dir = registry_value("HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\GalaxyClient\\paths", "client")?;
     Some(PathBuf::from(dir).join("GalaxyClient.exe")).filter(|p| p.is_file())
 }

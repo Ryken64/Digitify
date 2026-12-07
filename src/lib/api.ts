@@ -1023,6 +1023,9 @@ export const api = {
   videosToFilms: (ids: number[], series: { existing: number | null; name: string | null; season: number } | null) => invoke<number[]>("videos_to_films", { request: { ids, series } }),
   ytdlpUpdate: () => invoke<YtDlpStatus>("ytdlp_update"),
   arcadeStatus: () => invoke<ArcadeStatus>("arcade_status"),
+  /** Opens a launcher or an emulator by itself, with no game (D-238). */
+  arcadeOpenLauncher: (store: string) => invoke<void>("arcade_open_launcher", { store }),
+  arcadeOpenEmulator: (emulator: string) => invoke<void>("arcade_open_emulator", { emulator }),
   /** The game playing now, or none (D-197): lighter than the status, for the title bar. */
   arcadePlaying: () => invoke<ArcadePlaying | null>("arcade_playing"),
   arcadeSetEmulator: (emulator: ArcadeEmulator, path: string | null) => invoke<void>("arcade_set_emulator", { emulator, path }),

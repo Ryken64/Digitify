@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { AppWindow, CheckCircle2, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, Info, LoaderCircle, Pencil, RefreshCw, RotateCcw, X } from "lucide-react";
+import { AppWindow, CheckCircle2, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, Info, LoaderCircle, Pencil, RefreshCw, RotateCcw, SquareArrowOutUpRight, X } from "lucide-react";
 import { api, errorText, onLinux, type ArcadeEmulator, type ArcadeEmulatorStatus, type ArcadeFolder, type ArcadeGame, type ArcadeStatus } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { Dialog, Switch } from "../../components/common";
@@ -23,9 +23,9 @@ const EMULATOR_GROUPS: { name: string; keys: ArcadeEmulator[] }[] = [
 ];
 
 /**
- * Emulators & folders (D-113): everything Arcade finds games with, in four tabs. Launchers (the
- * stores and programs added by hand), Emulators (grouped by maker, one row each, its folders
- * opening beneath it), Consoles (which emulator plays each console) and Folders & covers.
+ * Emulators & folders (D-113): everything Arcade finds games with, in four tabs (in this order since
+ * D-240). Launchers (the stores and programs added by hand), Emulators (grouped by maker, one row
+ * each, its folders opening beneath it), Consoles (which emulator plays each console) and Folders & covers.
  */
 export function Setup({ status, onChanged, onAddProgram }: { status: ArcadeStatus; onChanged: () => void; onAddProgram: () => void }) {
   const [tab, setTab] = useState<SetupTab>("launchers");
@@ -46,8 +46,9 @@ export function Setup({ status, onChanged, onAddProgram }: { status: ArcadeStatu
   const consolesFound = new Set((games.data ?? []).filter((g) => !g.missing && g.platform !== "pc").map((g) => g.platform)).size;
   const tabs: [SetupTab, string, string | null][] = [
     ["launchers", "Launchers", `${storesFound}`],
+    // How many were found, as Launchers and Consoles say (D-240).
+    ["emulators", "Emulators", `${emulatorsFound}`],
     ["consoles", "Consoles", `${consolesFound}`],
-    ["emulators", "Emulators", `${emulatorsFound} of ${available.length}`],
     ["folders", "Folders & covers", null],
   ];
   return (
@@ -99,11 +100,9 @@ function LaunchersTab({ status, games, onRun, onAddProgram }: { status: ArcadeSt
                   <strong>{store.name}</strong>
                   <Marquee className="muted" text={store.found ? `${store.games} installed ${store.games === 1 ? "game" : "games"}` : "not found on this computer"} />
                 </span>
-                {options && (
-                  <button type="button" className="btn btn-sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : store.key)}>
-                    Options <ChevronDown size={14} className="arcade-chevron" />
-                  </button>
-                )}
+                {/* Its options, then Open at the box's right edge (D-240). */}
+                {options && <DropButton label={`${store.name}'s options`} open={isOpen} onToggle={() => setOpen(isOpen ? null : store.key)} />}
+                {store.found && <OpenButton name={store.name} onOpen={() => onRun(() => api.arcadeOpenLauncher(store.key))} />}
               </div>
               {isOpen && <SteamOptions onRun={onRun} />}
             </li>
@@ -432,6 +431,30 @@ function FoldersTab({ status, games, onRun }: { status: ArcadeStatus; games: Arc
 
 export type Run = (action: () => Promise<unknown>) => Promise<void>;
 
+/** Opens a launcher or an emulator by itself (D-238), from its row; it says so for a moment. */
+/** A row's options or folders opening under it (D-240): its arrow alone, round, as Open is. */
+function DropButton({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="btn btn-sm launcher-drop" title={label} aria-label={label} aria-expanded={open} onClick={onToggle}>
+      <ChevronDown size={16} className="arcade-chevron" />
+    </button>
+  );
+}
+
+function OpenButton({ name, onOpen }: { name: string; onOpen: () => Promise<void> }) {
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    setOpening(true);
+    await onOpen();
+    window.setTimeout(() => setOpening(false), 1500);
+  };
+  return (
+    <button type="button" className="btn btn-sm launcher-open" title={`Open ${name}`} aria-label={opening ? `Opening ${name}` : `Open ${name}`} aria-busy={opening} disabled={opening} onClick={() => void open()}>
+      {opening ? <LoaderCircle size={15} className="spin" /> : <SquareArrowOutUpRight size={15} />}
+    </button>
+  );
+}
+
 /** "GameCube and Wii"; RetroArch plays its playlists' consoles. */
 function consolesOf(emulator: ArcadeEmulatorStatus): string {
   if (emulator.key === "retroarch") return "Many consoles";
@@ -484,11 +507,13 @@ function EmulatorRow({ emulator, open, onToggle, onRun }: { emulator: ArcadeEmul
         <EmulatorMark emulator={emulator.key} name={emulator.name} icon={emulator.icon} />
         <strong>{emulator.name}</strong>
         {/* Every console it plays, its names sliding when they don't fit (D-169). */}
-        <Marquee className="muted arcade-emulator-consoles" text={emulator.ignored ? "Not used" : consolesOf(emulator)} />
+        {/* Its folders said after its consoles, as its button is an arrow alone (D-240). */}
+        <Marquee className="muted arcade-emulator-consoles" text={emulator.ignored ? "Not used" : emulator.found ? `${consolesOf(emulator)} · ${summary}` : consolesOf(emulator)} />
         {emulator.found ? (
-          <button type="button" className="btn btn-sm" aria-expanded={open} onClick={onToggle}>
-            {summary} <ChevronDown size={14} className="arcade-chevron" />
-          </button>
+          <>
+            <DropButton label={playlists ? `${emulator.name}'s program and playlists` : `${emulator.name}'s program and folders`} open={open} onToggle={onToggle} />
+            <OpenButton name={emulator.name} onOpen={() => onRun(() => api.arcadeOpenEmulator(emulator.key))} />
+          </>
         ) : emulator.ignored ? (
           // Set aside (D-117): Arcade looks for it again.
           <button type="button" className="btn btn-sm" onClick={() => void onRun(() => api.arcadeIgnoreEmulator(emulator.key, false))}>

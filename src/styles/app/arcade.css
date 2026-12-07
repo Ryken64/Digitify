@@ -2074,3 +2074,17 @@
   margin-top: 1px;
   color: var(--accent);
 }
+
+/* Configuration: a launcher's or emulator's Open (D-238), its icon alone in a round button, so the
+   row's text keeps its room; its name shows on hover. The icon turns while opening. */
+.launcher-open,
+.launcher-drop {
+  flex-shrink: 0;
+  width: 32px;
+  padding: 0;
+  color: var(--accent-text);
+}
+/* Its options' or folders' arrow (D-240), round beside Open, in the text's colour. */
+.launcher-drop {
+  color: var(--text);
+}

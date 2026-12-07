@@ -633,3 +633,60 @@ HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\U
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// What opens a launcher by itself (D-238), as `play::open_launch` reads it: `exe:<program>`, a
+/// link its launcher answers, or a Minecraft launcher's start; none when it isn't on this computer.
+pub(crate) fn open_target(store: Store) -> Option<String> {
+    let exe = |path: PathBuf| path.is_file().then(|| format!("exe:{}", path.display()));
+    let scan = super::stores::scan_all_cached().into_iter().find(|s| s.store == store)?;
+    let found = scan.found.clone()?;
+    #[cfg(not(windows))]
+    let _ = &found;
+    #[cfg(windows)]
+    let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    match store {
+        Store::Steam => Some("steam://open/main".into()),
+        #[cfg(windows)]
+        Store::Epic => Some("com.epicgames.launcher://store".into()),
+        #[cfg(windows)]
+        Store::Xbox => Some("shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App".into()),
+        #[cfg(windows)]
+        Store::Gog => super::stores::gog_galaxy().and_then(exe),
+        #[cfg(windows)]
+        Store::Ubisoft => Some("uplay://".into()),
+        #[cfg(windows)]
+        Store::Ea => exe(PathBuf::from(&found)).or_else(|| exe(PathBuf::from(&found).join("EADesktop.exe"))),
+        #[cfg(windows)]
+        Store::BattleNet => battle_net_client(None).and_then(exe),
+        #[cfg(windows)]
+        Store::Amazon => env("LOCALAPPDATA").map(|p| p.join("Amazon Games").join("App").join("Amazon Games.exe")).and_then(exe),
+        #[cfg(windows)]
+        Store::Rockstar => exe(PathBuf::from(&found).join("Launcher.exe")),
+        #[cfg(windows)]
+        Store::Riot => riot_client().and_then(exe),
+        #[cfg(windows)]
+        Store::Itch => env("LOCALAPPDATA").map(|p| p.join("itch").join("itch.exe")).and_then(exe),
+        #[cfg(not(windows))]
+        Store::Itch => crate::tools::find_on_path("itch").and_then(exe).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".itch").join("itch")).and_then(exe)),
+        #[cfg(not(windows))]
+        Store::Heroic => Some("heroic://".into()),
+        #[cfg(not(windows))]
+        Store::Lutris => Some(match crate::tools::find_on_path("lutris") {
+            Some(program) => format!("exe:{}", program.display()),
+            None => "lutris:".into(),
+        }),
+        // Minecraft: its own launcher (Java Edition's), else Bedrock, else Prism Launcher or MultiMC.
+        Store::Minecraft => {
+            let rank = |key: &str| if key == "java" { 0 } else if key == "bedrock" { 1 } else { 2 };
+            let mut games = scan.games.clone();
+            games.sort_by_key(|g| rank(&g.key));
+            games.into_iter().next().map(|g| match g.launch.strip_prefix("minecraft:").and_then(super::minecraft::Start::parse) {
+                // An instance's start opens its launcher without the instance.
+                Some(start) if !start.instance.is_empty() => super::minecraft::Start { instance: String::new(), ..start }.launch_text(),
+                _ => g.launch,
+            })
+        }
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}

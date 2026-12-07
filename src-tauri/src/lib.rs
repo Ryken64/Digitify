@@ -257,6 +257,8 @@ pub fn run() {
             localhost::online_embed_host,
             pictures::picture_set_view,
             arcade::arcade_status,
+            arcade::arcade_open_launcher,
+            arcade::arcade_open_emulator,
             arcade::arcade_playing,
             arcade::arcade_set_emulator,
             arcade::arcade_folder_add,

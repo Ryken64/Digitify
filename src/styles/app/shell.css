@@ -375,11 +375,47 @@ span.music-play {
   }
 }
 .app-main {
+  position: relative;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+/* Scroll to top (D-239): rises into the bottom right once a page is scrolled well down. */
+.scroll-top {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  z-index: 25;
+  color: var(--accent-text);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(18px) scale(0.8);
+  transition:
+    opacity 220ms var(--ease),
+    transform 320ms var(--spring),
+    box-shadow var(--duration) var(--ease),
+    visibility 0s linear 320ms;
+}
+.scroll-top.shown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 220ms var(--ease),
+    transform 320ms var(--spring),
+    box-shadow var(--duration) var(--ease),
+    visibility 0s;
+}
+.scroll-top.shown:hover {
+  transform: translateY(-2px);
+}
+.scroll-top.shown:active {
+  transform: translateY(1px);
 }
 .page {
   flex: 1;

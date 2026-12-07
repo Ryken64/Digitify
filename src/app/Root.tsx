@@ -11,6 +11,7 @@ import { PreferencesProvider, usePreferences } from "../lib/preferences";
 import { useAppStatus, useLibraryEvents } from "../lib/queries";
 import { TitleBar } from "../components/TitleBar";
 import { StatusBar } from "../components/StatusBar";
+import { ScrollTop } from "../components/ScrollTop";
 import { DownloadLimitSync } from "../lib/transfers";
 import { DropOverlay, ImportReviewDialog } from "../features/import/ImportUI";
 import { BookBuilderDialog } from "../features/builder/BookBuilder";
@@ -132,6 +133,8 @@ export function Root() {
                 {libraryOpen ? (
                   <main className="app-main">
                     <Outlet />
+                    {/* Back to the top of Home, a Library view or Arcade (D-239). */}
+                    <ScrollTop />
                   </main>
                 ) : (
                   <Onboarding status={status.data} />

@@ -595,3 +595,25 @@ mod launch_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// Opens what a launch text names, with no game to follow (D-238): a link or app in its launcher,
+/// a program from its folder, or a Minecraft launcher.
+pub(crate) fn open_launch(launch: &str) -> Result<(), String> {
+    if let Some(start) = launch.strip_prefix("minecraft:") {
+        let start = minecraft::Start::parse(start).ok_or("its record isn't readable")?;
+        start.command()?.spawn().map_err(|e| e.to_string())?;
+    } else if let Some(program) = launch.strip_prefix("exe:") {
+        let program = Path::new(program);
+        if !program.is_file() {
+            return Err("its program isn't there anymore".into());
+        }
+        let mut command = crate::tools::host_command(program);
+        if let Some(dir) = program.parent() {
+            command.current_dir(dir);
+        }
+        command.spawn().map_err(|e| e.to_string())?;
+    } else {
+        crate::tools::open_link(launch).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}

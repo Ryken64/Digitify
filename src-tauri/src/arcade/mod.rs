@@ -1291,3 +1291,50 @@ mod program_tests {
         assert_eq!(program_title(Path::new("/g/x/Super_Meat_Boy.exe")), "Super Meat Boy");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// D-238: a launcher or emulator opened by itself, from Configuration (no game in it).
+
+/// Opens a store's launcher (its program, its own link, or its app), as found here.
+#[tauri::command]
+pub async fn arcade_open_launcher(store: String) -> AppResult<()> {
+    crate::library::blocking(move || {
+        let found = stores::Store::ALL.into_iter().find(|s| s.key() == store && s.available_here()).ok_or_else(|| AppError::msg("That launcher isn't one Digitify knows."))?;
+        let target = launchers::open_target(found).ok_or_else(|| AppError::msg(format!("{} isn't found on this computer.", found.name())))?;
+        play::open_launch(&target).map_err(|e| AppError::msg(format!("Couldn't open {}: {e}", found.name())))?;
+        log::info!("arcade: opened {}", found.name());
+        Ok(())
+    })
+    .await
+}
+
+/// Opens an emulator by itself, from where it was found (or pointed at by hand).
+#[tauri::command]
+pub async fn arcade_open_emulator(state: State<'_, AppState>, emulator: String) -> AppResult<()> {
+    with_library(&state, move |library| {
+        let (which, found) = found_emulators(library)?
+            .into_iter()
+            .find(|(e, _, _, _)| e.key() == emulator)
+            .map(|(e, f, _, _)| (e, f))
+            .ok_or_else(|| AppError::msg("That emulator isn't one Digitify knows."))?;
+        let found = found.ok_or_else(|| AppError::msg(format!("{} isn't found on this computer.", which.name())))?;
+        let mut command = match &found.program {
+            Program::Native(path) => {
+                let mut c = crate::tools::host_command(path);
+                if let Some(dir) = path.parent() {
+                    c.current_dir(dir);
+                }
+                c
+            }
+            Program::Flatpak(id) => {
+                let mut c = crate::tools::host_command("flatpak");
+                c.args(["run", id]);
+                c
+            }
+        };
+        command.spawn().map_err(|e| AppError::msg(format!("Couldn't open {}: {e}", which.name())))?;
+        log::info!("arcade: opened {}", which.name());
+        Ok(())
+    })
+    .await
+}
