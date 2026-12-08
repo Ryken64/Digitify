@@ -1,6 +1,6 @@
 // Page layout for the reader: which pages are shown together, and how big.
 
-export interface PageSize {
+interface PageSize {
   width: number;
   height: number;
 }
@@ -11,7 +11,7 @@ export interface Box {
 }
 
 /** Landscape pages (a double-page spread already in the source) always stand alone. */
-export const isWide = (page: PageSize) => page.width > page.height * 1.15;
+const isWide = (page: PageSize) => page.width > page.height * 1.15;
 
 /**
  * Groups pages into views: one page each, or facing pairs in two-page mode. In two-page mode the

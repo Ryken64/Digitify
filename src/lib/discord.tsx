@@ -1,10 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { api, type DiscordPresence as Presence } from "./api";
 import { useMusic } from "./music/MusicProvider";
 import { usePreferences } from "./preferences";
+import { createStore, useStore } from "./store";
 
 /** What the video player plays, for Discord (D-186): its title, episode, time and whether it's paused. */
-export interface VideoNow {
+interface VideoNow {
   title: string;
   episode: string | null;
   time: number;
@@ -12,23 +13,14 @@ export interface VideoNow {
   paused: boolean;
 }
 
-let video: VideoNow | null = null;
-const listeners = new Set<() => void>();
+const video = createStore<VideoNow | null>(null);
 
 /** The video player says what it plays (null when it closes). */
 export function setVideoNow(next: VideoNow | null) {
-  video = next;
-  listeners.forEach((listener) => listener());
+  video.set(next);
 }
 
-const useVideoNow = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => video,
-  );
+const useVideoNow = () => useStore(video);
 
 /** Whether two presences show the same, give or take a few seconds of their time bar. */
 function same(a: Presence | null, b: Presence | null) {

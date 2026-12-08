@@ -20,6 +20,7 @@ use crate::error::{AppError, AppResult};
 use crate::library::{blocking, with_library};
 use crate::player;
 use crate::{AppState, Library};
+use crate::db::now;
 
 /// mpv properties mirrored to the UI as `music-event`s.
 const OBSERVED: &[&str] = &["pause", "time-pos", "duration", "playlist-pos", "playlist", "volume", "mute", "loop-playlist", "loop-file", "idle-active"];
@@ -246,13 +247,13 @@ pub async fn music_set_favorite(state: State<'_, AppState>, id: i64, favorite: b
     with_library(&state, move |library| {
         library.db.with(|conn| {
             let item: Option<i64> = conn.query_row("SELECT item_id FROM parts WHERE id = ?1", [id], |row| row.get(0)).optional()?;
-            if favorite && item.map(|item| crate::library::is_online(conn, item)).transpose()?.unwrap_or(false) {
+            if favorite && item.map(|item| crate::library::online_music(conn, item)).transpose()?.unwrap_or(false) {
                 return Err(AppError::msg(crate::library::ONLINE_NOT_FAVORITE));
             }
             conn.execute("UPDATE parts SET is_favorite = ?2 WHERE id = ?1 AND kind = 'track'", params![id, favorite])?;
             // The track's item carries the same mark, for the library's Favorites.
             conn.execute(
-                "UPDATE items SET is_favorite = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = (SELECT item_id FROM parts WHERE id = ?1)",
+                concat!("UPDATE items SET is_favorite = ?2, updated_at = ", now!(), " WHERE id = (SELECT item_id FROM parts WHERE id = ?1)"),
                 params![id, favorite],
             )?;
             Ok(())
@@ -285,7 +286,7 @@ pub async fn track_update(state: State<'_, AppState>, id: i64, edit: TrackEdit) 
             let item: i64 = tx.query_row("SELECT item_id FROM parts WHERE id = ?1 AND kind = 'track'", [id], |row| row.get(0))?;
             tx.execute("UPDATE parts SET title = ?2, number = ?3, metadata = json_remove(metadata, '$.artist') WHERE id = ?1", params![id, title, edit.number])?;
             tx.execute(
-                "UPDATE items SET title = ?2, sort_title = ?3, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET title = ?2, sort_title = ?3, updated_at = ", now!(), " WHERE id = ?1"),
                 params![item, title, crate::library::sort_key(&title)],
             )?;
             tx.execute("DELETE FROM item_people WHERE item_id = ?1 AND role = 'artist'", [item])?;
@@ -400,7 +401,7 @@ pub async fn playlist_rename(state: State<'_, AppState>, id: i64, name: String) 
     let name = clean_name(&name)?;
     with_library(&state, move |library| {
         library.db.with(|conn| {
-            conn.execute("UPDATE playlists SET name = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", params![id, name])?;
+            conn.execute(concat!("UPDATE playlists SET name = ?2, updated_at = ", now!(), " WHERE id = ?1"), params![id, name])?;
             Ok(())
         })
     })
@@ -463,7 +464,7 @@ pub fn append_to_playlist(tx: &Connection, id: i64, tracks: &[i64]) -> AppResult
         tx.execute("INSERT INTO playlist_tracks (playlist_id, part_id, position) VALUES (?1, ?2, ?3)", params![id, part, position])?;
         position += 1;
     }
-    tx.execute("UPDATE playlists SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [id])?;
+    tx.execute(concat!("UPDATE playlists SET updated_at = ", now!(), " WHERE id = ?1"), [id])?;
     Ok(())
 }
 
@@ -492,7 +493,7 @@ pub async fn playlist_remove(state: State<'_, AppState>, id: i64, track: i64) ->
     with_library(&state, move |library| {
         library.db.with(|conn| {
             conn.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND part_id = ?2", params![id, track])?;
-            conn.execute("UPDATE playlists SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [id])?;
+            conn.execute(concat!("UPDATE playlists SET updated_at = ", now!(), " WHERE id = ?1"), [id])?;
             Ok(())
         })
     })
@@ -513,7 +514,7 @@ pub fn replace_playlist(conn: &mut Connection, id: i64, tracks: &[i64]) -> AppRe
     for (position, part) in tracks.iter().enumerate() {
         tx.execute("INSERT INTO playlist_tracks (playlist_id, part_id, position) VALUES (?1, ?2, ?3)", params![id, part, position as i64])?;
     }
-    tx.execute("UPDATE playlists SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [id])?;
+    tx.execute(concat!("UPDATE playlists SET updated_at = ", now!(), " WHERE id = ?1"), [id])?;
     tx.commit()?;
     Ok(())
 }

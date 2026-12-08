@@ -1,0 +1,645 @@
+/* ---------------------------------------------------------------- D-218: Downloads and imports */
+
+/* All on one screen (D-224): the page keeps to the window; each part scrolls on its own. */
+.downloads-page {
+  display: flex;
+  flex-direction: column;
+  padding-top: 16px;
+  padding-bottom: 18px;
+}
+.downloads-page .page-header {
+  flex: 0 0 auto;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.downloads-page .page-header .page-back {
+  align-self: center;
+  margin: 0 4px 0 0;
+}
+.downloads-page .page-header h1 {
+  font-size: 30px;
+}
+.downloads-page .page-header .count {
+  margin-top: 2px;
+}
+.downloads-page .title-badge {
+  width: 44px;
+  height: 44px;
+}
+.downloads-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(210px, 2fr) minmax(0, 3fr);
+  gap: 14px;
+  min-height: 0;
+}
+.downloads-board .panel,
+.downloads-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.downloads-board .panel {
+  margin: 0;
+  padding: 14px 18px;
+  overflow: hidden;
+}
+.downloads-side {
+  gap: 14px;
+}
+.downloads-side .downloads-watched {
+  flex: 0 1 auto;
+  max-height: 45%;
+}
+.downloads-side .downloads-history {
+  flex: 1 1 0;
+}
+.downloads-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-right: -10px !important;
+  padding-right: 10px !important;
+  overflow-y: auto;
+}
+.downloads-error {
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+/* A window too small for it all: the page scrolls, as others do. */
+@media (max-width: 980px), (max-height: 620px) {
+  .downloads-board {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .downloads-board .panel {
+    overflow: visible;
+  }
+  .downloads-side .downloads-watched {
+    max-height: none;
+  }
+  .downloads-scroll {
+    overflow: visible;
+  }
+}
+.downloads-panel-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.downloads-panel-head h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 900;
+}
+.downloads-panel-actions {
+  display: flex;
+  gap: 6px;
+}
+.downloads-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.downloads-chip.quiet {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+}
+.downloads-warning {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, #f2b428 55%, transparent);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+.downloads-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--warning);
+}
+/* Download speed: now, the fastest and what came in, and the last minute and a half. */
+.downloads-speed {
+  display: flex;
+  flex-direction: column;
+}
+.downloads-speed-figures {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+.downloads-speed-now strong {
+  display: block;
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-speed-now small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.downloads-speed-figures dl {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+}
+.downloads-speed-figures dt {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.downloads-speed-figures dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-graph {
+  position: relative;
+  flex: 1;
+  min-height: 70px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.downloads-graph svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.downloads-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+.downloads-limit {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  opacity: 0.7;
+}
+.downloads-line {
+  fill: none;
+  stroke: var(--accent-bright);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.downloads-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.downloads-graph-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateY(-100%);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.downloads-tip {
+  position: absolute;
+  top: 6px;
+  display: grid;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--pop-shadow);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.downloads-tip strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-tip small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.downloads-graph-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Storage: each disk, how full, and Digitify's part of it. */
+.downloads-legend {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.downloads-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.swatch.digitify,
+.downloads-disk-bar .digitify {
+  background: var(--accent-bright);
+}
+.swatch.other,
+.downloads-disk-bar .other {
+  background: color-mix(in srgb, var(--muted) 55%, var(--track));
+}
+.swatch.free {
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.downloads-disks {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.downloads-disk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+}
+.downloads-disk-head > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.downloads-disk-head strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-disk-free {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-disk.low .downloads-disk-free {
+  color: var(--warning);
+}
+.downloads-disk-bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--track);
+  box-shadow: var(--inset-shadow);
+}
+.downloads-disk-bar > span {
+  min-width: 0;
+  height: 100%;
+  transition: width 500ms var(--ease);
+}
+.downloads-disk-bar > span:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.downloads-disk.low .downloads-disk-bar {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2b428 70%, transparent);
+}
+.downloads-disk-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.downloads-disk-usage strong {
+  color: var(--accent-text);
+  font-weight: 900;
+}
+
+/* Coming in: what's downloading and importing, then what waits. */
+.downloads-paused {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--muted);
+  font-weight: 800;
+}
+.downloads-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 4px;
+  text-align: left;
+  color: var(--muted);
+  font-weight: 700;
+}
+.downloads-empty p {
+  margin: 0;
+}
+.downloads-jobs {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.downloads-job {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+  border-radius: 14px;
+}
+.downloads-job.working {
+  background: color-mix(in srgb, var(--accent-bright) 7%, transparent);
+}
+.downloads-job-art {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 80px;
+  height: 45px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--track);
+  color: var(--muted);
+  box-shadow: var(--cover-shadow);
+}
+.downloads-job-art.square {
+  width: 45px;
+}
+.downloads-job-art.files {
+  width: 45px;
+  color: var(--accent-bright);
+}
+.downloads-job-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.downloads-job.pending .downloads-job-art {
+  opacity: 0.75;
+}
+.downloads-job-text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.downloads-job-text strong {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-job-text small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-job-state {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  color: var(--muted);
+}
+
+/* Watched folders: connected or not. */
+.downloads-note {
+  margin: -4px 0 10px;
+  color: var(--accent-text);
+  font-weight: 800;
+}
+.downloads-folders {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.downloads-folders li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 4px;
+  color: var(--text);
+}
+.downloads-folders li > svg {
+  flex: 0 0 auto;
+  color: var(--accent-bright);
+}
+.downloads-folders li.missing > svg {
+  color: var(--muted);
+}
+.downloads-folder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-folder-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.downloads-folder-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30a46c;
+}
+.downloads-folder-state.off {
+  color: var(--warning);
+}
+.downloads-folder-state.off i {
+  background: var(--muted);
+}
+.downloads-history .imports-history {
+  max-height: none;
+  align-content: start;
+}
+/* History of everything that came in and left (D-246): its filters, its days, each with its cover. */
+.history-filters {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-bottom: 8px;
+}
+.history-filters button {
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+.history-day {
+  display: grid;
+  gap: 2px;
+}
+.history-day + .history-day {
+  margin-top: 6px;
+}
+.history-day h3 {
+  margin: 4px 2px 2px;
+}
+.history-day > ul,
+.history-members {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-job.history-row {
+  display: grid;
+  gap: 4px;
+}
+.history-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.history-thumb {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  overflow: hidden;
+}
+.history-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.history-thumb.small {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+.history-count {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 15px;
+}
+.history-row.removed .history-thumb img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.history-row.removed .online-job-title {
+  color: var(--muted);
+}
+a.online-job-title:hover,
+a.history-member-title:hover {
+  text-decoration: underline;
+}
+.history-open svg {
+  transition: transform 160ms var(--ease);
+}
+.history-open[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.history-members {
+  margin-left: 48px;
+  padding-bottom: 4px;
+}
+.history-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.history-member-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-members li.gone .history-member-title {
+  color: var(--muted);
+}
+.menu-hint {
+  max-width: 230px;
+  margin: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}

@@ -1,6 +1,6 @@
 import { BookOpen, BookOpenText, Clapperboard, Image, ImagePlay, Music, PanelsTopLeft, Tv, Video, Cloud } from "lucide-react";
 
-/** The service an item was added from by link (D-029): its key for the colored border, and a tag. */
+/** The service an item was added from by link (D-029): its key, for its tag's color. */
 export function sourceKey(service: string | null | undefined): "youtube" | "youtube-music" | "spotify" | "soundcloud" | undefined {
   switch (service) {
     case "YouTube":
@@ -15,12 +15,6 @@ export function sourceKey(service: string | null | undefined): "youtube" | "yout
       return undefined;
   }
 }
-
-/** Props for a cover's box: its source, so it gets the service's colored border. */
-export const sourceProps = (service: string | null | undefined) => {
-  const key = sourceKey(service);
-  return key ? { "data-source": key } : {};
-};
 
 /**
  * A file's kind on its cover, top left: a picture's (D-178: GIF, JPG, PNG, WEBP…) and a video's in
@@ -52,8 +46,11 @@ export function FormatTag({ item }: { item: { handler?: string; category?: strin
   );
 }
 
-/** Movie or Series on a cover in Movies & Series (D-174); Book, Comic or Manga in Books (D-183). */
-export function FilmTag({ item }: { item: { category?: string | null; kind?: string | null; collection?: unknown; metadata?: Record<string, unknown> | null } }) {
+/**
+ * Movie or Series on a cover in Movies & Series (D-174); Book, Comic or Manga in Books (D-183). A
+ * Movies & Series link (D-241) says where it is too: "Movie · Netflix", "Series · dx-server".
+ */
+export function FilmTag({ item }: { item: { category?: string | null; kind?: string | null; collection?: unknown; metadata?: Record<string, unknown> | null; link?: string | null; source?: string | null } }) {
   if (item.category === "books" && !item.collection) {
     const kind = (item.kind ?? (item.metadata?.kind as string | undefined) ?? "book") as string;
     const label = kind === "comic" ? "Comic" : kind === "manga" ? "Manga" : "Book";
@@ -68,16 +65,25 @@ export function FilmTag({ item }: { item: { category?: string | null; kind?: str
   }
   if (item.category !== "video" || item.collection) return null;
   const series = item.kind === "series";
+  const where = item.link && item.source ? item.source : null;
   return (
-    <span className="film-tag" data-kind={series ? "series" : "movie"}>
+    <span
+      className="film-tag"
+      data-kind={series ? "series" : "movie"}
+      data-link={item.link ?? undefined}
+      title={where ? (item.link === "streaming" ? `On ${where}: opens in your browser` : `A network copy on ${where}: plays here while it's on`) : undefined}
+    >
       {series ? <Tv size={12} strokeWidth={2.6} aria-hidden /> : <Clapperboard size={12} strokeWidth={2.6} aria-hidden />}
       {series ? "Series" : "Movie"}
+      {where && <span className="film-tag-where">· {where}</span>}
     </span>
   );
 }
 
 /** The service's name on a cover, in its color. */
-export function SourceTag({ service, online = false }: { service: string | null | undefined; online?: boolean }) {
+export function SourceTag({ service, online = false, link = null }: { service: string | null | undefined; online?: boolean; link?: string | null }) {
+  // A Movies & Series link (D-241) says where it is in its Movie or Series tag.
+  if (link) return null;
   const key = sourceKey(service);
   if (!key && !online) return null;
   // Online (D-185): the cloud inside the tag that says where it's from, at the top left where the

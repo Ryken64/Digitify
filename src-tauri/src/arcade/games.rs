@@ -814,9 +814,9 @@ fn n64_header(raw: &[u8]) -> Option<(String, Option<String>)> {
     match &raw[0..4] {
         [0x80, 0x37, 0x12, 0x40] => {}
         // .v64: every two bytes swapped.
-        [0x37, 0x80, 0x40, 0x12] => header.chunks_exact_mut(2).for_each(|pair| pair.swap(0, 1)),
+        [0x37, 0x80, 0x40, 0x12] => header.as_chunks_mut::<2>().0.iter_mut().for_each(|pair| pair.swap(0, 1)),
         // .n64: every four bytes reversed.
-        [0x40, 0x12, 0x37, 0x80] => header.chunks_exact_mut(4).for_each(|word| word.reverse()),
+        [0x40, 0x12, 0x37, 0x80] => header.as_chunks_mut::<4>().0.iter_mut().for_each(|word| word.reverse()),
         _ => return None,
     }
     let title = clean_text(&header[0x20..0x34]);

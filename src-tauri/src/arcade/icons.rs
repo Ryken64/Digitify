@@ -301,6 +301,7 @@ fn main_program(dir: &Path) -> Option<PathBuf> {
 /// A picture made into a game's icon (D-199): at most 64 pixels on its longer side, its
 /// transparency kept, as a PNG data URL. On Windows a program's or an .ico's own icon too.
 pub fn icon_from_file(path: &Path, scratch: &Path) -> crate::error::AppResult<String> {
+    #[cfg(windows)]
     use crate::error::AppError;
     let ext = super::games::extension(path);
     #[cfg(windows)]

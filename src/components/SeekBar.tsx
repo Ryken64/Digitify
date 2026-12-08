@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { clock } from "../lib/format";
 
 /** How often a drag asks the player for a fresh frame. */
 const DRAG_SEEK_MS = 70;
@@ -7,7 +8,7 @@ const ARRIVED_WITHIN = 1.5;
 /** …or this long has passed. */
 const HOLD_MS = 3000;
 
-export interface SeekMark {
+interface SeekMark {
   time: number;
   title?: string;
 }
@@ -23,7 +24,6 @@ export function SeekBar({
   duration,
   onSeek,
   marks = [],
-  clock,
   timeClassName,
   step = 5,
 }: {
@@ -31,7 +31,6 @@ export function SeekBar({
   duration: number;
   onSeek: (seconds: number, exact: boolean) => void;
   marks?: SeekMark[];
-  clock: (seconds: number) => string;
   timeClassName?: string;
   /** Seconds the arrow keys move. */
   step?: number;

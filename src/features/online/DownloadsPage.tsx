@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -8,24 +8,28 @@ import {
   Check,
   ChevronDown,
   CircleCheck,
+  Clapperboard,
   Cloud,
   Download,
   Eye,
   Folder,
   FolderInput,
+  Gamepad2,
   Gauge,
   HardDrive,
+  LibraryBig,
   LoaderCircle,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Settings,
+  Trash2,
   TriangleAlert,
   Usb,
   X,
 } from "lucide-react";
-import { api, errorText, type DiskInfo, type DiskUsage, type HistoryEntry, type OnlineJob } from "../../lib/api";
+import { api, artworkUrl, errorText, type DiskInfo, type DiskUsage, type HistoryEntry, type OnlineJob } from "../../lib/api";
 import { bytes, plural } from "../../lib/format";
 import { useImporter } from "../../lib/importer";
 import { DOWNLOAD_LIMITS, usePreferences } from "../../lib/preferences";
@@ -506,25 +510,55 @@ const when = (iso: string) => {
 
 /** What a row says under its title. */
 function summary(entry: HistoryEntry): string {
-  if (entry.kind === "files") {
-    const c = entry.counts;
-    const parts = [
-      `${plural(c.imported ?? 0, "item")} added`,
-      c.duplicates ? `${c.duplicates.toLocaleString()} already there` : null,
-      c.skipped ? `${c.skipped.toLocaleString()} left out` : null,
-      c.failed ? `${c.failed.toLocaleString()} failed` : null,
-    ].filter(Boolean);
-    const outcome = entry.state === "cancelled" ? "Cancelled" : entry.state === "failed" && !c.imported ? (entry.error ?? "Failed") : parts.join(", ");
-    return [entry.detail ? `Into ${entry.detail}` : "Files and folders", outcome].join(" · ");
+  const count = entry.counts.count ?? entry.members.length;
+  switch (entry.kind) {
+    case "files": {
+      const c = entry.counts;
+      const parts = [
+        `${plural(c.imported ?? 0, "item")} added`,
+        c.duplicates ? `${c.duplicates.toLocaleString()} already there` : null,
+        c.skipped ? `${c.skipped.toLocaleString()} left out` : null,
+        c.failed ? `${c.failed.toLocaleString()} failed` : null,
+      ].filter(Boolean);
+      const outcome = entry.state === "cancelled" ? "Cancelled" : entry.state === "failed" && !c.imported ? (entry.error ?? "Failed") : parts.join(", ");
+      return [entry.detail ? `Into ${entry.detail}` : "Files and folders", outcome].join(" · ");
+    }
+    // A movie's or a series' link (D-241).
+    case "film": {
+      const what = entry.counts.series ? "Series" : "Movie";
+      const outcome =
+        entry.action === "episodes"
+          ? `${plural(entry.counts.episodes ?? 0, "new episode")}`
+          : entry.action === "network"
+            ? `${what} on your network, in Movies & Series`
+            : `${what} card, in Movies & Series`;
+      return [entry.detail, outcome].filter(Boolean).join(" · ");
+    }
+    case "games": {
+      const outcome = entry.action === "program" ? "Added by hand" : entry.action === "earlier" ? (count > 1 ? `${count} games added` : "Added") : count > 1 ? `${count} new games` : "New in Arcade";
+      return [entry.detail, outcome].filter(Boolean).join(" · ");
+    }
+    case "items":
+      return [entry.detail, count > 1 ? `${count} items added` : "Added"].filter(Boolean).join(" · ");
+    case "removed": {
+      const outcome = entry.action === "gone" ? "No longer installed or found" : entry.action === "forgot" ? "Taken off Arcade" : "Removed from Digitify";
+      return [entry.detail, outcome].filter(Boolean).join(" · ");
+    }
+    default: {
+      const outcome =
+        entry.state === "done" ? (entry.action === "download" ? "Downloaded" : "Saved online") : entry.state === "skipped" ? "Already in your library" : entry.state === "cancelled" ? "Cancelled" : (entry.error ?? "Failed");
+      return [entry.detail, outcome].filter(Boolean).join(" · ");
+    }
   }
-  const outcome =
-    entry.state === "done" ? (entry.action === "download" ? "Downloaded" : "Saved online") : entry.state === "skipped" ? "Already in your library" : entry.state === "cancelled" ? "Cancelled" : (entry.error ?? "Failed");
-  return [entry.detail, outcome].filter(Boolean).join(" · ");
 }
 
 function StateIcon({ entry }: { entry: HistoryEntry }) {
+  if (entry.kind === "removed") return <Trash2 size={16} aria-hidden />;
   switch (entry.state) {
     case "done":
+      if (entry.area === "arcade") return <Gamepad2 size={16} color="var(--success)" aria-hidden />;
+      if (entry.kind === "film") return <Clapperboard size={16} color="var(--success)" aria-hidden />;
+      if (entry.kind === "items") return <LibraryBig size={16} color="var(--success)" aria-hidden />;
       return entry.kind === "files" ? <FolderInput size={16} color="var(--success)" aria-hidden /> : <CircleCheck size={16} color="var(--success)" aria-hidden />;
     case "skipped":
       return <Check size={16} aria-hidden />;
@@ -535,16 +569,137 @@ function StateIcon({ entry }: { entry: HistoryEntry }) {
   }
 }
 
-/** What came in before (D-137), kept until cleared; what failed can be tried again. */
+/** History's filters (D-246): everything, the Library's, Arcade's, downloads, or what didn't work. */
+type HistoryFilter = "" | "library" | "arcade" | "downloads" | "failed";
+const HISTORY_FILTERS: [HistoryFilter, string][] = [
+  ["", "All"],
+  ["library", "Library"],
+  ["arcade", "Arcade"],
+  ["downloads", "Downloads"],
+  ["failed", "Failed"],
+];
+function shown(entry: HistoryEntry, filter: HistoryFilter): boolean {
+  switch (filter) {
+    case "library":
+    case "arcade":
+      return entry.area === filter;
+    case "downloads":
+      return entry.kind === "link" && entry.action === "download";
+    case "failed":
+      return entry.state === "failed" || entry.state === "cancelled";
+    default:
+      return true;
+  }
+}
+
+/** The day heading an entry goes under (D-246). */
+function dayOf(iso: string, now: Date): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "Earlier";
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const day = 86_400_000;
+  if (at.getTime() >= start) return "Today";
+  if (at.getTime() >= start - day) return "Yesterday";
+  if (at.getTime() >= start - 6 * day) return "This week";
+  return "Earlier";
+}
+
+/** Where a History row (or one of its group) opens: an item's page, or a game's panel in Arcade. */
+function Opens({ area, id, children, className }: { area: HistoryEntry["area"]; id: number | null; children: ReactNode; className: string }) {
+  if (id == null) return <span className={className}>{children}</span>;
+  return area === "arcade" ? (
+    <Link to="/arcade" search={{ game: id }} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <Link to="/item/$id" params={{ id: String(id) }} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+/** A row's picture: its cover, or its state's symbol where it has none (D-246). */
+function HistoryThumb({ entry }: { entry: HistoryEntry }) {
+  return (
+    <span className={`history-thumb${entry.cover ? "" : " bare"}`} aria-hidden>
+      {entry.cover ? <img src={artworkUrl(entry.cover)} alt="" loading="lazy" /> : <StateIcon entry={entry} />}
+      {entry.cover && entry.members.length > 1 && <span className="history-count">{entry.members.length > 99 ? "99+" : entry.members.length}</span>}
+    </span>
+  );
+}
+
+/** One entry, and its group's items or games under it once opened. */
+function HistoryRow({ entry, onAct }: { entry: HistoryEntry; onAct: (run: () => Promise<unknown>) => void }) {
+  const [open, setOpen] = useState(false);
+  const group = entry.members.length > 1;
+  const target = entry.itemId ?? entry.gameId ?? (entry.members.length === 1 && entry.members[0].present ? entry.members[0].id : null);
+  const gone = entry.kind === "removed";
+  return (
+    <li className={`online-job history-row ${entry.state}${gone ? " removed" : ""}`}>
+      <div className="history-line">
+        <HistoryThumb entry={entry} />
+        <span className="online-job-text">
+          <Opens area={entry.area} id={gone ? null : target} className="online-job-title">
+            {entry.title}
+          </Opens>
+          <span className="online-job-status">{summary(entry)}</span>
+        </span>
+        <span className="muted imports-when">{when(entry.finishedAt)}</span>
+        {entry.retry && (
+          <button type="button" className="icon-btn" aria-label={`Retry ${entry.title}`} title="Retry" onClick={() => onAct(() => api.historyRetry(entry.id))}>
+            <RotateCcw size={15} />
+          </button>
+        )}
+        {group && (
+          <button type="button" className="icon-btn history-open" aria-expanded={open} aria-label={open ? `Hide the ${entry.members.length}` : `Show the ${entry.members.length}`} title={open ? "Hide them" : "Show them"} onClick={() => setOpen(!open)}>
+            <ChevronDown size={16} />
+          </button>
+        )}
+      </div>
+      {group && open && (
+        <ul className="history-members">
+          {entry.members.map((member) => (
+            <li key={member.id} className={member.present ? undefined : "gone"}>
+              <span className="history-thumb small" aria-hidden>
+                {member.cover && <img src={artworkUrl(member.cover)} alt="" loading="lazy" />}
+              </span>
+              <Opens area={entry.area} id={member.present ? member.id : null} className="history-member-title">
+                {member.title}
+              </Opens>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/**
+ * What came in before (D-137), kept until cleared; what failed can be tried again. Since D-246
+ * everything that comes into the Library and Arcade, and what leaves them, with filters, under
+ * day headings, each with its cover; a group (a scan's new games, a day's items) opens to its own.
+ */
 function HistoryPanel({ onAct }: { onAct: (run: () => Promise<unknown>) => void }) {
   const queryClient = useQueryClient();
   const history = useQuery({ queryKey: ["import-history"], queryFn: api.historyList });
+  const [filter, setFilter] = useState<HistoryFilter>("");
   useEffect(() => {
     const refresh = () => void queryClient.invalidateQueries({ queryKey: ["import-history"] });
-    const stops = [listen("online-queue", refresh), listen("import-progress", refresh), listen("import-history", refresh)];
+    const stops = [listen("online-queue", refresh), listen("import-progress", refresh), listen("import-history", refresh), listen("arcade-changed", refresh)];
     return () => stops.forEach((stop) => void stop.then((off) => off()));
   }, [queryClient]);
   const rows = history.data ?? [];
+  const days = useMemo(() => {
+    const now = new Date();
+    const out: { day: string; entries: HistoryEntry[] }[] = [];
+    for (const entry of rows.filter((e) => shown(e, filter))) {
+      const day = dayOf(entry.finishedAt, now);
+      const last = out[out.length - 1];
+      if (last && last.day === day) last.entries.push(entry);
+      else out.push({ day, entries: [entry] });
+    }
+    return out;
+  }, [rows, filter]);
   return (
     <section className="panel downloads-history" aria-label="History">
       <header className="downloads-panel-head">
@@ -553,29 +708,29 @@ function HistoryPanel({ onAct }: { onAct: (run: () => Promise<unknown>) => void 
           Clear history
         </button>
       </header>
+      {rows.length > 0 && (
+        <div className="segmented history-filters" role="group" aria-label="Show">
+          {HISTORY_FILTERS.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {rows.length === 0 ? (
-        <p className="muted">{history.isPending ? "Loading…" : "Nothing yet. What you add from links and files shows here."}</p>
+        <p className="muted">{history.isPending ? "Loading…" : "Nothing yet. What you add to the Library and Arcade shows here."}</p>
+      ) : days.length === 0 ? (
+        <p className="muted">Nothing here.</p>
       ) : (
         <ul className="online-jobs imports-history downloads-scroll">
-          {rows.map((entry) => (
-            <li key={entry.id} className={`online-job ${entry.state}`}>
-              <StateIcon entry={entry} />
-              <span className="online-job-text">
-                {entry.itemId != null ? (
-                  <Link to="/item/$id" params={{ id: String(entry.itemId) }} className="online-job-title">
-                    {entry.title}
-                  </Link>
-                ) : (
-                  <span className="online-job-title">{entry.title}</span>
-                )}
-                <span className="online-job-status">{summary(entry)}</span>
-              </span>
-              <span className="muted imports-when">{when(entry.finishedAt)}</span>
-              {entry.retry && (
-                <button type="button" className="icon-btn" aria-label={`Retry ${entry.title}`} title="Retry" onClick={() => onAct(() => api.historyRetry(entry.id))}>
-                  <RotateCcw size={15} />
-                </button>
-              )}
+          {days.map(({ day, entries }) => (
+            <li key={day} className="history-day">
+              <h3 className="eyebrow">{day}</h3>
+              <ul>
+                {entries.map((entry) => (
+                  <HistoryRow key={entry.id} entry={entry} onAct={onAct} />
+                ))}
+              </ul>
             </li>
           ))}
         </ul>

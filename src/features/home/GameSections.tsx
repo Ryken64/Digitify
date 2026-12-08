@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { Gamepad2 } from "lucide-react";
 import type { ArcadeGame, TileCover } from "../../lib/api";
 import { artworkUrl } from "../../lib/api";
-import { GameQuick } from "../arcade/Collections";
+import { GameQuick } from "../arcade/GameMenu";
 import { consoleOf, GameBadge, GameMarks, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
 
 /** Arcade's games for Home (D-041): recently played, favorites, one featured a day, and the tile's covers. */

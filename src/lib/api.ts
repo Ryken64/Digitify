@@ -8,8 +8,9 @@ function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 export type Handler = "book" | "comic" | "video" | "audio" | "generic" | "image";
-/** The library filter (D-029): with files in the library, or added from a link and played online. */
-export type Ownership = "digital" | "online";
+/** The library filter (D-029): with files in the library, or added from a link and played online;
+    in Movies & Series, a streaming service's or a copy on your network (D-242). */
+export type Ownership = "digital" | "online" | "streaming" | "network";
 export type SortKey = "title" | "added" | "year" | "creator" | "rating" | "durationAsc" | "durationDesc" | "takenDesc" | "takenAsc" | "relevance" | "custom";
 export type ImportMode = "reference" | "copy";
 /** What renaming the copies did (D-195): items renamed, and those whose files were in use. */
@@ -18,7 +19,7 @@ export interface CopiesReport {
   inUse: number;
 }
 
-export interface NamedRef {
+interface NamedRef {
   id: number;
   name: string;
 }
@@ -79,6 +80,8 @@ export interface ItemCard {
   completed?: boolean;
   /** How its cover is framed, when adjusted (D-184). */
   coverView?: CoverView | null;
+  /** A Movies & Series link (D-241): a streaming service's (opens in the browser), or a network copy (plays here from a server on the local network). */
+  link?: FilmLinkKind | null;
   /** Set when this stands for a collection among a view's items (D-030); its id is then negative. */
   collection?: {
     id: number;
@@ -141,7 +144,7 @@ export interface OnlinePreview {
   notes: string[];
 }
 
-export interface OnlineImportRequest {
+interface OnlineImportRequest {
   entries: OnlineEntry[];
   musicCategory: string;
   videoCategory: string;
@@ -165,13 +168,13 @@ export interface FilmsChoice {
   series: { existing: number | null; name: string | null; season: number } | null;
 }
 /** What the files picked for Movies & Series look like: how many videos, all named as episodes, the series they name. */
-export interface FilmsGuess {
+interface FilmsGuess {
   videos: number;
   episodes: boolean;
   series: string | null;
 }
 
-export interface FilmSeries {
+interface FilmSeries {
   id: number;
   title: string;
   coverKey: string | null;
@@ -180,23 +183,39 @@ export interface FilmSeries {
 }
 
 /** One line of the imports history (D-137): an entry from a link, or one import of files. */
+/** One of a History group's items or games (D-246): its cover, and whether it's still there. */
+interface HistoryMember {
+  id: number;
+  title: string;
+  cover: string | null;
+  present: boolean;
+}
+
 export interface HistoryEntry {
   id: number;
-  kind: "link" | "files";
+  /** Since D-246 also a movie's or series' link, games that came to Arcade, what was there before, and removals. */
+  kind: "link" | "files" | "film" | "games" | "items" | "removed";
+  area: "library" | "arcade";
   title: string;
-  /** Links: the service. Files: the category they went into. */
+  /** Links: the service. Files: the category they went into. Games: their view. Removed: the category or view. */
   detail: string | null;
-  action: "download" | "link" | null;
+  /** Links: download or link. Film: streaming, network or episodes. Games: found, program or earlier.
+      Items: earlier. Removed: removed, gone or forgot. */
+  action: string | null;
   state: "done" | "skipped" | "failed" | "cancelled";
   error: string | null;
   itemId: number | null;
-  counts: { total?: number; imported?: number; duplicates?: number; skipped?: number; failed?: number };
+  /** A game's entry, while the game is still in Arcade. */
+  gameId: number | null;
+  counts: { total?: number; imported?: number; duplicates?: number; skipped?: number; failed?: number; count?: number; episodes?: number; series?: boolean };
+  members: HistoryMember[];
+  cover: string | null;
   retry: boolean;
   finishedAt: string;
 }
 
 /** The yt-dlp Digitify runs (D-133): shipped with the app, or updated from Settings. */
-export interface YtDlpStatus {
+interface YtDlpStatus {
   available: boolean;
   version: string | null;
   shippedVersion: string | null;
@@ -205,7 +224,7 @@ export interface YtDlpStatus {
   ffmpeg: boolean;
 }
 
-export interface LibraryRefreshReport {
+interface LibraryRefreshReport {
   newFiles: number;
   updated: number;
   missing: number;
@@ -285,7 +304,7 @@ export interface ActivityTime {
   play: number;
 }
 
-export interface NamedCount {
+interface NamedCount {
   key: string;
   name: string;
   count: number;
@@ -314,7 +333,7 @@ export interface LibraryStats {
 export type Resume = { kind: "item"; card: ItemCard } | { kind: "game"; id: number; title: string };
 
 /** A day of the activity calendar (D-067). */
-export interface CalendarDay {
+interface CalendarDay {
   day: string;
   seconds: number;
 }
@@ -372,7 +391,7 @@ export interface ProfileLevel {
   achievements: number;
   ratings: number;
 }
-export interface RatedEntry {
+interface RatedEntry {
   kind: "item" | "game";
   id: number;
   title: string;
@@ -382,7 +401,7 @@ export interface RatedEntry {
   /** Its cover as framed (D-184, D-197). */
   coverView?: CoverView | null;
 }
-export interface TopTrack {
+interface TopTrack {
   id: number;
   title: string;
   artist: string | null;
@@ -459,14 +478,14 @@ export interface LibraryCheck {
 }
 
 /** A folder whose new files are imported by themselves (D-060). */
-export interface WatchedFolder {
+interface WatchedFolder {
   id: number;
   path: string;
   category: string;
   missing: boolean;
 }
 
-export interface QueryResult {
+interface QueryResult {
   total: number;
   offset: number;
   items: ItemCard[];
@@ -513,7 +532,7 @@ export type MusicSource =
   | { kind: "folder"; path: string }
   | { kind: "item"; id: number; title: string };
 
-export interface AmbientPlaylist {
+interface AmbientPlaylist {
   generation: number;
   tracks: { id: number; title: string; artist: string | null }[];
   unavailable: number;
@@ -584,7 +603,7 @@ export interface Ebook {
 export type Opened = ReaderBook | Ebook;
 
 /** What's in a disc drive (Phase 4, D-022). */
-export interface DiscMedia {
+interface DiscMedia {
   kind: "audio" | "dvd" | "bluray" | "data" | "unknown";
   label: string | null;
   /** "CSS", "AACS" or "BD+" when the disc is copy-protected. */
@@ -606,7 +625,7 @@ export interface DiscTitle {
   subtitles: string[];
 }
 
-export interface DiscTrack {
+interface DiscTrack {
   number: number;
   title: string | null;
   artist: string | null;
@@ -635,7 +654,7 @@ export interface DiscJob {
   itemId: number | null;
 }
 
-export interface RipRequest {
+interface RipRequest {
   tracks: number[];
   album: string;
   artist: string | null;
@@ -659,7 +678,7 @@ export interface Track {
   genre: string | null;
   /** How the cover is framed (D-184), shown the same in the players (D-185). */
   coverView?: CoverView | null;
-  /** Saved online, not downloaded: never a favorite or in a playlist (D-185). */
+  /** Saved online, not downloaded: a song is never a favorite or in a playlist (D-185, D-247). */
   online?: boolean;
 }
 
@@ -747,6 +766,41 @@ export interface WatchTarget {
   previous: number | null;
   next: number | null;
   nextLabel: string | null;
+  /** A network copy (D-241): the server it plays from. It can't be cast. */
+  network: string | null;
+}
+
+/** A Movies & Series link (D-241). */
+export type FilmLinkKind = "streaming" | "network";
+
+interface FilmLinkEpisode {
+  season: number;
+  number: number;
+  title: string | null;
+  url: string;
+  video: string | null;
+  thumb: string | null;
+  /** Already in the series in the library. */
+  existing: boolean;
+}
+
+/** What a link pasted in Movies & Series is (D-241), before it's added. */
+export interface FilmLink {
+  kind: FilmLinkKind;
+  /** The service ("Netflix") or the server's name ("dx-server"). */
+  service: string;
+  url: string;
+  title: string;
+  description: string | null;
+  genre: string | null;
+  poster: string | null;
+  /** The picture, to show before adding (a data: address). */
+  posterData: string | null;
+  series: boolean;
+  /** The link's address said movie or series; otherwise the person picks. */
+  sure: boolean;
+  episodes: FilmLinkEpisode[];
+  existing: number | null;
 }
 
 export interface Episode {
@@ -774,19 +828,19 @@ export interface Bookmark {
   createdAt: string;
 }
 
-export interface TrackDetails {
+interface TrackDetails {
   title: string | null;
   artist: string | null;
   album: string | null;
 }
 
-export interface Person {
+interface Person {
   id: number;
   name: string;
   role: string;
 }
 
-export interface FileInfo {
+interface FileInfo {
   id: number;
   path: string;
   storage: "referenced" | "managed";
@@ -809,7 +863,7 @@ export interface VersionInfo {
   files: FileInfo[];
 }
 
-export interface PartInfo {
+interface PartInfo {
   id: number;
   kind: string;
   number: number | null;
@@ -855,7 +909,7 @@ export interface Collection {
   covers: TileCover[];
 }
 
-export interface CollectionLevel {
+interface CollectionLevel {
   path: NamedRef[];
   children: Collection[];
 }
@@ -867,7 +921,7 @@ export interface CollectionNode {
   depth: number;
 }
 
-export type BulkOp =
+type BulkOp =
   | { op: "favorite"; favorite: boolean }
   /** Into one more of the category's collections (keeping the others); null: out of every one (D-185). */
   | { op: "move"; category: string; collection: number | null }
@@ -895,7 +949,7 @@ export interface PersonInput {
   role: string;
 }
 
-export interface ItemEdit {
+interface ItemEdit {
   title: string;
   subtitle: string | null;
   year: number | null;
@@ -905,7 +959,7 @@ export interface ItemEdit {
   metadata: Record<string, unknown>;
 }
 
-export interface RemoveReport {
+interface RemoveReport {
   removed: number;
   trashed: number;
   errors: string[];
@@ -933,12 +987,12 @@ export interface BackupInfo {
   size: number;
 }
 
-export interface RelinkReport {
+interface RelinkReport {
   missing: number;
   found: number;
 }
 
-export interface Rect {
+interface Rect {
   x: number;
   y: number;
   width: number;
@@ -970,6 +1024,9 @@ export const api = {
 
   categories: () => invoke<Category[]>("categories_list"),
   query: (params: QueryParams) => invoke<QueryResult>("library_query", { params }),
+  /** How many a view holds, online, streaming and on a server, in one count (D-252). */
+  sectionCounts: (params: Omit<QueryParams, "offset" | "limit">) =>
+    invoke<{ total: number; online: number; streaming: number; network: number }>("library_section_counts", { params: { ...params, offset: 0, limit: 0 } }),
   queryIds: (params: Omit<QueryParams, "offset" | "limit">) => invoke<number[]>("library_query_ids", { params: { ...params, offset: 0, limit: 0 } }),
   blurbs: (ids: number[]) => invoke<Blurb[]>("items_blurbs", { ids }),
   queryShapes: (params: Omit<QueryParams, "offset" | "limit">) => invoke<string>("library_query_shapes", { params: { ...params, offset: 0, limit: 0 } }),
@@ -1002,18 +1059,19 @@ export const api = {
   onlineImport: (request: OnlineImportRequest) => invoke<number>("online_import", { request }),
   onlineQueue: () => invoke<OnlineJob[]>("online_queue"),
   onlineCancel: (id: number | null) => invoke<void>("online_cancel", { id }),
-  onlineRetry: (id: number) => invoke<void>("online_retry", { id }),
   /** Downloads & imports (D-218): pausing downloads, their speed and limit, and the disks. */
   onlinePause: (paused: boolean) => invoke<void>("online_pause", { paused }),
   transfersStats: () => invoke<TransferStats>("transfers_stats"),
   transfersSetLimit: (bytesPerSecond: number) => invoke<void>("transfers_set_limit", { bytesPerSecond }),
   storageDisks: () => invoke<DiskInfo[]>("storage_disks"),
   storageUsage: () => invoke<DiskUsage[]>("storage_usage"),
-  onlineClear: () => invoke<void>("online_clear"),
   onlineKeysStatus: () => invoke<OnlineKeysStatus>("online_keys_status"),
   onlineKeysSet: (service: "youtube" | "spotify" | "soundcloud", first: string | null, second: string | null) =>
     invoke<OnlineKeysStatus>("online_keys_set", { service, first, second }),
   onlineOpen: (id: number) => invoke<void>("online_open", { id }),
+  filmLinkInspect: (url: string) => invoke<FilmLink>("film_link_inspect", { url }),
+  filmLinkAdd: (link: FilmLink) => invoke<number>("film_link_add", { link }),
+  networkReachable: (id: number) => invoke<boolean>("network_reachable", { id }),
   onlineDownloadItems: (ids: number[], quality: DownloadQuality, audio: boolean | null) => invoke<number>("online_download_items", { ids, quality, audio }),
   ytdlpStatus: () => invoke<YtDlpStatus>("ytdlp_status"),
   historyList: () => invoke<HistoryEntry[]>("history_list"),
@@ -1482,7 +1540,7 @@ export interface PictureView {
 
 /** Artwork served by the core's private `digitify` scheme. */
 /** An animated cover's key ends in `anim` (D-214), after its hash's 32 characters. */
-export function isAnimatedKey(key: string): boolean {
+function isAnimatedKey(key: string): boolean {
   return key.length > 32 && key.endsWith("anim");
 }
 

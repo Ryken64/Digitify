@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Check } from "lucide-react";
@@ -9,15 +9,14 @@ import { useCoverShape } from "../../../lib/preferences";
 import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { CollectionRowItem } from "../../../components/CollectionCard";
-import { sourceProps } from "../../../components/SourceTag";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads } from "./shared";
 
-export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
+export function ListView({ cache, total, sections }: ViewProps) {
   const scroll = useRef<HTMLDivElement>(null);
-  const head = onlineFrom != null && onlineFrom > 0 && onlineFrom < total ? onlineFrom : -1;
-  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => 58 + (i === head ? ONLINE_HEAD : 0), overscan: 10 });
-  useEffect(() => virtualizer.measure(), [virtualizer, head]);
+  const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
+  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => 58 + (heads.has(i) ? SECTION_HEAD : 0), overscan: 10 });
+  useEffect(() => virtualizer.measure(), [virtualizer, heads]);
   const rows = virtualizer.getVirtualItems();
   useEnsureRows(cache, total, 1, rows);
   return (
@@ -35,8 +34,9 @@ export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
         <div className="view-canvas" style={{ height: virtualizer.getTotalSize() }}>
           {rows.map((row) => {
             const item = cache.get(row.index);
-            const top = row.start + (row.index === head ? ONLINE_HEAD : 0);
-            const line = row.index === head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />;
+            const section = heads.get(row.index);
+            const top = row.start + (section ? SECTION_HEAD : 0);
+            const line = section && <SectionDivider top={row.start} label={section.label} icon={section.icon} />;
             if (!item) return <Fragment key={row.key}>{line}<div className="list-row" style={{ top, height: 54 }} /></Fragment>;
             if (item.collection) return <CollectionRowItem key={`c${item.id}`} item={item} top={top} index={row.index} />;
             return (
@@ -52,7 +52,7 @@ export function ListView({ cache, total, params, onlineFrom }: ViewProps) {
   );
 }
 
-export function ListRow({ item, index, top }: { item: ItemCard; index: number; top: number }) {
+function ListRow({ item, index, top }: { item: ItemCard; index: number; top: number }) {
   const { selecting, checked, props } = useSelectable(item.id, index);
   const shapeOf = useCoverShape();
   return (
@@ -63,7 +63,7 @@ export function ListRow({ item, index, top }: { item: ItemCard; index: number; t
                 style={{ top, height: 54 }}
                 {...props}
               >
-                <span className="thumb" data-shape={shapeOf(item).shape} {...vt(item.id)} {...sourceProps(item.source)}>
+                <span className="thumb" data-shape={shapeOf(item).shape} {...vt(item.id)}>
                   {selecting ? (
                     <span className={`row-check${checked ? " on" : ""}`} aria-hidden>
                       {checked && <Check size={16} strokeWidth={3.2} />}

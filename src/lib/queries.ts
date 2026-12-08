@@ -1,8 +1,9 @@
 import { usePreferences } from "./preferences";
-import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api, type ItemCard, type QueryParams } from "./api";
+import { createStore, useStore } from "./store";
 
 export const keys = {
   status: ["status"] as const,
@@ -23,22 +24,16 @@ export const useCollectionTree = (category: string | null) =>
   useQuery({ queryKey: keys.collectionTree(category ?? ""), queryFn: () => api.collectionTree(category!), enabled: !!category });
 
 // Library version: bumps whenever the library changes, so paged views reload their pages.
-let libraryVersion = 0;
-const versionListeners = new Set<() => void>();
-const subscribeVersion = (listener: () => void) => {
-  versionListeners.add(listener);
-  return () => versionListeners.delete(listener);
-};
+const libraryVersion = createStore(0);
 
 export function useLibraryVersion(): number {
-  return useSyncExternalStore(subscribeVersion, () => libraryVersion);
+  return useStore(libraryVersion);
 }
 
 /** Call after any change to the library (own edits or `library-changed` events from the core). */
 export function libraryChanged(queryClient: QueryClient) {
-  libraryVersion++;
-  versionListeners.forEach((listener) => listener());
-  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["collection-items"], ["online-count"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"], ["aspects"]]) {
+  libraryVersion.set(libraryVersion.get() + 1);
+  for (const queryKey of [keys.categories, keys.dashboard, ["item"], ["collections"], ["collection-tree"], ["collection-items"], ["section-counts"], ["tracks"], ["artists"], ["playlists"], ["episodes"], ["series"], ["chapters"], ["stats"], ["blurb"], ["shapes"], ["aspects"]]) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }

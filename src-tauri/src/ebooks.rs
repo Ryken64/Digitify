@@ -14,6 +14,7 @@ use zip::ZipArchive;
 use crate::error::{AppError, AppResult};
 use crate::library::with_library;
 use crate::{formats, pages, AppState, Library};
+use crate::db::now;
 
 pub const EXTENSIONS: &[&str] = &["epub", "mobi", "azw", "azw3", "fb2"];
 
@@ -147,10 +148,10 @@ pub async fn ebook_progress_save(state: State<'_, AppState>, id: i64, cfi: Strin
     with_library(&state, move |library| {
         library.db.with(|conn| {
             conn.execute(
-                "INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
-                 VALUES (?1, 0, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) \
+                concat!("INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
+                 VALUES (?1, 0, ?2, ?3, ?4, ", now!(), ") \
                  ON CONFLICT(item_id, part_id) DO UPDATE SET locator = excluded.locator, fraction = excluded.fraction, \
-                 completed = excluded.completed, updated_at = excluded.updated_at",
+                 completed = excluded.completed, updated_at = excluded.updated_at"),
                 params![id, serde_json::json!({ "cfi": cfi }).to_string(), fraction, finished],
             )?;
             Ok(())

@@ -7,15 +7,8 @@ import { api, cdTrackUrl, errorText, type DiscContents, type DiscJob, type DiscT
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { DISC_KINDS, useDiscs } from "../../lib/discs";
 import { useMusic } from "../../lib/music/MusicProvider";
-import { bytes } from "../../lib/format";
+import { bytes, duration } from "../../lib/format";
 import { libraryChanged } from "../../lib/queries";
-
-function clock(seconds: number): string {
-  const s = Math.round(seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${m}:${String(s % 60).padStart(2, "0")}`;
-}
 
 function languages(codes: string[]): string {
   const names = new Intl.DisplayNames(undefined, { type: "language" });
@@ -159,7 +152,7 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
             ) : (
               <span className="muted">Data track</span>
             )}
-            <span className="muted">{clock(track.seconds)}</span>
+            <span className="muted">{duration(track.seconds * 1000)}</span>
             <button type="button" className="icon-btn" disabled={!track.audio} aria-label={playing === track.number && !paused ? `Pause track ${track.number}` : `Play track ${track.number}`} onClick={() => play(track.number)}>
               {playing === track.number && !paused ? <Pause size={16} /> : playing === track.number ? <AudioLines size={16} /> : <Play size={16} />}
             </button>
@@ -211,7 +204,7 @@ function VideoDisc({ letter, titles }: { letter: string; titles: DiscTitle[] }) 
                 {title.chapters.length} chapter{title.chapters.length === 1 ? "" : "s"} · Audio: {languages(title.audio)} · Subtitles: {languages(title.subtitles)}
               </span>
             </span>
-            <span className="muted">{clock(title.seconds)}</span>
+            <span className="muted">{duration(title.seconds * 1000)}</span>
             <span className="disc-title-actions">
               <Link to="/disc/$letter/$title" params={{ letter, title: String(title.number) }} className="btn btn-sm btn-primary">
                 <Play size={14} /> Play

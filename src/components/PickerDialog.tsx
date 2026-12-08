@@ -7,7 +7,7 @@ import { Cover, Dialog, type CoverSource } from "./common";
 const ROW = 56;
 
 /** One row of a picker: what it is, its cover, its two lines, and anything at its end (a duration). */
-export interface PickRow {
+interface PickRow {
   id: number;
   cover: CoverSource;
   title: string;

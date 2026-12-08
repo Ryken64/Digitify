@@ -4,7 +4,7 @@ import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
 import { BookCheck, CheckCheck, ChevronDown, Download, FolderPlus, Heart, ImagePlus, ListEnd, ListMusic, Play, Plus, Trash, X } from "lucide-react";
 import { api, errorText, type BulkActions, type CoverShape, type QueryParams } from "../../lib/api";
-import { plural } from "../../lib/format";
+import { plural, PICTURE_FILES } from "../../lib/format";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { FILMS } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
@@ -93,7 +93,7 @@ function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; acti
   }, [open]);
   const shapes = actions?.coverShapes ?? [];
   const pick = async () => {
-    const path = await openFile({ multiple: false, title: "Choose artwork", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }] });
+    const path = await openFile({ multiple: false, title: "Choose artwork", filters: [PICTURE_FILES] });
     if (typeof path === "string") setImage(path);
   };
   return (
@@ -373,7 +373,7 @@ export function BulkBar({
           </button>
         )}
         <span className="bulk-sep" aria-hidden />
-        {/* Laid out as Arcade's (D-192): favorites first, everywhere. Online media is never a favorite (D-185). */}
+        {/* Laid out as Arcade's (D-192): favorites first, everywhere. Online music is never a favorite (D-185, D-247). */}
         <button type="button" className="btn btn-sm" disabled={none} onClick={() => void favorite(true)}>
           <Heart size={15} fill="currentColor" /> Favorite
         </button>

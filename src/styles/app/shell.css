@@ -456,6 +456,11 @@ span.music-play {
 .menu-item[data-highlighted] {
   background: var(--accent-soft);
 }
+/* A choice that can't be made now (a game that's already playing) shows faded. */
+.menu-item[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
 .menu-item small {
   margin-left: auto;
   color: var(--faint);

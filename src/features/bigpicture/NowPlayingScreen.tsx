@@ -7,11 +7,6 @@ import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
 import { Marquee } from "../../components/Marquee";
 
-const clock = (seconds: number) => {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
 /**
  * Big Picture's Now playing (D-072): the track's cover big over its own colors, the title, the
  * timeline, big controls and what comes next. LB/RB skip tracks, LT/RT move 10 seconds, X plays or
@@ -72,7 +67,7 @@ export function NowPlayingScreen() {
           <Marquee text={[track.artist, track.album].filter(Boolean).join(" · ") || "Unknown artist"} />
         </p>
         <div className="bp-np-seek">
-          <SeekBar time={music.time} duration={music.duration} clock={clock} timeClassName="bp-np-time" onSeek={(s) => music.seek(s)} />
+          <SeekBar time={music.time} duration={music.duration} timeClassName="bp-np-time" onSeek={(s) => music.seek(s)} />
         </div>
         <div className="bp-np-controls">
           <button type="button" className="bp-round" data-bp-focus aria-label="Shuffle" aria-pressed={music.shuffled} onClick={music.toggleShuffle}>

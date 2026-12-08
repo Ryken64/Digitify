@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BookOpen, Check, CheckCheck, ChevronRight, Copy, Eye, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart } from "lucide-react";
+import { BookOpen, Check, CheckCheck, ChevronRight, Copy, ExternalLink, Eye, FolderPlus, Info, ListEnd, ListMusic, ListPlus, Play, Plus, Heart, Trash } from "lucide-react";
 import { api, type ItemCard } from "../lib/api";
 import { libraryChanged, useCollectionTree, useItem, playlistsChanged } from "../lib/queries";
 import { useMusic } from "../lib/music/MusicProvider";
@@ -10,6 +10,7 @@ import { usePlayAndShow } from "../features/music/playAndShow";
 import { NewPlaylistDialog, usePlaylists } from "../features/music/Tracks";
 import { AddToCollectionDialog } from "../features/organize/dialogs";
 import { QuickMenu } from "./QuickMenu";
+import { RemoveItemDialog } from "../features/item/forms";
 import { copyable, copyFiles } from "../lib/copyFiles";
 
 /**
@@ -126,7 +127,7 @@ export function PlaylistButton({ tracks, small = false }: { tracks: number[]; sm
 /**
  * The ⋯ on a library cover (D-185), as on a game's: what fits the kind of item. Play, Read or View;
  * songs into the queue; Mark as watched or read; favorite; its collection, or a song's playlists;
- * and its details.
+ * and its details; Select; and Remove… at the end, asking first (D-250).
  */
 export function ItemQuickMenu({ item }: { item: ItemCard }) {
   const queryClient = useQueryClient();
@@ -134,13 +135,17 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
   const music = useMusic();
   const playAndShow = usePlayAndShow();
   const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState<"collection" | "playlist" | null>(null);
+  const [creating, setCreating] = useState<"collection" | "playlist" | "remove" | null>(null);
   const song = item.handler === "audio";
   const detail = useItem(item.id, open || creating != null);
   const tracks = useQuery({ queryKey: ["tracks", "of-item", item.id], queryFn: () => api.musicTracks({ items: [item.id] }), enabled: song && (open || creating != null) });
   const trackIds = (tracks.data ?? []).map((t) => t.id);
   const done = (work: Promise<unknown>) => void work.then(() => libraryChanged(queryClient)).catch(() => {});
-  const watch = item.handler === "video" && !item.online && !item.missing;
+  // A network copy plays here like a file; a streaming link opens in the browser (D-241).
+  const watch = item.handler === "video" && ((!item.online && !item.missing) || item.link === "network");
+  const streaming = item.link === "streaming";
+  // A video or song saved online plays on its own page, in its service's player (D-029, D-250).
+  const online = !!item.online && !item.link;
   const read = (item.handler === "book" || item.handler === "comic") && !item.missing;
   const finished = !!item.completed || (item.progress ?? 0) >= 0.999;
   const dialogs = (
@@ -156,10 +161,22 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
           initialCollection={null}
         />
       )}
+      {creating === "remove" && detail.data && <RemoveItemDialog item={detail.data} open stay onOpenChange={(o) => !o && setCreating(null)} />}
     </>
   );
   return (
-    <QuickMenu label={item.title} onOpenChange={setOpen} dialogs={dialogs} selectId={item.id}>
+    <QuickMenu
+      label={item.title}
+      onOpenChange={setOpen}
+      dialogs={dialogs}
+      selectId={item.id}
+      footer={
+        // Last, below its own line and in red, and it asks first (D-250).
+        <DropdownMenu.Item className="menu-item danger" onSelect={() => setCreating("remove")}>
+          <Trash size={16} /> Remove…
+        </DropdownMenu.Item>
+      }
+    >
             {/* An online song plays in its service's player, not in the queue (D-185). */}
             {song && !item.online && (
               <>
@@ -179,6 +196,16 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
                 <Play size={16} /> Play
               </DropdownMenu.Item>
             )}
+            {online && (
+              <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/online/$id", params: { id: String(item.id) } })}>
+                <Play size={16} /> Play
+              </DropdownMenu.Item>
+            )}
+            {streaming && (
+              <DropdownMenu.Item className="menu-item" onSelect={() => void api.onlineOpen(item.id).catch(() => {})}>
+                <ExternalLink size={16} /> Play on {item.source}
+              </DropdownMenu.Item>
+            )}
             {read && (
               <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/read/$id", params: { id: String(item.id) } })}>
                 <BookOpen size={16} /> {(item.progress ?? 0) > 0 && !finished ? "Continue reading" : "Read"}
@@ -195,21 +222,22 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
                 <Copy size={16} /> Copy
               </DropdownMenu.Item>
             )}
-            {(watch || read) && (
-              <DropdownMenu.Item className="menu-item" onSelect={() => done(watch ? api.watchMark(item.id, null, !finished) : api.readMark(item.id, !finished))}>
-                <CheckCheck size={16} /> {finished ? (watch ? "Mark as not watched" : "Mark as unread") : watch ? "Mark as watched" : "Mark as read"}
+            {(watch || read || streaming) && (
+              <DropdownMenu.Item className="menu-item" onSelect={() => done(watch || streaming ? api.watchMark(item.id, null, !finished) : api.readMark(item.id, !finished))}>
+                <CheckCheck size={16} /> {finished ? (watch || streaming ? "Mark as not watched" : "Mark as unread") : watch || streaming ? "Mark as watched" : "Mark as read"}
               </DropdownMenu.Item>
             )}
             {/* A line only between groups that have something (D-185). */}
-            {((song && !item.online) || watch || read || item.handler === "image") && !item.online && <DropdownMenu.Separator className="menu-separator" />}
-            {/* Online media is never a favorite or in a playlist (D-185); it can still go in a collection. */}
-            {!item.online && (
+            {(song ? !item.online : watch || streaming || online || read || item.handler === "image") && <DropdownMenu.Separator className="menu-separator" />}
+            {/* Online music is never a favorite or in a playlist (D-185); online videos, films and series
+                and a server's copies are favorites and go in collections like the rest (D-244, D-247). */}
+            {!(song && item.online) && (
             <DropdownMenu.Item className="menu-item" onSelect={() => done(api.itemSetFavorite(item.id, !item.isFavorite))}>
               <Heart size={16} fill={item.isFavorite ? "currentColor" : "none"} /> {item.isFavorite ? "Remove from favorites" : "Add to favorites"}
             </DropdownMenu.Item>
             )}
-            {/* Online media goes in no collection or playlist either (D-185). */}
-            {!item.online && (
+            {/* Online music goes in no playlist; online videos and films go in collections (D-244). */}
+            {!(song && item.online) && (
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger className="menu-item">
                 {song ? <ListMusic size={16} /> : <FolderPlus size={16} />} {song ? "Add to playlist" : "Add to collection"}
@@ -226,7 +254,7 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
               </DropdownMenu.Portal>
             </DropdownMenu.Sub>
             )}
-            {!item.online && <DropdownMenu.Separator className="menu-separator" />}
+            <DropdownMenu.Separator className="menu-separator" />
             <DropdownMenu.Item className="menu-item" asChild>
               <Link to="/item/$id" params={{ id: String(item.id) }}>
                 <Info size={16} /> Details

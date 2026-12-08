@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Marquee } from "../../../components/Marquee";
 import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -6,18 +6,18 @@ import { Check, Heart } from "lucide-react";
 import { api, type Blurb, type ItemCard } from "../../../lib/api";
 import { itemPath } from "../../../lib/routes";
 import { formatLabel } from "../../../lib/format";
-import { useCoverShape, usePreferences, cardSizeOf, sizeKeyOf } from "../../../lib/preferences";
+import { useCoverShape, usePreferences, cardSizeOf } from "../../../lib/preferences";
 import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { caseBand, DoneBadge, isFinished } from "../../../components/MediaCard";
 import { CollectionDetailRow } from "../../../components/CollectionCard";
-import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
+import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, ONLINE_HEAD, OnlineDivider, vt, onlineLabel } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads } from "./shared";
 
 /** Blurbs (description, facts) for the items on screen, fetched as they scroll into view. */
-export function useBlurbs(ids: number[]): Map<number, Blurb> {
+function useBlurbs(ids: number[]): Map<number, Blurb> {
   const store = useRef(new Map<number, Blurb>());
   const asked = useRef(new Set<number>());
   const [, rerender] = useState(0);
@@ -40,7 +40,7 @@ export function useBlurbs(ids: number[]): Map<number, Blurb> {
   return store.current;
 }
 
-export function DetailedRow({ item, index, top, height, blurb }: { item: ItemCard; index: number; top: number; height: number; blurb: Blurb | undefined }) {
+function DetailedRow({ item, index, top, height, blurb }: { item: ItemCard; index: number; top: number; height: number; blurb: Blurb | undefined }) {
   const band = caseBand(item);
   const { selecting, checked, props } = useSelectable(item.id, index);
   const { shape, aspect } = useCoverShape()(item);
@@ -49,10 +49,10 @@ export function DetailedRow({ item, index, top, height, blurb }: { item: ItemCar
   const availability = item.online ? `Online on ${item.source ?? "the web"}` : item.hasDigital ? "Digital" : null;
   return (
     <Link to={itemPath(item)} params={{ id: String(item.id) }} className="detail-row" style={{ top, height }} data-blip {...props}>
-      <div className="detail-cover" data-shape={shape} style={{ height: height - 26, aspectRatio: aspect }} {...vt(item.id)} {...sourceProps(item.source)}>
+      <div className="detail-cover" data-shape={shape} style={{ height: height - 26, aspectRatio: aspect }} {...vt(item.id)}>
         <Cover item={item} />
         <CoverPreview item={item} />
-        <SourceTag service={item.source} online={item.online} />
+        <SourceTag service={item.source} online={item.online} link={item.link} />
         <FilmTag item={item} />
         {!item.online && <FormatTag item={item} />}
         {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}
@@ -98,13 +98,13 @@ export function DetailedRow({ item, index, top, height, blurb }: { item: ItemCar
 }
 
 /** Rows with big artwork, the description and facts (the brief's "Detailed view"). */
-export function DetailedView({ cache, total, params, onlineFrom }: ViewProps) {
+export function DetailedView({ cache, total, sizeKey, sections }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
-  const rowHeight = Math.round(cardSizeOf(preferences, sizeKeyOf(params)) * 1.05) + 26;
-  const head = onlineFrom != null && onlineFrom > 0 && onlineFrom < total ? onlineFrom : -1;
-  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => rowHeight + 14 + (i === head ? ONLINE_HEAD : 0), overscan: 4 });
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, head]);
+  const rowHeight = Math.round(cardSizeOf(preferences, sizeKey) * 1.05) + 26;
+  const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
+  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => rowHeight + 14 + (heads.has(i) ? SECTION_HEAD : 0), overscan: 4 });
+  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, heads]);
   const rows = virtualizer.getVirtualItems();
   useEnsureRows(cache, total, 1, rows);
   const blurbs = useBlurbs(rows.map((row) => cache.get(row.index)?.id).filter((id): id is number => id != null && id > 0));
@@ -113,8 +113,9 @@ export function DetailedView({ cache, total, params, onlineFrom }: ViewProps) {
       <div className="view-canvas" style={{ height: virtualizer.getTotalSize() }}>
         {rows.map((row) => {
           const item = cache.get(row.index);
-          const top = row.start + (row.index === head ? ONLINE_HEAD : 0);
-          const line = row.index === head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />;
+          const section = heads.get(row.index);
+          const top = row.start + (section ? SECTION_HEAD : 0);
+          const line = section && <SectionDivider top={row.start} label={section.label} icon={section.icon} />;
           if (!item) return <Fragment key={row.key}>{line}<div className="detail-row skeleton" style={{ top, height: rowHeight }} /></Fragment>;
           if (item.collection) return <CollectionDetailRow key={`c${item.id}`} item={item} top={top} height={rowHeight} index={row.index} />;
           return (

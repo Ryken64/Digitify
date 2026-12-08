@@ -32,7 +32,7 @@ function BpAvatar() {
   return <ProfileAvatar profile={profile.data} size={44} />;
 }
 
-export type BigPictureScreen = "home" | "library" | "item" | "search" | "online" | "arcade" | "music" | "game" | "achievements" | "year" | "profile" | "controller";
+type BigPictureScreen = "home" | "library" | "item" | "search" | "online" | "arcade" | "music" | "game" | "achievements" | "year" | "profile" | "controller";
 export interface BigPictureSearch {
   screen?: BigPictureScreen;
   scope?: string;

@@ -1,0 +1,192 @@
+/* ---------------------------------------------------------------- D-054: colors per section */
+
+.section-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 4px 0 14px;
+}
+.section-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.section-color input[type="color"] {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.section-color input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.section-color input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+/* ---------------------------------------------------------------- D-056/D-057: backups, library check */
+
+.auto-backup-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c2410c !important;
+  font-weight: 700;
+}
+.check-page .panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.check-group {
+  padding: 8px 10px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+.check-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 2fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+.check-file:hover {
+  background: var(--field);
+}
+.check-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 800;
+}
+.check-file .path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12.5px;
+  direction: rtl;
+  text-align: left;
+}
+.palette-entry[aria-selected="true"] .palette-hint {
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* ---------------------------------------------------------------- D-060: watched folders */
+
+.watched-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin: -4px 0 12px;
+  list-style: none;
+}
+.watched-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.watched-list .path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- D-061: sleep timer */
+
+.sleep-trigger {
+  position: relative;
+}
+.sleep-trigger[aria-pressed="true"] {
+  color: var(--accent-text);
+}
+.sleep-left {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 15px;
+  text-align: center;
+}
+.sleep-menu {
+  min-width: 190px;
+}
+.menu-label {
+  padding: 6px 12px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- D-062..D-064 */
+
+.because-seed {
+  font-style: normal;
+  color: var(--accent-text);
+}
+.video-marks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+.video-marks > .btn {
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+.video-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.video-mark .menu-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.video-mark-label {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.video-mark-label:focus {
+  border-bottom: 1px solid var(--accent-bright);
+}

@@ -6,7 +6,7 @@ import { useState, type ComponentPropsWithoutRef, type CSSProperties, type React
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Eye, EyeOff, FilePlus, FolderPlus, FolderSearch, GripVertical, LayoutDashboard, LibraryBig, Moon, Music, Plus, RotateCcw, Sun, TriangleAlert, Volume2, VolumeOff, Joystick, Award, ImagePlus, Move, Gamepad2, Disc3, LayoutGrid, ListVideo, Heart, Clapperboard, BookOpen, CirclePlus, History, ChartColumn, ChevronDown, Trash2 } from "lucide-react";
 import { api, artworkUrl, errorText, type Category, type ArcadeGame, type ItemCard, type TileCover } from "../../lib/api";
-import { plural } from "../../lib/format";
+import { plural, PICTURE_FILES } from "../../lib/format";
 import { useImporter } from "../../lib/importer";
 import { arrayMove, useReorder } from "../../lib/reorder";
 import { HOME_SECTIONS, homeSectionHidden, shortcutColor, useCoverShape, usePreferences, type HomeSection } from "../../lib/preferences";
@@ -28,7 +28,7 @@ import { StatsPanel } from "./Stats";
 import { FeaturedGame, GameCard, GameRow, useHomeGames } from "./GameSections";
 
 /** Each section's name and what it shows, Library or Arcade (D-042). */
-export const SECTION_TITLES: Record<HomeSection, [string, string | null]> = {
+const SECTION_TITLES: Record<HomeSection, [string, string | null]> = {
   discs: ["Discs", null],
   tiles: ["Home Shortcuts", null],
   featured: ["Spotlight", null],
@@ -160,7 +160,7 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
     });
   const choose = async (shortcut: Shortcut) => {
     setError(null);
-    const path = await openFile({ multiple: false, title: `A picture behind ${shortcut.label}'s covers`, filters: [{ name: "Pictures", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }] });
+    const path = await openFile({ multiple: false, title: `A picture behind ${shortcut.label}'s covers`, filters: [PICTURE_FILES] });
     if (typeof path !== "string") return;
     try {
       const key = await api.artworkImport(path);

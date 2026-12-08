@@ -10,11 +10,7 @@ import { useMusic } from "../../lib/music/MusicProvider";
 import { SleepTimerButton } from "../../lib/sleepTimer";
 import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
-
-const clock = (seconds: number) => {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
+import { duration } from "../../lib/format";
 
 /**
  * `/now-playing` (D-078): the music player as a page of its own, like Big Picture's Now playing in
@@ -73,7 +69,7 @@ export function NowPlayingPage() {
             )}
           </div>
           <div className="now-page-seek">
-            <SeekBar time={idle ? 0 : music.time} duration={idle ? 0 : music.duration} clock={clock} timeClassName="now-time" onSeek={(s) => !idle && music.seek(s)} />
+            <SeekBar time={idle ? 0 : music.time} duration={idle ? 0 : music.duration} timeClassName="now-time" onSeek={(s) => !idle && music.seek(s)} />
           </div>
           <div className="now-page-controls" aria-disabled={idle || undefined}>
             <button type="button" className="icon-btn" disabled={idle} aria-pressed={music.shuffled} aria-label="Shuffle" title="Shuffle" onClick={music.toggleShuffle}>
@@ -139,7 +135,7 @@ export function NowPlayingPage() {
                     <strong>{queued.title}</strong>
                     <span>{queued.artist ?? queued.album ?? ""}</span>
                   </span>
-                  {queued.durationMs != null && <span className="now-page-length">{clock(queued.durationMs / 1000)}</span>}
+                  {queued.durationMs != null && <span className="now-page-length">{duration(queued.durationMs)}</span>}
                 </button>
                 <span className="now-page-tools">
                   <button type="button" className="icon-btn" aria-label={`Move ${queued.title} up`} disabled={index === 0} onClick={() => music.move(index, index - 1)}>

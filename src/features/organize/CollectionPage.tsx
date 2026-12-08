@@ -127,7 +127,8 @@ function AddMediaDialog({ category, id, name, onClose }: { category: Category; i
   const rows = useMemo(
     () =>
       (items.data?.items ?? [])
-        .filter((item) => !item.online)
+        // Online music goes in no collection; online videos and films do (D-244).
+        .filter((item) => !(item.online && item.handler === "audio"))
         .map((item) => ({ id: item.id, cover: item, title: item.title, sub: [item.subtitle, item.year].filter(Boolean).join(" · ") })),
     [items.data],
   );

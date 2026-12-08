@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type PointerEvent as ReactPointerEvent } from "react";
+import { scrollParent } from "./bigpicture";
 
 /**
  * Dragging cards to a new place in a grid, list or shelf (custom order: the Library, D-024; Arcade,
@@ -9,7 +10,7 @@ import { createContext, useContext, useMemo, type PointerEvent as ReactPointerEv
  * it), and the view scrolls by itself near its top and bottom edges. Works with virtualized views:
  * the target is whatever card is under the pointer.
  */
-export interface GridDrag {
+interface GridDrag {
   /** Called with the dragged card, the card it was dropped on, and whether it goes after that card. */
   onDrop: (dragged: number, target: number, after: boolean) => void;
 }
@@ -30,7 +31,7 @@ export function useGridDragProps(id: number) {
 const THRESHOLD = 6;
 const EDGE = 70;
 
-export function dragProps(id: number, onDrop: GridDrag["onDrop"]) {
+function dragProps(id: number, onDrop: GridDrag["onDrop"]) {
   return {
     "data-drag-id": id,
     // Links and images would otherwise start the browser's own drag.
@@ -131,14 +132,6 @@ function startDrag(down: ReactPointerEvent<HTMLElement>, id: number, onDrop: Gri
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
-}
-
-function scrollParent(el: HTMLElement): HTMLElement | null {
-  for (let node = el.parentElement; node; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) return node;
-  }
-  return null;
 }
 
 /** `ids` with `dragged` moved before or after `target`. */

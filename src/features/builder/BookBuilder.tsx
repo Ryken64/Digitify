@@ -8,8 +8,8 @@ import { usePreferences } from "../../lib/preferences";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { Dialog, Field } from "../../components/common";
 import { byName, PageArranger, type ArrangedPage } from "./PageArranger";
+import { PICTURE_FILES } from "../../lib/format";
 
-const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 const PREVIEW_BATCH = 12;
 
 const fileName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -44,7 +44,7 @@ export function BookBuilderDialog({ category: chosen, onClose }: { category: str
   }, [open, preferences.importMode]);
 
   const choose = async () => {
-    const selected = await openDialog({ multiple: true, title: "Choose the pages", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+    const selected = await openDialog({ multiple: true, title: "Choose the pages", filters: [PICTURE_FILES] });
     const paths = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter((path) => !pages.some((page) => page.key === path));
     if (paths.length === 0) return;
     const added = byName(paths.map((path) => ({ key: path, name: fileName(path), src: null })));

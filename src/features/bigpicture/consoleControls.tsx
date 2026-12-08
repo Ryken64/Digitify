@@ -170,7 +170,7 @@ export function useButtonNames() {
   return { ...buttonNames(preferences.controller), kind };
 }
 
-export interface Hint {
+interface Hint {
   keys: string[];
   label: string;
 }

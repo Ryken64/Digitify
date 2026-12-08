@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { createStore, useStore } from "./store";
 
 /**
  * Big Picture (D-025): a full-screen interface for the TV, driven by a controller. Whether it's on
@@ -7,17 +7,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
  * controller and to stay full screen.
  */
 const KEY = "digitify:big-picture";
-const listeners = new Set<() => void>();
-let active = (() => {
+const active = createStore((() => {
   try {
     return sessionStorage.getItem(KEY) === "1";
   } catch {
     return false;
   }
-})();
+})());
 
 function set(on: boolean) {
-  active = on;
   try {
     if (on) sessionStorage.setItem(KEY, "1");
     else sessionStorage.removeItem(KEY);
@@ -25,22 +23,16 @@ function set(on: boolean) {
     // Private storage can be unavailable; the flag still holds for this page.
   }
   document.documentElement.classList.toggle("bp-mode", on);
-  listeners.forEach((listener) => listener());
+  active.set(on);
 }
-if (active) document.documentElement.classList.add("bp-mode");
+if (active.get()) document.documentElement.classList.add("bp-mode");
 
 export function bigPictureActive(): boolean {
-  return active;
+  return active.get();
 }
 
 export function useBigPicture(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => active,
-  );
+  return useStore(active);
 }
 
 /** Set when Big Picture is entered, so its page plays the startup animation once (D-070). */
@@ -52,7 +44,7 @@ export function takeIntro(): boolean {
 }
 
 export async function enterBigPicture(go: () => void) {
-  introPending = !active;
+  introPending = !active.get();
   set(true);
   go();
   await getCurrentWindow().setFullscreen(true).catch(() => {});
@@ -74,7 +66,7 @@ function visible(element: HTMLElement): boolean {
 }
 
 /** The selectable elements inside `root`. */
-export function focusables(root: ParentNode, selector = FOCUSABLE): HTMLElement[] {
+function focusables(root: ParentNode, selector = FOCUSABLE): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)].filter(visible);
 }
 
@@ -91,7 +83,7 @@ export function focusFirst(root: ParentNode) {
 }
 
 /** The nearest ancestor that scrolls up and down, if any. */
-function scrollParent(element: HTMLElement): HTMLElement | null {
+export function scrollParent(element: HTMLElement): HTMLElement | null {
   for (let e = element.parentElement; e; e = e.parentElement) {
     const overflow = getComputedStyle(e).overflowY;
     if ((overflow === "auto" || overflow === "scroll") && e.scrollHeight > e.clientHeight + 1) return e;

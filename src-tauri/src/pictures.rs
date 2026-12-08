@@ -15,6 +15,7 @@ use tauri::State;
 use crate::error::{AppError, AppResult};
 use crate::library::with_library;
 use crate::{artwork, AppState, Library};
+use crate::db::now;
 
 
 /// What a photo file says about itself, as item metadata (camelCase keys).
@@ -45,7 +46,7 @@ pub fn describe(path: &Path) -> Map<String, Value> {
     let model = text(&exif, exif::Tag::Model);
     let camera = match (make, model) {
         // Most models already start with the maker's name ("Canon EOS R6").
-        (Some(make), Some(model)) if model.to_lowercase().starts_with(&make.to_lowercase().split_whitespace().next().unwrap_or_default()) => Some(model),
+        (Some(make), Some(model)) if model.to_lowercase().starts_with(make.to_lowercase().split_whitespace().next().unwrap_or_default()) => Some(model),
         (Some(make), Some(model)) => Some(format!("{make} {model}")),
         (make, model) => make.or(model),
     };
@@ -235,9 +236,9 @@ pub async fn picture_set_view(state: State<'_, AppState>, id: i64, view: View) -
         let (width, height) = if swap { (height, width) } else { (width, height) };
         library.db.with(|conn| {
             conn.execute(
-                "UPDATE items SET cover_key = ?2, cover_color = ?3, \
+                concat!("UPDATE items SET cover_key = ?2, cover_color = ?3, \
                    metadata = json_set(metadata, '$.view', json(?4), '$.width', ?5, '$.height', ?6), \
-                   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                   updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, art.key, art.color, serde_json::to_string(&view).unwrap_or_default(), width, height],
             )?;
             Ok(())

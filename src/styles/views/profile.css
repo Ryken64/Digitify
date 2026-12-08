@@ -1,0 +1,640 @@
+/* ---------------------------------------------------------------- the personal profile (D-149) */
+
+@keyframes profile-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes profile-drift {
+  from {
+    transform: scale(1.04) translateX(-1%);
+  }
+  to {
+    transform: scale(1.1) translateX(1%);
+  }
+}
+@keyframes profile-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes profile-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes profile-sky {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+.profile-page {
+  padding-top: 12px;
+}
+.profile-hero {
+  position: relative;
+  margin: 4px 0 26px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--panel);
+  box-shadow: var(--raise);
+  animation: profile-rise 0.5s var(--ease) both;
+}
+.profile-banner {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.profile-banner-drift {
+  display: block;
+  width: 100%;
+  /* The picture stops short of the banner's bottom, which is plain panel: while the page arrives its
+     layers can shift a pixel, and the picture's last row showed there as a line (D-151). */
+  height: calc(100% - 12px);
+  overflow: hidden;
+  animation: profile-drift 26s ease-in-out infinite alternate;
+}
+.profile-banner-drift img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The picture fades into the panel completely, a little before the bottom, so its last row never
+   shows as a line where the banner ends (D-151; it showed while the page arrived). */
+.profile-banner::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  background: linear-gradient(180deg, transparent 38%, var(--panel) 88%, var(--panel) 100%);
+  transform: translateZ(0);
+}
+.profile-banner-default {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.22) 0 70px, transparent 71px),
+    radial-gradient(circle at 70% 70%, rgba(255, 255, 255, 0.14) 0 110px, transparent 111px),
+    radial-gradient(circle at 88% 20%, rgba(255, 255, 255, 0.12) 0 50px, transparent 51px),
+    linear-gradient(120deg, var(--accent-bright), #5b3cc4, #e0478a, var(--accent-bright));
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    300% 300%;
+  animation: profile-sky 18s ease-in-out infinite alternate;
+}
+.profile-hero-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 18px 26px;
+  margin-top: -86px;
+  padding: 0 30px 26px;
+}
+.profile-avatar {
+  --hex: polygon(25% 3%, 75% 3%, 99% 50%, 75% 97%, 25% 97%, 1% 50%);
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 900;
+  isolation: isolate;
+}
+.profile-avatar-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--accent-bright), #5b3cc4);
+}
+.profile-avatar-face img,
+.profile-avatar-initials {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+}
+/* The frame's shape (D-150). */
+.profile-avatar[data-shape="rounded"] {
+  border-radius: 26%;
+}
+.profile-avatar[data-shape="hexagon"] {
+  border-radius: 0;
+}
+.profile-avatar[data-shape="hexagon"] .profile-avatar-face {
+  clip-path: var(--hex);
+}
+/* Its ring: turning colours, the accent, gold, or none. */
+.profile-avatar.ring {
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.32));
+}
+.profile-avatar.ring::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--accent-bright), #8b5cf6, #e0478a, #f2b33d, var(--accent-bright));
+  animation: profile-turn 7s linear infinite;
+}
+.profile-avatar.ring::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.profile-avatar.ring[data-ring="accent"]::before {
+  background: var(--accent-bright);
+  animation: none;
+}
+.profile-avatar.ring[data-ring="gold"]::before {
+  background: linear-gradient(135deg, #fff1a8 0%, #e2b23c 30%, #9c6a10 55%, #f6d77a 80%, #c8921f 100%);
+  animation: none;
+}
+.profile-avatar.ring[data-shape="rounded"]::before {
+  border-radius: calc(26% + 7px);
+  animation: none;
+}
+.profile-avatar.ring[data-shape="rounded"]::after {
+  border-radius: calc(26% + 2px);
+}
+.profile-avatar.ring[data-shape="hexagon"]::before,
+.profile-avatar.ring[data-shape="hexagon"]::after {
+  border-radius: 0;
+  clip-path: var(--hex);
+  animation: none;
+}
+/* Rounded and hexagon rings can't turn (they'd spin their corners): their colours flow instead. */
+.profile-avatar.ring[data-ring="rainbow"]:is([data-shape="rounded"], [data-shape="hexagon"])::before {
+  background: linear-gradient(120deg, var(--accent-bright), #8b5cf6, #e0478a, #f2b33d, var(--accent-bright));
+  background-size: 300% 300%;
+  animation: profile-sky 6s ease-in-out infinite alternate;
+}
+.profile-identity {
+  flex: 1 1 360px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.profile-identity h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-motto {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.profile-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-bright) 14%, transparent);
+  color: var(--accent-text);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.profile-loading {
+  padding: 30px 4px;
+}
+.profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+/* The gaps space the panels; no extra margin between two. */
+.profile-body .panel + .panel {
+  margin-top: 0;
+}
+.profile-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+}
+.profile-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: var(--raise-sm);
+  animation: profile-rise 0.55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+}
+.profile-figure-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-bright) 16%, transparent);
+  color: var(--accent-text);
+}
+.profile-figure strong {
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.profile-figure strong small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+.profile-figure > span:last-child {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.profile-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 22px;
+}
+.profile-section {
+  animation: profile-rise 0.55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 300ms);
+}
+.profile-section h2 {
+  margin: 0 0 6px;
+}
+.profile-section h3 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.profile-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.profile-bars {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-bars li {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px;
+  align-items: center;
+  gap: 12px;
+}
+.profile-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.profile-bar-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.profile-bar-track span {
+  display: block;
+  height: 100%;
+  min-width: 12px;
+  border-radius: 999px;
+  transform-origin: left;
+  animation: profile-grow 1s var(--ease) both 0.45s;
+}
+.profile-bar-value {
+  color: var(--muted);
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.profile-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-categories a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: inherit;
+  text-decoration: none;
+}
+.profile-categories a:hover {
+  border-color: var(--accent-bright);
+}
+.profile-categories a svg {
+  grid-row: 1 / 3;
+  color: var(--accent-text);
+}
+.profile-categories strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+.profile-categories span {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.profile-artists {
+  margin: 0;
+  font-weight: 700;
+}
+/* Room around the games (D-197) for a cover's lift, shadow and focus ring, which the scrolling
+   shelf cut; the negative margins keep them where they were. */
+.profile-shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  margin: 2px -14px -8px;
+  padding: 12px 14px 14px;
+  overflow-x: auto;
+  scroll-padding-inline: 14px;
+  list-style: none;
+}
+.profile-shelf li {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  animation: profile-rise 0.5s var(--ease) both;
+  animation-delay: calc(var(--n, 0) * 60ms + 450ms);
+}
+.profile-shelf-art {
+  display: block;
+  height: 150px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--cover-shadow);
+  transition: transform 0.2s var(--ease);
+}
+.profile-shelf-art:hover {
+  transform: translateY(-4px);
+}
+.profile-shelf strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+}
+.profile-shelf span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-shelf span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.profile-achievement-meter {
+  display: block;
+  height: 10px;
+  margin: 10px 0 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.profile-achievement-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bar);
+  transform-origin: left;
+  animation: profile-grow 1.1s var(--ease) both 0.6s;
+}
+.profile-medals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-medals li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.profile-medals .achievement-medal {
+  grid-row: 1 / 3;
+}
+.profile-medals strong {
+  font-size: 13.5px;
+}
+.profile-medals li > span:last-child {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* Editing it. */
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.profile-edit-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.profile-edit-banner {
+  display: block;
+  width: 220px;
+  height: 68px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--raised);
+}
+.profile-edit-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-edit-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-cover-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  padding: 4px;
+}
+.profile-cover-choice {
+  flex: none;
+  height: 150px;
+  aspect-ratio: var(--a, 0.7);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--raised);
+  cursor: pointer;
+}
+.profile-cover-choice:hover,
+.profile-cover-choice:focus-visible {
+  border-color: var(--accent-bright);
+}
+.profile-cover-choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Sharing it. */
+.profile-share-preview {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--raised);
+}
+.profile-share-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: var(--cover-shadow);
+}
+.profile-share-note {
+  margin-right: auto;
+  color: var(--muted);
+  font-weight: 700;
+}
+/* The title bar's picture. */
+.profile-button {
+  padding: 0;
+  overflow: hidden;
+}
+.profile-button .profile-avatar {
+  width: 100% !important;
+  height: 100% !important;
+  font-size: 13px !important;
+}
+.profile-button[aria-current="page"] {
+  box-shadow: 0 0 0 2px var(--accent-bright);
+}
+
+/* D-150: moving a picture in its frame. */
+.profile-frame-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.picture-adjuster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.picture-adjuster-frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--raised);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 0 0 3px var(--accent-bright), var(--raise);
+}
+.picture-adjuster-frame:active {
+  cursor: grabbing;
+}
+.picture-adjuster-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.picture-adjuster-frame.avatar {
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+}
+.picture-adjuster-frame.avatar[data-shape="rounded"] {
+  border-radius: 26%;
+}
+.picture-adjuster-frame.avatar[data-shape="hexagon"] {
+  border-radius: 0;
+  clip-path: polygon(25% 3%, 75% 3%, 99% 50%, 75% 97%, 25% 97%, 1% 50%);
+}
+.picture-adjuster-frame.banner {
+  width: min(100%, 720px);
+  aspect-ratio: 1800 / 250;
+  border-radius: 16px;
+}
+.picture-adjuster-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  font-weight: 800;
+}
+.picture-adjuster-zoom input {
+  flex: 1;
+}
+.picture-adjuster .hint {
+  margin: 0;
+  text-align: center;
+}

@@ -11,9 +11,9 @@ use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::library::{blocking, with_library};
+use crate::files::IMAGE_EXTENSIONS;
 use crate::AppState;
-
-const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
+use crate::db::now;
 
 fn is_image(path: &Path) -> bool {
     path.extension()
@@ -76,7 +76,7 @@ pub async fn pages_arrange(state: State<'_, AppState>, version: i64, files: Vec<
                 tx.execute("DELETE FROM files WHERE id = ?1", [id])?;
             }
             tx.execute(
-                "UPDATE items SET metadata = json_set(metadata, '$.pageCount', ?2), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET metadata = json_set(metadata, '$.pageCount', ?2), updated_at = ", now!(), " WHERE id = ?1"),
                 params![item, files.len() as i64],
             )?;
             tx.commit()?;

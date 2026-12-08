@@ -1,11 +1,8 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, ImagePlus, Info, Joystick, Layers, ListChecks, ListFilter, Pencil, Plus, Trash, ArrowLeft, ChevronRight, Play, RotateCcw, Shapes } from "lucide-react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { useNavigate } from "@tanstack/react-router";
-import { useGameCover } from "./GameCoverMenu";
-import { api, errorText, onLinux, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
+import { BadgeCheck, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Heart, Joystick, Layers, ListFilter, Pencil, Plus, Trash, ArrowLeft } from "lucide-react";
+import { api, errorText, type ArcadeCollection, type ArcadeCollectionRules, type ArcadeGame } from "../../lib/api";
 import { ARCADE_FILTER_ORDER, type ArcadeFilter } from "../../lib/preferences";
 import { Dialog, Field, Switch } from "../../components/common";
 import { Marquee } from "../../components/Marquee";
@@ -28,18 +25,18 @@ export function useCollections() {
   return useQuery({ queryKey: COLLECTIONS_KEY, queryFn: api.arcadeCollections });
 }
 
-export const NO_RULES: ArcadeCollectionRules = { include: "", match: "all", exclude: "", views: [], played: "any", completed: "any", favorites: false, minRating: null };
+const NO_RULES: ArcadeCollectionRules = { include: "", match: "all", exclude: "", views: [], played: "any", completed: "any", favorites: false, minRating: null };
 
 /** Favorites, the collection every Arcade has (D-149): its games are the favorite ones. */
 export const FAVORITES_ID = 0;
-export const FAVORITES: ArcadeCollection = { id: FAVORITES_ID, name: "Favorites", dynamic: false, rules: null, games: [] };
+const FAVORITES: ArcadeCollection = { id: FAVORITES_ID, name: "Favorites", dynamic: false, rules: null, games: [] };
 export const isFavorites = (collection: ArcadeCollection) => collection.id === FAVORITES_ID;
 /** Completed, every Arcade's second collection (D-169): the games marked as completed. */
 export const COMPLETED_ID = -1;
-export const COMPLETED: ArcadeCollection = { id: COMPLETED_ID, name: "Completed", dynamic: false, rules: null, games: [] };
+const COMPLETED: ArcadeCollection = { id: COMPLETED_ID, name: "Completed", dynamic: false, rules: null, games: [] };
 export const isCompleted = (collection: ArcadeCollection) => collection.id === COMPLETED_ID;
 /** Favorites and Completed: always there, never renamed or deleted. */
-export const isDefault = (collection: ArcadeCollection) => isFavorites(collection) || isCompleted(collection);
+const isDefault = (collection: ArcadeCollection) => isFavorites(collection) || isCompleted(collection);
 /** One of the default collections by its id. */
 export const defaultCollection = (id: number): ArcadeCollection | undefined => (id === FAVORITES_ID ? FAVORITES : id === COMPLETED_ID ? COMPLETED : undefined);
 
@@ -48,7 +45,7 @@ export function allCollections(list: ArcadeCollection[] | undefined): ArcadeColl
   return [FAVORITES, COMPLETED, ...(list ?? [])];
 }
 
-export function rulesOf(collection: ArcadeCollection): ArcadeCollectionRules {
+function rulesOf(collection: ArcadeCollection): ArcadeCollectionRules {
   const saved = { ...NO_RULES, ...(collection.rules ?? {}) };
   // Minecraft's view is Xbox's since D-236.
   const rules = saved.views.includes("minecraft") ? { ...saved, views: [...new Set(saved.views.map((v) => (v === "minecraft" ? "xbox" : v)))] } : saved;
@@ -61,7 +58,7 @@ export function rulesOf(collection: ArcadeCollection): ArcadeCollectionRules {
 const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** A filter's words: apart by spaces or commas, "a phrase" in quotes kept whole. */
-export function filterWords(text: string): string[] {
+function filterWords(text: string): string[] {
   return [...fold(text).matchAll(/"([^"]+)"|[^\s,"]+/g)].map((m) => (m[1] ?? m[0]).trim()).filter(Boolean);
 }
 
@@ -338,7 +335,7 @@ function DeleteCollection({ collection, onClose }: { collection: ArcadeCollectio
 
 const NOT_VIEWS: ArcadeFilter[] = ["all", "all-pc", "all-roms"];
 
-function CollectionEditor({ editing, games, onClose, onSaved }: { editing: Editing; games: ArcadeGame[] | undefined; onClose: () => void; onSaved: (id: number) => void }) {
+export function CollectionEditor({ editing, games, onClose, onSaved }: { editing: Editing; games: ArcadeGame[] | undefined; onClose: () => void; onSaved: (id: number) => void }) {
   const queryClient = useQueryClient();
   const existing = editing.collection;
   const { dynamic } = editing;
@@ -570,150 +567,6 @@ export function CollectionMenu({ ids, games, onNotice, children, side = "bottom"
           }}
         />
       )}
-    </>
-  );
-}
-
-/**
- * A game's cover in Arcade and Home (D-185): a Play bar along its bottom and a small ⋯ button at
- * its top left, both shown on hover, the ⋯ opening a quick menu — favorite, completed, your
- * collections (and a new one), its cover (as its panel's Cover, D-190) and, past a line, Details
- * (its panel, as Library's ⋯ ends with an item's page).
- */
-export function GameQuick({ game, running, onPlay, games, onDetails }: { game: ArcadeGame; running: boolean; onPlay: () => void; games: ArcadeGame[] | undefined; onDetails?: () => void }) {
-  return (
-    <>
-      <button type="button" className="arcade-play-bar btn-primary" disabled={running} aria-label={`Play ${game.title}`} onClick={onPlay} data-no-drag>
-        <Play size={15} fill="currentColor" /> {running ? "Playing" : "Play"}
-      </button>
-      <GameMenu game={game} games={games} onDetails={onDetails} />
-    </>
-  );
-}
-
-/**
- * A game's icon in Arcade's list (D-199), from its ⋯ or its details (D-203): a picture of one's own
- * (on Windows a program's or an .ico's icon too). Whether one was chosen.
- */
-export async function chooseGameIcon(game: ArcadeGame): Promise<boolean> {
-  const path = await openDialog({ multiple: false, title: `An icon for ${game.title}`, filters: [{ name: "Pictures and icons", extensions: onLinux ? ["png", "jpg", "jpeg", "webp", "bmp", "gif"] : ["png", "jpg", "jpeg", "webp", "bmp", "gif", "ico", "exe"] }] });
-  if (typeof path !== "string") return false;
-  await api.arcadeSetIcon(game.id, path);
-  return true;
-}
-
-/** In Arcade, a game's ⋯ has Select (D-209): selecting starts, with that game ticked. */
-export const ArcadeSelect = createContext<((id: number) => void) | null>(null);
-
-/**
- * A game's ⋯ and its menu (D-185), on its box and on its row in Arcade's list (D-199): favorite,
- * completed, its collections, its cover, its icon in the list, and its details.
- */
-export function GameMenu({ game, games, onDetails, className = "arcade-quick-button" }: { game: ArcadeGame; games: ArcadeGame[] | undefined; onDetails?: () => void; className?: string }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const cover = useGameCover(game);
-  const select = useContext(ArcadeSelect);
-  // In Arcade its panel opens over the list; elsewhere (Home) Arcade opens on it.
-  const details = onDetails ?? (() => void navigate({ to: "/arcade", search: { game: game.id } }));
-  const collections = useCollections();
-  const [creating, setCreating] = useState(false);
-  const mine = (collections.data ?? []).filter((c) => !c.dynamic);
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["arcade-games"] });
-    await queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-  };
-  const chooseIcon = async () => {
-    if (await chooseGameIcon(game)) await refresh();
-  };
-  return (
-    <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <button type="button" className={className} aria-label={`More for ${game.title}`} title="More" data-no-drag data-quick-more>
-            <Ellipsis size={16} strokeWidth={2.6} />
-          </button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="menu arcade-quick-menu" align="start" sideOffset={6}>
-            <DropdownMenu.CheckboxItem className="menu-item" checked={game.isFavorite} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => void api.arcadeSetFavorite(game.id, on).then(refresh)}>
-              <Heart size={16} fill={game.isFavorite ? "currentColor" : "none"} /> {game.isFavorite ? "Favorite" : "Add to favorites"}
-            </DropdownMenu.CheckboxItem>
-            <DropdownMenu.CheckboxItem className="menu-item" checked={!!game.completedAt} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => void api.arcadeSetCompleted([game.id], on).then(refresh)}>
-              <BadgeCheck size={16} /> {game.completedAt ? "Completed" : "Mark as completed"}
-            </DropdownMenu.CheckboxItem>
-            <DropdownMenu.Separator className="menu-separator" />
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger className="menu-item">
-                <Layers size={16} /> Add to a collection <ChevronRight size={14} className="menu-sub-arrow" />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.SubContent className="menu collection-menu" sideOffset={6}>
-                  {mine.map((collection) => {
-                    const inIt = collection.games.includes(game.id);
-                    return (
-                      <DropdownMenu.CheckboxItem
-                        key={collection.id}
-                        className="menu-item"
-                        checked={inIt}
-                        onSelect={(e) => e.preventDefault()}
-                        onCheckedChange={(on) => void (on ? api.arcadeCollectionAdd(collection.id, [game.id]) : api.arcadeCollectionRemove(collection.id, [game.id])).then(refresh)}
-                      >
-                        <span className="menu-check">{inIt && <Check size={15} strokeWidth={3} aria-label="In this collection" />}</span>
-                        {collection.name}
-                      </DropdownMenu.CheckboxItem>
-                    );
-                  })}
-                  {mine.length > 0 && <DropdownMenu.Separator className="menu-separator" />}
-                  <DropdownMenu.Item className="menu-item" onSelect={() => setCreating(true)}>
-                    <Plus size={16} /> New collection…
-                  </DropdownMenu.Item>
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger className="menu-item">
-                <ImagePlus size={16} /> Cover <ChevronRight size={14} className="menu-sub-arrow" />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.SubContent className="menu" sideOffset={6}>
-                  {cover.items}
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger className="menu-item">
-                <Shapes size={16} /> Icon <ChevronRight size={14} className="menu-sub-arrow" />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.SubContent className="menu" sideOffset={6}>
-                  <DropdownMenu.Item className="menu-item" onSelect={() => void chooseIcon()}>
-                    <ImagePlus size={17} /> Choose an icon…
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item className="menu-item" disabled={!game.hasIcon} onSelect={() => void api.arcadeSetIcon(game.id, null).then(refresh)}>
-                    <RotateCcw size={17} /> Use default icon
-                  </DropdownMenu.Item>
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
-            <DropdownMenu.Separator className="menu-separator" />
-            <DropdownMenu.Item className="menu-item" onSelect={details}>
-              <Info size={16} /> Details
-            </DropdownMenu.Item>
-            {/* Select past its own line (D-219), as in Library's ⋯. */}
-            {select && (
-              <>
-                <DropdownMenu.Separator className="menu-separator" />
-                <DropdownMenu.Item className="menu-item" onSelect={() => select(game.id)}>
-                  <ListChecks size={16} /> Select
-                </DropdownMenu.Item>
-              </>
-            )}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {creating && <CollectionEditor editing={{ dynamic: false, games: [game.id] }} games={games} onClose={() => setCreating(false)} onSaved={() => setCreating(false)} />}
-      {cover.dialogs}
     </>
   );
 }

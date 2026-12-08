@@ -86,7 +86,7 @@ fn disks() -> Vec<DiskView> {
             low: available < 10 * GB || (available.saturating_mul(20) < total && available < 50 * GB),
         });
     }
-    views.sort_by(|a, b| a.mount.to_lowercase().cmp(&b.mount.to_lowercase()));
+    views.sort_by_key(|v| v.mount.to_lowercase());
     views
 }
 

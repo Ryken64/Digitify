@@ -9,8 +9,8 @@ use tauri::State;
 use crate::error::{AppError, AppResult};
 use crate::library::{category_id, reindex, sort_key, with_library, TileCover};
 use crate::AppState;
+use crate::db::now;
 
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,14 +124,15 @@ pub fn item_collections(conn: &Connection, item: i64) -> AppResult<Vec<NamedRef>
     Ok(rows)
 }
 
-/// Puts an item in one more collection of its category (D-185), keeping the others. Online media
-/// goes in none (D-185): false when it's left out.
+/// Puts an item in one more collection of its category (D-185), keeping the others. Online music
+/// goes in none (D-185); online videos, streaming cards and network copies do (D-244). False when
+/// it's left out.
 fn collect(conn: &Connection, item: i64, collection: i64) -> AppResult<bool> {
-    if crate::library::is_online(conn, item)? {
+    if crate::library::online_music(conn, item)? {
         return Ok(false);
     }
     conn.execute("INSERT OR IGNORE INTO item_collections (item_id, collection_id) VALUES (?1, ?2)", params![item, collection])?;
-    conn.execute(&format!("UPDATE items SET updated_at = {NOW} WHERE id = ?1"), [item])?;
+    conn.execute(concat!("UPDATE items SET updated_at = ", now!(), " WHERE id = ?1"), [item])?;
     Ok(true)
 }
 
@@ -236,7 +237,7 @@ pub async fn collection_rename(state: State<'_, AppState>, id: i64, name: String
         library.db.with(|conn| {
             let tx = conn.transaction()?;
             tx.execute(
-                &format!("UPDATE collections SET name = ?2, sort_name = ?3, updated_at = {NOW} WHERE id = ?1"),
+                concat!("UPDATE collections SET name = ?2, sort_name = ?3, updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, name, sort_key(&name)],
             )?;
             let ids = subtree_items(&tx, id)?;
@@ -270,7 +271,7 @@ pub fn move_collection(conn: &mut Connection, id: i64, parent: Option<i64>) -> A
             return Err(AppError::msg("A collection can't go inside itself."));
         }
     }
-    tx.execute(&format!("UPDATE collections SET parent_id = ?2, updated_at = {NOW} WHERE id = ?1"), params![id, parent])?;
+    tx.execute(concat!("UPDATE collections SET parent_id = ?2, updated_at = ", now!(), " WHERE id = ?1"), params![id, parent])?;
     let ids = subtree_items(&tx, id)?;
     reindex_all(&tx, &ids)?;
     tx.commit()?;
@@ -409,17 +410,17 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
             return Err(unfit());
         }
     }
-    let touch = format!("UPDATE items SET updated_at = {NOW} WHERE id = ?1");
+    let touch = concat!("UPDATE items SET updated_at = ", now!(), " WHERE id = ?1");
     let mut searchable = false;
     for op in ops {
         match op {
             BulkOp::Favorite { favorite } => {
                 for id in ids {
-                    // Online media is never a favorite (D-185): left as it is.
-                    if *favorite && crate::library::is_online(&tx, *id)? {
+                    // Online music is never a favorite (D-185, D-247): left as it is.
+                    if *favorite && crate::library::online_music(&tx, *id)? {
                         continue;
                     }
-                    tx.execute(&format!("UPDATE items SET is_favorite = ?2, updated_at = {NOW} WHERE id = ?1"), params![id, favorite])?;
+                    tx.execute(concat!("UPDATE items SET is_favorite = ?2, updated_at = ", now!(), " WHERE id = ?1"), params![id, favorite])?;
                     tx.execute("UPDATE parts SET is_favorite = ?2 WHERE item_id = ?1 AND kind = 'track'", params![id, favorite])?;
                 }
             }
@@ -442,7 +443,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                     None => {
                         for id in ids {
                             tx.execute("DELETE FROM item_collections WHERE item_id = ?1", [id])?;
-                            tx.execute(&touch, [id])?;
+                            tx.execute(touch, [id])?;
                         }
                     }
                 }
@@ -462,7 +463,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
             BulkOp::RemoveFromCollection { collection } => {
                 for id in ids {
                     tx.execute("DELETE FROM item_collections WHERE item_id = ?1 AND collection_id = ?2", params![id, collection])?;
-                    tx.execute(&touch, [id])?;
+                    tx.execute(touch, [id])?;
                 }
                 searchable = true;
             }
@@ -471,7 +472,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                     return Err(AppError::msg("Year should be a whole number, like 1927."));
                 }
                 for id in ids {
-                    tx.execute(&format!("UPDATE items SET year = ?2, updated_at = {NOW} WHERE id = ?1"), params![id, year])?;
+                    tx.execute(concat!("UPDATE items SET year = ?2, updated_at = ", now!(), " WHERE id = ?1"), params![id, year])?;
                 }
             }
             BulkOp::SetSeries { series } => {
@@ -481,7 +482,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                         Some(series) => tx.execute("UPDATE items SET metadata = json_set(metadata, '$.series', ?2) WHERE id = ?1", params![id, series])?,
                         None => tx.execute("UPDATE items SET metadata = json_remove(metadata, '$.series') WHERE id = ?1", [id])?,
                     };
-                    tx.execute(&touch, [id])?;
+                    tx.execute(touch, [id])?;
                 }
                 searchable = true;
             }
@@ -547,8 +548,9 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
     Ok(ids.len())
 }
 
-/// Puts every item in `collection` too. Online media stays out of collections (D-185), as out of
-/// favorites and playlists: with items of one's own it's left out, alone it's refused.
+
+/// Puts every item in `collection` too. Online music stays out of collections (D-185, D-244), as out
+/// of favorites and playlists: with items of one's own it's left out, alone it's refused.
 fn collect_all(tx: &Connection, ids: &[i64], collection: i64) -> AppResult<()> {
     let mut added = 0;
     for id in ids {
@@ -557,7 +559,7 @@ fn collect_all(tx: &Connection, ids: &[i64], collection: i64) -> AppResult<()> {
         }
     }
     if added == 0 && !ids.is_empty() {
-        return Err(AppError::msg("Online media can't go in a collection: it plays in its service's player, not from a copy of your own."));
+        return Err(AppError::msg("Online music can't go in a collection: it plays in its service's player, not from a copy of your own."));
     }
     Ok(())
 }
@@ -643,12 +645,23 @@ mod tests {
         assert!(item_collections(&conn, clip).unwrap().is_empty());
         let books = create_collection(&conn, "books", None, "Shelf").unwrap();
         assert!(apply_bulk(&mut conn, &[clip], &[BulkOp::AddToCollection { collection: books }]).is_err());
-        // Online media goes in none.
+        // An online video goes in one (D-244); online music in none.
         let link = item(&conn, "videos", "A link");
         conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (?1, 'youtube', 'YouTube', 'video', 'v1', 'https://example.com/v')", [link]).unwrap();
-        assert!(apply_bulk(&mut conn, &[link], &[BulkOp::AddToCollection { collection: favourites }]).is_err());
-        apply_bulk(&mut conn, &[link, clip], &[BulkOp::AddToCollection { collection: favourites }]).unwrap();
-        assert!(item_collections(&conn, link).unwrap().is_empty());
+        apply_bulk(&mut conn, &[link], &[BulkOp::AddToCollection { collection: favourites }]).unwrap();
+        assert_eq!(item_collections(&conn, link).unwrap().into_iter().map(|c| c.id).collect::<Vec<_>>(), [favourites]);
+        // A network copy in Movies & Series too.
+        let shelf = create_collection(&conn, "video", None, "Shelf").unwrap();
+        let copy = item(&conn, "video", "A network copy");
+        conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (?1, 'network', 'dx-server', 'film', 'u', 'http://dx-server/watch/1')", [copy]).unwrap();
+        apply_bulk(&mut conn, &[copy], &[BulkOp::AddToCollection { collection: shelf }]).unwrap();
+        assert_eq!(item_collections(&conn, copy).unwrap().len(), 1);
+        // Both can be favorites (D-247); an online song can't.
+        let song = item(&conn, "music", "An online song");
+        conn.execute("INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (?1, 'youtube', 'YouTube', 'video', 'v2', 'https://example.com/s')", [song]).unwrap();
+        apply_bulk(&mut conn, &[link, copy, song], &[BulkOp::Favorite { favorite: true }]).unwrap();
+        let favorite = |id: i64| -> bool { conn.query_row("SELECT is_favorite FROM items WHERE id = ?1", [id], |row| row.get(0)).unwrap() };
+        assert!(favorite(link) && favorite(copy) && !favorite(song));
     }
 
     #[test]

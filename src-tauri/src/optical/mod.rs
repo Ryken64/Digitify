@@ -651,7 +651,7 @@ pub fn cd_rip(app: AppHandle, letter: String, request: RipRequest) -> AppResult<
             progress.phase = "importing";
             progress.current = None;
             emit(progress);
-            let ids = import::import_in_place(&library, &[dir.clone()])?;
+            let ids = import::import_in_place(&library, std::slice::from_ref(&dir))?;
             Ok(ids.first().copied())
         })();
         if result.is_err() {

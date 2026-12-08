@@ -21,7 +21,7 @@ pub struct MediaState {
 pub fn start(app: &tauri::App) {
     let state = app.state::<MediaState>();
     #[cfg(windows)]
-    let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as *mut std::ffi::c_void);
+    let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0);
     #[cfg(not(windows))]
     let hwnd = None;
     let config = PlatformConfig { dbus_name: "digitify", display_name: "Digitify", hwnd };

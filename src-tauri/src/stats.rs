@@ -152,7 +152,7 @@ pub fn stats(conn: &Connection) -> AppResult<Stats> {
     let games = count("SELECT count(*) FROM arcade_games WHERE hidden = 0 AND missing = 0")?;
     if games > 0 {
         categories.push(NamedCount { key: "arcade".into(), name: "Games".into(), count: games });
-        categories.sort_by(|a, b| b.count.cmp(&a.count));
+        categories.sort_by_key(|c| std::cmp::Reverse(c.count));
     }
     let (streak, best_streak) = streaks(conn)?;
     Ok(Stats {

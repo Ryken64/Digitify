@@ -1,0 +1,83 @@
+/* ---------------------------------------------------------------- D-053: video in the corner */
+
+.pip {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + var(--statusbar, 0px));
+  z-index: 55;
+  /* Dragged from anywhere on it but its buttons (D-185). */
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  width: 384px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  animation: pip-in 220ms var(--ease) both;
+}
+@keyframes pip-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* The hole the picture shows through (Windows) or the picture sits on (Linux). */
+.pip-frame {
+  /* Black where the picture hasn't arrived yet while it's moved (D-146), never the desktop. */
+  background: #000;
+}
+/* The still shown while the card is held (D-185). */
+.pip-still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pip-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 12px;
+  user-select: none;
+}
+.pip .icon-btn {
+  cursor: pointer;
+}
+.pip.dragging,
+.pip.dragging .pip-bar {
+  cursor: grabbing;
+}
+.pip.dragging {
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45);
+}
+/* Any corner (D-145); the top ones below the title bar. */
+.pip[data-corner="bl"] {
+  right: auto;
+  left: 20px;
+}
+.pip[data-corner="tr"] {
+  top: 84px;
+  bottom: auto;
+}
+.pip[data-corner="tl"] {
+  top: 84px;
+  right: auto;
+  bottom: auto;
+  left: 20px;
+}
+.pip-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.pip-title .pip-name {
+  font-weight: 800;
+}
+.pip-title .pip-sub {
+  color: var(--muted);
+  font-size: 12px;
+}

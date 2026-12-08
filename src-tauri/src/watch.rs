@@ -12,6 +12,7 @@ use crate::error::{AppError, AppResult};
 use crate::library::{blocking, with_library};
 use crate::player::{self, PlayerState};
 use crate::{pages, AppState, Library};
+use crate::db::now;
 
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mkv", "mov", "avi", "webm", "wmv", "mpg", "mpeg", "ts", "m2ts", "ogv", "flv"];
 /// Watched once this much has been seen; the end credits don't need to be sat through.
@@ -98,6 +99,14 @@ pub struct WatchTarget {
     pub previous: Option<i64>,
     pub next: Option<i64>,
     pub next_label: Option<String>,
+    /// A network copy (D-241): the server it plays from (it can't be cast).
+    pub network: Option<String>,
+}
+
+/// What plays: a file in the library, or a network copy on a server on the local network (D-241).
+pub(crate) enum Media {
+    File(PathBuf),
+    Network(crate::online::filmlinks::NetworkMedia),
 }
 
 /// The episode to play when none is asked for: the one being watched, else the first not yet seen.
@@ -141,7 +150,15 @@ pub(crate) fn video_file(library: &Library, conn: &Connection, item: i64, part: 
     Ok(path)
 }
 
+/// A film or episode with a file (casting needs one): network copies can't be cast.
 pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppResult<(WatchTarget, PathBuf)> {
+    match resolve_media(library, item, part)? {
+        (target, Media::File(path)) => Ok((target, path)),
+        (_, Media::Network(_)) => Err(AppError::msg("Network copies can't be cast: they play from their server, on this computer.")),
+    }
+}
+
+pub(crate) fn resolve_media(library: &Library, item: i64, part: Option<i64>) -> AppResult<(WatchTarget, Media)> {
     library.db.with(|conn| {
         let title: String = conn
             .query_row("SELECT title FROM items WHERE id = ?1", [item], |row| row.get(0))
@@ -154,7 +171,10 @@ pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppRes
             None => next_up(conn, item, &list)?,
         };
         let part_id = episode.as_ref().map(|e| e.id);
-        let path = video_file(library, conn, item, part_id)?;
+        let media = match crate::online::filmlinks::network_media(conn, item, part_id)? {
+            Some(network) => Media::Network(network),
+            None => Media::File(video_file(library, conn, item, part_id)?),
+        };
         let (seconds, completed): (Option<f64>, bool) = conn
             .query_row(
                 "SELECT json_extract(locator, '$.seconds'), completed FROM progress WHERE item_id = ?1 AND part_id = ?2",
@@ -169,7 +189,7 @@ pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppRes
         };
         let index = episode.as_ref().and_then(|e| list.iter().position(|x| x.id == e.id));
         let next = index.and_then(|i| list.get(i + 1));
-        conn.execute("UPDATE items SET last_opened_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [item])?;
+        conn.execute(concat!("UPDATE items SET last_opened_at = ", now!(), " WHERE id = ?1"), [item])?;
         Ok((
             WatchTarget {
                 item_id: item,
@@ -180,8 +200,12 @@ pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppRes
                 previous: index.filter(|&i| i > 0).map(|i| list[i - 1].id),
                 next: next.map(|e| e.id),
                 next_label: next.map(Episode::label),
+                network: match &media {
+                    Media::Network(network) => Some(network.host.clone()),
+                    Media::File(_) => None,
+                },
             },
-            path,
+            media,
         ))
     })
 }
@@ -197,8 +221,17 @@ pub async fn watch_open(
     volume: f64,
 ) -> AppResult<WatchTarget> {
     let library = app.state::<AppState>().library()?;
-    let (target, path) = blocking(move || resolve(&library, id, part)).await?;
-    player::start(&app, &window, &player, &path, target.start, volume).await?;
+    let (target, source) = blocking(move || {
+        let (target, media) = resolve_media(&library, id, part)?;
+        let source = match media {
+            Media::File(path) => path.to_string_lossy().into_owned(),
+            // The server is asked for the video now: its page may point to a renamed file.
+            Media::Network(network) => crate::online::filmlinks::video_url(&network)?,
+        };
+        Ok((target, source))
+    })
+    .await?;
+    player::start_with(&app, &window, &player, &source, target.start, volume, &[]).await?;
     Ok(target)
 }
 
@@ -215,10 +248,10 @@ fn keeps_progress(conn: &Connection, item: i64) -> AppResult<bool> {
 fn save(conn: &Connection, item: i64, part: i64, seconds: Option<f64>, fraction: f64, completed: bool) -> AppResult<()> {
     let locator = seconds.map(|s| serde_json::json!({ "seconds": (s * 10.0).round() / 10.0 }).to_string());
     conn.execute(
-        "INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) \
+        concat!("INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ", now!(), ") \
          ON CONFLICT(item_id, part_id) DO UPDATE SET locator = excluded.locator, fraction = excluded.fraction, \
-         completed = excluded.completed, updated_at = excluded.updated_at",
+         completed = excluded.completed, updated_at = excluded.updated_at"),
         params![item, part, locator, fraction.clamp(0.0, 1.0), completed],
     )?;
     Ok(())
@@ -299,8 +332,8 @@ pub async fn read_mark(state: State<'_, AppState>, id: i64, read: bool) -> AppRe
 pub fn mark_read(conn: &Connection, id: i64, read: bool) -> AppResult<()> {
     if read {
         conn.execute(
-            "INSERT INTO progress (item_id, part_id, fraction, completed, updated_at) VALUES (?1, 0, 1.0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) \
-             ON CONFLICT(item_id, part_id) DO UPDATE SET fraction = 1.0, completed = 1, updated_at = excluded.updated_at",
+            concat!("INSERT INTO progress (item_id, part_id, fraction, completed, updated_at) VALUES (?1, 0, 1.0, 1, ", now!(), ") \
+             ON CONFLICT(item_id, part_id) DO UPDATE SET fraction = 1.0, completed = 1, updated_at = excluded.updated_at"),
             [id],
         )?;
     } else {

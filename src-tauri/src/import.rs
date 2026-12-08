@@ -27,6 +27,7 @@ use crate::formats::{self, year_of};
 use crate::library::{reindex, sort_key, upsert_person};
 use crate::episodes::{self, EpisodeName};
 use crate::{artwork, pdf, pictures, series, AppState, Library};
+use crate::db::now;
 
 #[derive(Default)]
 pub struct ImportManager {
@@ -971,7 +972,7 @@ fn save(library: &Library, draft: Draft, mode: ImportMode, category_id: i64, cat
             let result = library.db.with(|conn| {
                 let tx = conn.transaction()?;
                 insert_version(&tx, item_id, &draft, true, &stored)?;
-                tx.execute("UPDATE items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [item_id])?;
+                tx.execute(concat!("UPDATE items SET updated_at = ", now!(), " WHERE id = ?1"), [item_id])?;
                 reindex(&tx, item_id)?;
                 tx.commit()?;
                 Ok(())
@@ -1358,7 +1359,7 @@ pub fn reread(library: &Library, file_id: i64, item_id: i64, category: &str, pat
     let modified = files::modified_unix(&metadata);
     let quick_hash = files::quick_hash(path, size)?;
     let note = |conn: &Connection| -> AppResult<()> {
-        conn.execute("UPDATE files SET size = ?2, modified_at = ?3, quick_hash = ?4, status = 'ok', last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", params![file_id, size as i64, modified, quick_hash])?;
+        conn.execute(concat!("UPDATE files SET size = ?2, modified_at = ?3, quick_hash = ?4, status = 'ok', last_seen_at = ", now!(), " WHERE id = ?1"), params![file_id, size as i64, modified, quick_hash])?;
         Ok(())
     };
     let (title, year, cover, meta_text, series): (String, Option<i64>, Option<String>, String, bool) = library.db.with(|conn| {
@@ -1454,7 +1455,7 @@ pub fn reread(library: &Library, file_id: i64, item_id: i64, category: &str, pat
             tx.execute("UPDATE parts SET duration_ms = ?2 WHERE item_id = ?1 AND kind = 'track'", params![item_id, duration])?;
         }
         tx.execute(
-            "UPDATE items SET metadata = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+            concat!("UPDATE items SET metadata = ?2, updated_at = ", now!(), " WHERE id = ?1"),
             params![item_id, Value::Object(meta).to_string()],
         )?;
         reindex(&tx, item_id)?;
@@ -1492,8 +1493,8 @@ fn insert_version(conn: &Connection, item_id: i64, draft: &Draft, with_parts: bo
     let version_id = conn.last_insert_rowid();
     for (position, (file, stored)) in draft.files.iter().zip(stored).enumerate() {
         conn.execute(
-            "INSERT INTO files (version_id, part_id, position, path, storage, volume_id, size, modified_at, quick_hash, mime, status, last_seen_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'ok', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+            concat!("INSERT INTO files (version_id, part_id, position, path, storage, volume_id, size, modified_at, quick_hash, mime, status, last_seen_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'ok', ", now!(), ")"),
             params![
                 version_id,
                 file.part.and_then(|index| part_ids.get(index).copied()),

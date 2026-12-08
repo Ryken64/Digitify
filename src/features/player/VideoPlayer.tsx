@@ -49,6 +49,7 @@ import { pip } from "../../lib/pip";
 import { viewList } from "../../lib/routes";
 import { setVideoMedia } from "../../lib/mediaKeys";
 import { SleepTimerButton, sleepTimer } from "../../lib/sleepTimer";
+import { clock } from "../../lib/format";
 
 /** A message from mpv's JSON IPC, forwarded by the core. */
 interface MpvMessage {
@@ -88,7 +89,8 @@ interface Playback {
 const EMPTY: Playback = { time: 0, duration: 0, paused: false, volume: 100, volumeKnown: false, muted: false, speed: 1, ended: false, tracks: [], chapters: [], chapter: -1, seeking: false, buffering: false };
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SAVE_EVERY_MS = 5000;
-const NEXT_COUNTDOWN = 8;
+/** Seconds before the next episode plays by itself, here and when casting. */
+export const NEXT_COUNTDOWN = 8;
 
 function apply(state: Playback, name: string, data: unknown): Playback {
   switch (name) {
@@ -119,14 +121,6 @@ function apply(state: Playback, name: string, data: unknown): Playback {
     default:
       return state;
   }
-}
-
-function clock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
 function trackName(track: Track, index: number): string {
@@ -415,6 +409,7 @@ function VideoPlayer({ source }: { source: Source }) {
             previous: null,
             next: null,
             nextLabel: null,
+            network: null,
           }))
         : api.watchOpen(Number(id), part ?? null, preferences.volumes.video);
     opening.then(
@@ -846,7 +841,7 @@ function VideoPlayer({ source }: { source: Source }) {
       {target && (
         <footer className={`reader-bar bottom watch-bar${showBars ? "" : " hidden"}`} {...barProps}>
           <div className="watch-seek">
-            <SeekBar time={playback.time} duration={duration} marks={playback.chapters} clock={clock} timeClassName="watch-time" onSeek={seek} />
+            <SeekBar time={playback.time} duration={duration} marks={playback.chapters} timeClassName="watch-time" onSeek={seek} />
           </div>
           <div className="watch-controls">
             {stepping && (
@@ -928,7 +923,8 @@ function VideoPlayer({ source }: { source: Source }) {
                 </Choice>
               ))}
             </Menu>
-            {source.kind === "item" && target.itemId !== 0 && (
+            {/* A network copy plays from its server here; it isn't cast (D-241). */}
+            {source.kind === "item" && target.itemId !== 0 && !target.network && (
               <Menu
                 label="Cast"
                 icon={<Cast size={17} />}

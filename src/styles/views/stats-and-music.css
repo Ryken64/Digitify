@@ -579,11 +579,6 @@ html.reordering * {
 
 /* ---------------------------------------------------------------- cover shapes */
 
-.cover-shape-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 /* Round CDs: the art cut into a disc with a center hole and a little shine. */
 /* Only a fallback: a cover box's own position (absolute in the carousel) wins. */
 :where([data-shape="disc"]) {

@@ -5,6 +5,7 @@ import { Switch } from "../../components/common";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "../../lib/api";
+import { date } from "../../lib/format";
 import { addProgramGame, ALWAYS, arcadeFilters, CONSOLE_MAKERS, FILTER_LABELS, filledFilters } from "../arcade/shared";
 import { LogoMark } from "../arcade/logos";
 import { Setup } from "../arcade/Setup";
@@ -338,7 +339,7 @@ function LaunchBoxSetting() {
         <>
           Front boxes for nearly every console's games and PC games, found by name, in Find covers and for games without a cover. Its database is downloaded once (about 110 MB) and searched on
           this computer; no account. Only the cover chosen is downloaded.
-          {here && ` ${here.games.toLocaleString()} games, downloaded ${new Date(here.updated).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}.`}
+          {here && ` ${here.games.toLocaleString()} games, downloaded ${date(here.updated, "long")}.`}
           {busy && " Downloading and preparing it: a minute or two."}
           {error && <span className="setting-error"> {error}</span>}
         </>

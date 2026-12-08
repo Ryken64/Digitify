@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import { motionAllowed } from "../reader/chrome";
 import { Popover } from "radix-ui";
-import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
+import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
 import { api, errorText, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
@@ -24,7 +24,7 @@ import { collectionCard } from "../../components/CollectionCard";
 import { SHELF_LOOKS, ShelfLookPicker } from "../../components/ShelfLookPicker";
 import { BulkBar } from "./BulkBar";
 import { ArrangeDialog } from "./ArrangeDialog";
-import { type CardSource } from "./views/shared";
+import { type CardSource, type ViewSection } from "./views/shared";
 import { GridView } from "./views/GridView";
 import { ListView } from "./views/ListView";
 import { ShelfView } from "./views/ShelfView";
@@ -300,11 +300,16 @@ const BOOK_KINDS: [string, string, typeof Layers][] = [
   ["comic", "Comics", PanelsTopLeft],
   ["manga", "Manga", BookOpenText],
 ];
+/** Movies & Series in one row: what it is, then where it plays (D-242). */
 const FILM_KINDS: [string, string, typeof Layers][] = [
   ["", "All", Layers],
   ["movie", "Movies", Clapperboard],
   ["series", "Series", Tv],
+  ["digital", "Digital", HardDrive],
+  ["streaming", "Online", Cloud],
+  ["network", "Server", Server],
 ];
+const FILM_PLACES = ["digital", "streaming", "network"];
 
 /** A browsable, virtualized view of library items with layout, sort and ownership filters. */
 export function LibraryView({
@@ -326,7 +331,10 @@ export function LibraryView({
   empty,
   back,
   sets,
+  sizeApart,
 }: {
+  /** Whether its Size is its own, apart from its media's (D-245): the Collections tab's, and Music's Playlists'. */
+  sizeApart?: boolean;
   /**
    * Music's playlists or artists (D-185), shown as the collections are, in every view: the cards,
    * whether they're still coming, what to call them, and their own sorts (by name, by songs…).
@@ -382,20 +390,19 @@ export function LibraryView({
   // "Online" is offered where links are imported to: Music and Videos.
   const withOnline = handler === "audio" || base.category === "videos";
   // Everything mixes them all, online media among them: it comes last there too, below a line (D-189).
-  const everything = !base.category && !base.favorites && base.collection == null && !base.search;
+  // Favorites too, now that online videos and films can be favorites (D-247).
+  const everything = !base.category && base.collection == null && !base.search;
   // Photos are all on this computer, and collections have no copies: no filter there (D-094).
   // The filter is for where links are imported to (Music and Videos): elsewhere everything is on this
   // computer, so there's nothing to tell apart (D-098).
-  // Nor in Favorites (D-185): online media is never a favorite, so there's nothing to tell apart.
-  // None in Favorites or inside a collection: online media is in neither (D-185).
-  const filters = !withOnline || mode === "collections" || base.favorites || base.collection != null ? [] : OWNERSHIP;
+  // Videos' Favorites and collections have it too (D-249), now that online videos go in both; Music's
+  // Favorites none (online music is never a favorite), nor its playlists (they aren't this view).
+  const filters = !withOnline || mode === "collections" || ((base.favorites || base.collection != null) && handler === "audio") ? [] : OWNERSHIP;
   // Inside a collection the filter starts at "All" every time and isn't remembered (D-043).
   const inCollection = base.collection != null;
   const [collectionFilter, setCollectionFilter] = useState<Filter>("");
   useEffect(() => setCollectionFilter(""), [viewKey]);
-  // A filter saved as "collections" (before D-094) reads as All.
-  const savedFilter = preferences.ownership[shared] ?? preferences.ownership[other] ?? "";
-  const remembered: Filter = inCollection ? collectionFilter : savedFilter === "collections" ? "" : savedFilter;
+  const remembered: Filter = inCollection ? collectionFilter : (preferences.ownership[shared] ?? preferences.ownership[other] ?? "");
   const filter: Filter = filters.some((option) => option.value === remembered) ? remembered : "";
   const ownership: Ownership | "" = filter;
   // The sort is remembered per view; a custom order belongs to its view too.
@@ -427,12 +434,19 @@ export function LibraryView({
   const kindFilter = !kinds ? "" : base.category === "books" ? preferences.booksKind : preferences.filmsKind;
   const setKind = (value: string) =>
     base.category === "books" ? update({ booksKind: value as typeof preferences.booksKind }) : update({ filmsKind: value as typeof preferences.filmsKind });
-  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: ownership || null, custom: sort === "custom" ? orderKey : null, kind: kindFilter || null, ...(everything ? { onlineLast: true } : {}) };
+  // Movies & Series' row holds both what an item is and where it plays (D-242).
+  const films = kinds === FILM_KINDS;
+  const filmPlace = films && FILM_PLACES.includes(kindFilter) ? (kindFilter as Ownership) : "";
+  const kind = filmPlace ? "" : kindFilter;
+  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: filmPlace || ownership || null, custom: sort === "custom" ? orderKey : null, kind: kind || null, ...(everything ? { onlineLast: true } : {}) };
   // The image viewer steps through what this view shows (D-033).
   photoContext.params = params;
   const { cache, total: itemTotal, error } = usePagedItems(params);
   // Collections show in their own tab, never mixed with the items (D-094).
   const onlyCollections = (mode === "collections" && !!collections) || !!sets;
+  // The Collections tab (Music's Playlists) has a size of its own; a collection opened is sized as
+  // its media (D-245).
+  const sizeKey = sizeKeyOf(base, sizeApart ?? onlyCollections);
   const level = useCollections(collections?.category ?? "", collections?.parent ?? null, onlyCollections && !sets);
   const leadCards = useMemo(
     () =>
@@ -455,12 +469,36 @@ export function LibraryView({
   const total = waiting ? null : leadCards.length + (onlyCollections ? 0 : (itemTotal ?? 0));
   // Music and Videos under All: the online items come last, below a line (D-183).
   const onlineLast = (withOnline || everything) && filter === "" && sort !== "custom" && !base.search && !finding && !onlyCollections;
-  const onlineCount = useQuery({
-    queryKey: ["online-count", params],
-    queryFn: () => api.query({ ...params, ownership: "online", offset: 0, limit: 1 }).then((r) => r.total),
-    enabled: onlineLast,
+  // Movies & Series under All, Movies or Series: the copies on your network, then the streaming
+  // services', each below a line (D-242).
+  const filmsLast = films && !filmPlace && sort !== "custom" && !base.search && !finding && !onlyCollections;
+  // How many go below each line, in one count for both (D-252).
+  const counts = useQuery({
+    queryKey: ["section-counts", params],
+    queryFn: () => api.sectionCounts(params),
+    enabled: onlineLast || filmsLast,
   });
-  const onlineFrom = onlineLast && itemTotal != null && onlineCount.data ? itemTotal - onlineCount.data : null;
+  const sections = useMemo((): ViewSection[] | null => {
+    if (itemTotal == null) return null;
+    if (onlineLast && counts.data?.online) {
+      const from = itemTotal - counts.data.online;
+      // What's on this computer has its line too, above it (D-247); the online media's says just
+      // Online, in Music and Videos as everywhere (D-248).
+      return from > 0 ? [{ from: 0, label: "Digital", icon: "digital" }, { from, label: "Online", icon: "online" }] : null;
+    }
+    if (filmsLast && counts.data) {
+      const { network, streaming } = counts.data;
+      const every: (ViewSection & { count: number })[] = [
+        { from: 0, count: itemTotal - streaming - network, label: "Digital", icon: "digital" },
+        { from: itemTotal - streaming - network, count: network, label: "Server", icon: "server" },
+        { from: itemTotal - streaming, count: streaming, label: "Online", icon: "online" },
+      ];
+      const parts = every.filter((part) => part.count > 0);
+      // Lines only where the view holds more than one part (D-247: the files' own too).
+      return parts.length > 1 ? parts.map(({ from, label, icon }) => ({ from, label, icon })) : null;
+    }
+    return null;
+  }, [itemTotal, onlineLast, filmsLast, counts.data]);
   // The tools beside the categories (Surprise me, Select, Play all) stay while the next category's
   // count arrives, instead of vanishing and coming back (D-183).
   if (total != null) lastToolTotal = total;
@@ -560,7 +598,7 @@ export function LibraryView({
               {layout !== "list" && layout !== "carousel" && (
                 <label className="arcade-size">
                   <span>Size</span>
-                  <CardSizeSlider value={cardSizeOf(preferences, sizeKeyOf(base))} onChange={(size) => update((current) => cardSizeChange(current, sizeKeyOf(base), size))} />
+                  <CardSizeSlider value={cardSizeOf(preferences, sizeKey)} onChange={(size) => update((current) => cardSizeChange(current, sizeKey, size))} />
                 </label>
               )}
               <label className="arcade-sort">
@@ -686,15 +724,15 @@ export function LibraryView({
         {total === 0 ? (
           <div style={{ padding: "8px 40px" }}>{empty}</div>
         ) : total != null && layout === "list" ? (
-          <ListView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} onlineFrom={onlineFrom} leadAspect={sets ? 1 : undefined} />
+          <ListView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "shelf" ? (
-          <ShelfView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} onlineFrom={onlineFrom} leadAspect={sets ? 1 : undefined} />
+          <ShelfView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "detailed" ? (
-          <DetailedView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} onlineFrom={onlineFrom} leadAspect={sets ? 1 : undefined} />
+          <DetailedView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "carousel" ? (
-          <CarouselView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} onlineFrom={onlineFrom} leadAspect={sets ? 1 : undefined} />
+          <CarouselView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
         ) : total != null ? (
-          <GridView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} onlineFrom={onlineFrom} leadAspect={sets ? 1 : undefined} />
+          <GridView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
         ) : null}
         </div>
         {arranging && orderKey && (

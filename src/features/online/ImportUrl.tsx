@@ -6,15 +6,7 @@ import { libraryChanged, useCategories } from "../../lib/queries";
 import { useOnlineQueue } from "../../lib/transfers";
 import { Dialog, Field, Switch } from "../../components/common";
 import { DownloadOptions, useDownloadQuality } from "./DownloadDialog";
-
-function clock(seconds: number | null): string {
-  if (!seconds || seconds <= 0) return "";
-  const s = Math.round(seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rest = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
-}
+import { duration } from "../../lib/format";
 
 /** What will happen to an entry: downloaded, saved online, already here, or not available. */
 function EntryStatus({ entry, download }: { entry: OnlineEntry; download: boolean }) {
@@ -275,7 +267,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
                   {entry.thumbnail ? <img src={entry.thumbnail} alt="" className="url-entry-thumb" referrerPolicy="no-referrer" loading="lazy" /> : <span className="url-entry-thumb" />}
                   <span className="url-entry-text">
                     <strong>{entry.title}</strong>
-                    <span className="muted">{[entry.creator, clock(entry.durationSec)].filter(Boolean).join(" · ")}</span>
+                    <span className="muted">{[entry.creator, duration((entry.durationSec ?? 0) * 1000)].filter(Boolean).join(" · ")}</span>
                     {entry.reason && <span className="hint">{entry.reason}</span>}
                   </span>
                   <EntryStatus entry={entry} download={download} />

@@ -1,31 +1,22 @@
-import { useSyncExternalStore } from "react";
 import { api, errorText } from "./api";
+import { createStore, useStore } from "./store";
 
 /**
  * Copy (D-221): an item's file on the clipboard, as File Explorer copies it, to paste in a chat, a
  * mail or a folder; a short note says it's there.
  */
 
-let note: { text: string; ok: boolean } | null = null;
+type Note = { text: string; ok: boolean } | null;
+const note = createStore<Note>(null);
 let timer = 0;
-const listeners = new Set<() => void>();
 
-function show(next: typeof note) {
-  note = next;
+function show(next: Note) {
   window.clearTimeout(timer);
   if (next) timer = window.setTimeout(() => show(null), 3500);
-  listeners.forEach((listener) => listener());
+  note.set(next);
 }
 
-export function useCopyNote() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => note,
-  );
-}
+export const useCopyNote = () => useStore(note);
 
 /** Which items have a file to copy: a picture, a video or a song kept on this computer. */
 export const copyable = (item: { handler: string; online?: boolean; missing?: boolean }) => ["image", "video", "audio"].includes(item.handler) && !item.online && !item.missing;

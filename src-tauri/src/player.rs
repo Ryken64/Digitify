@@ -62,13 +62,9 @@ struct Session {
     commands: mpsc::UnboundedSender<String>,
 }
 
-/// Starts mpv on `path` under the WebView, `start` seconds in, at `volume` (0–100). Subtitles next
-/// to the video whose names contain its name load with it.
-pub async fn start(app: &AppHandle, window: &WebviewWindow, state: &PlayerState, path: &Path, start: f64, volume: f64) -> AppResult<()> {
-    start_with(app, window, state, &path.to_string_lossy(), start, volume, &[]).await
-}
-
-/// Like `start`, for any source mpv can open (a disc title's EDL) with extra options.
+/// Starts mpv on `source` under the WebView, `start` seconds in, at `volume` (0–100): a file (its
+/// subtitles next to it, whose names contain its name, load with it), a network copy's address
+/// (D-241), or a disc title's EDL, with extra options.
 pub async fn start_with(
     app: &AppHandle,
     window: &WebviewWindow,
@@ -324,7 +320,7 @@ pub(crate) async fn forward(reader: impl AsyncRead + Unpin, app: AppHandle, even
         };
         if message["event"] == "property-change" && message["name"] == "time-pos" {
             if let Some(time) = message["data"].as_f64() {
-                let due = last_time.map_or(true, |(at, last)| at.elapsed() >= TIME_EVERY || (time - last).abs() > 1.0);
+                let due = last_time.is_none_or(|(at, last)| at.elapsed() >= TIME_EVERY || (time - last).abs() > 1.0);
                 if due {
                     held = None;
                     last_time = Some((Instant::now(), time));

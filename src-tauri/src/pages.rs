@@ -19,9 +19,10 @@ use tauri::{AppHandle, Manager, State};
 use crate::error::{AppError, AppResult};
 use crate::library::{blocking, with_library};
 use crate::chapters::{self, Chapter};
+use crate::files::IMAGE_EXTENSIONS;
 use crate::{archives, ebooks, pdf, AppState, Library};
+use crate::db::now;
 
-const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 const BOOKS_KEPT: usize = 4;
 const RENDERED_BYTES: usize = 128 * 1024 * 1024;
 
@@ -52,12 +53,15 @@ pub struct Page {
     pub mime: &'static str,
 }
 
+/// A page drawn: its book's signature, its number and the width it's drawn at.
+type PageKey = (u64, usize, u32);
+
 /// Open books and recently served pages, shared by the commands and the media protocol.
 #[derive(Default)]
 pub struct PageEngine {
     books: Mutex<VecDeque<Arc<Book>>>,
     /// Recently served pages by (book signature, page, width), newest first.
-    rendered: Mutex<VecDeque<((u64, usize, u32), Arc<Page>)>>,
+    rendered: Mutex<VecDeque<(PageKey, Arc<Page>)>>,
 }
 
 fn extension(path: &Path) -> String {
@@ -337,7 +341,7 @@ fn open_book(library: &Library, engine: &PageEngine, id: i64) -> AppResult<Opene
         book.chapters = chapters::for_item(library, id, &detected)?;
     }
     library.db.with(|conn| {
-        conn.execute("UPDATE items SET last_opened_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [id])?;
+        conn.execute(concat!("UPDATE items SET last_opened_at = ", now!(), " WHERE id = ?1"), [id])?;
         Ok(())
     })?;
     Ok(opened)
@@ -351,10 +355,10 @@ pub async fn progress_save(state: State<'_, AppState>, id: i64, page: usize, pag
     with_library(&state, move |library| {
         library.db.with(|conn| {
             conn.execute(
-                "INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
-                 VALUES (?1, 0, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) \
+                concat!("INSERT INTO progress (item_id, part_id, locator, fraction, completed, updated_at) \
+                 VALUES (?1, 0, ?2, ?3, ?4, ", now!(), ") \
                  ON CONFLICT(item_id, part_id) DO UPDATE SET locator = excluded.locator, fraction = excluded.fraction, \
-                 completed = excluded.completed, updated_at = excluded.updated_at",
+                 completed = excluded.completed, updated_at = excluded.updated_at"),
                 params![id, serde_json::json!({ "page": page }).to_string(), (page + 1) as f64 / pages as f64, page + 1 >= pages],
             )?;
             Ok(())

@@ -6,6 +6,7 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { BookmarkCheck, ChartColumn, Check, Download, Gamepad2, Image as ImageIcon, LibraryBig, MonitorSmartphone, Music, Power, Search, ShieldCheck, Wrench, X, type LucideProps, Film } from "lucide-react";
 import { api, errorText, type AppUpdate } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
+import { date } from "../../lib/format";
 import { notesSince, RELEASE_NOTES, type ReleaseNote } from "../../lib/releaseNotes";
 import { Logo } from "../../components/common";
 import { useDashboard } from "../../lib/queries";
@@ -71,7 +72,6 @@ const ICONS: Record<string, ComponentType<LucideProps>> = {
   film: Film,
 };
 
-const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
 /** Asks for a newer version from anywhere (Settings › About › Check now); the popup answers. */
 export const checkForUpdate = () => window.dispatchEvent(new Event("digitify:check-update"));
@@ -303,7 +303,7 @@ export function WhatsNew() {
             <div>
               <RadixDialog.Title className="whats-new-title">What's new in Digitify</RadixDialog.Title>
               <span className="whats-new-version">
-                Version {notes[0].version} · {longDate(notes[0].date)}
+                Version {notes[0].version} · {date(notes[0].date, "long")}
               </span>
             </div>
             <RadixDialog.Close className="icon-btn whats-new-close" aria-label="Close">
@@ -315,7 +315,7 @@ export function WhatsNew() {
               <section key={note.version} className="whats-new-release">
                 {i > 0 && (
                   <h3 className="whats-new-older">
-                    Version {note.version} · {longDate(note.date)}
+                    Version {note.version} · {date(note.date, "long")}
                   </h3>
                 )}
                 {note.added.length > 0 && (

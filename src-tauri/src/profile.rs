@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{ipc::Request, AppHandle, State};
 
 use crate::error::{AppError, AppResult};
+use crate::tools::percent_decode;
 use crate::AppState;
 
 /// The pictures are kept whole (D-150), no bigger than this, and framed by their view.
@@ -216,7 +217,8 @@ pub fn profile_clear_image(app: AppHandle, kind: String) -> AppResult<()> {
 /// chose (the `path` header, from the save dialog).
 #[tauri::command]
 pub fn profile_save_png(request: Request<'_>) -> AppResult<()> {
-    let path = request.headers().get("path").and_then(|v| v.to_str().ok()).map(|p| percent_decode(p)).ok_or_else(|| AppError::msg("Choose where to save the picture."))?;
+    // Headers carry the path percent-encoded (it may hold any character).
+    let path = request.headers().get("path").and_then(|v| v.to_str().ok()).map(percent_decode).ok_or_else(|| AppError::msg("Choose where to save the picture."))?;
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(AppError::msg("The picture didn't arrive."));
     };
@@ -229,25 +231,6 @@ pub fn profile_save_png(request: Request<'_>) -> AppResult<()> {
     }
     std::fs::write(path, bytes)?;
     Ok(())
-}
-
-/// Headers carry the path percent-encoded (it may hold any character).
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[cfg(test)]

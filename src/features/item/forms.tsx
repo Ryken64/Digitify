@@ -10,7 +10,7 @@ import { ItemAppearance } from "./ItemAppearance";
 import { isSeries } from "./WatchPanels";
 
 /** Disc formats a film or series in Movies & Series can come from (D-029). */
-export const DISC_FORMATS: [string, string][] = [
+const DISC_FORMATS: [string, string][] = [
   ["", "None"],
   ["dvd", "DVD"],
   ["bluray", "Blu-ray"],
@@ -251,7 +251,8 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
   );
 }
 
-export function RemoveItemDialog({ item, open, onOpenChange }: { item: ItemDetail; open: boolean; onOpenChange: (open: boolean) => void }) {
+/** Removing an item, from its page (then back to its category) or its ⋯ (`stay`: where it was, D-250). */
+export function RemoveItemDialog({ item, open, onOpenChange, stay = false }: { item: ItemDetail; open: boolean; onOpenChange: (open: boolean) => void; stay?: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [trash, setTrash] = useState(false);
@@ -275,7 +276,7 @@ export function RemoveItemDialog({ item, open, onOpenChange }: { item: ItemDetai
       }
       onOpenChange(false);
       libraryChanged(queryClient);
-      void navigate({ to: "/library/$scope", params: { scope: item.category } });
+      if (!stay) void navigate({ to: "/library/$scope", params: { scope: item.category } });
     } catch (reason) {
       setError(errorText(reason));
     }

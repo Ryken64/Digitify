@@ -1,4 +1,4 @@
-export const FORMAT_LABELS: Record<string, string> = {
+const FORMAT_LABELS: Record<string, string> = {
   epub: "EPUB",
   pdf: "PDF",
   mobi: "MOBI",
@@ -74,14 +74,29 @@ export const ROLE_LABELS: Record<string, string> = {
   creator: "Creator",
 };
 
+/**
+ * A picture file to choose (a cover, an icon, a background, a profile picture, a book's pages): the
+ * kinds the core reads, TIF too (D-252), in every file dialog alike.
+ */
+export const PICTURE_FILES = { name: "Pictures", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"] };
+
+/**
+ * A place in what's playing, as "m:ss", or "h:mm:ss" from an hour (D-252): every player, Now playing
+ * and the seek bars read the same. Blank when unknown.
+ */
+export function clock(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return "";
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rest = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
+}
+
+/** A length in milliseconds, as a clock (to the nearest second); blank when unknown or none. */
 export function duration(ms: number | null | undefined): string {
   if (!ms || ms <= 0) return "";
-  const total = Math.round(ms / 1000);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  return `${m}:${String(s).padStart(2, "0")}`;
+  return clock(Math.round(ms / 1000));
 }
 
 export function longDuration(seconds: number | null | undefined): string {
@@ -103,14 +118,15 @@ export function bytes(size: number | null | undefined): string {
   return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
-export function date(iso: string | null | undefined): string {
+/** A day as the system writes it: "Dec 8, 2026", or with `month` "long" "December 8, 2026"; blank when unknown. */
+export function date(iso: string | null | undefined, month: "short" | "long" = "short"): string {
   if (!iso) return "";
   // Date-only values ("2024-05-01") are calendar dates, not UTC midnight.
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   const parsed = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(iso);
   return Number.isNaN(parsed.getTime())
     ? iso
-    : parsed.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    : parsed.toLocaleDateString(undefined, { year: "numeric", month, day: "numeric" });
 }
 
 /** Local date and time from `YYYY-MM-DDTHH:MM:SS` (no time zone). */

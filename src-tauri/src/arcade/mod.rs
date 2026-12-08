@@ -47,8 +47,12 @@ pub use detect::Emulator;
 use detect::{Found, Program};
 use games::Platform;
 use stores::Store;
+use crate::db::now;
 
 /// The game being played, if any (one at a time).
+/// A cover found for a game, to choose from (D-118): where it came from, and the picture.
+type FoundCover = (String, Vec<u8>);
+
 #[derive(Default)]
 pub struct ArcadeState {
     running: Mutex<Option<Running>>,
@@ -56,7 +60,7 @@ pub struct ArcadeState {
     /// watch for games started elsewhere (D-083) leaves it to that launch.
     starting: Mutex<Option<i64>>,
     /// The covers found for a game to choose from (D-118), by its id, until one is chosen.
-    choices: Mutex<HashMap<i64, Vec<(String, Vec<u8>)>>>,
+    choices: Mutex<HashMap<i64, Vec<FoundCover>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -188,9 +192,12 @@ fn custom_folders(library: &Library, emulator: Emulator) -> AppResult<Option<Vec
     })
 }
 
-/// Each emulator: what was found, whether it was pointed at by hand, and whether its folders are
-/// Arcade's own.
-fn found_emulators(library: &Library) -> AppResult<Vec<(Emulator, Option<Found>, bool, bool)>> {
+/// An emulator, what was found of it, whether it was pointed at by hand, and whether its folders
+/// are Arcade's own.
+type FoundEmulator = (Emulator, Option<Found>, bool, bool);
+
+/// Each emulator, as `FoundEmulator`.
+fn found_emulators(library: &Library) -> AppResult<Vec<FoundEmulator>> {
     let picked = picked_paths(library)?;
     let ignored = ignored_emulators(library)?;
     Emulator::ALL
@@ -569,6 +576,8 @@ fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: boo
     let parts: HashSet<PathBuf> = files.iter().flat_map(|(file, _)| games::parts_of(file)).collect();
     files.retain(|(file, _)| !parts.contains(file));
 
+    // What showed before, to say in History what this scan changed (D-246).
+    let shown_before = library.db.with(|conn| Ok(shown_games(conn)?))?;
     // Each game's path, id and size, and whether it came from RetroArch's playlists.
     let known: HashMap<String, (i64, Option<i64>, bool)> = library.db.with(|conn| {
         let rows = conn
@@ -686,10 +695,56 @@ fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: boo
         Ok(rows)
     })?;
     let covers_queued = find_covers(app, library, &bare, &local_art(&emulators), download_covers, Some(store_art), steam_covers)?;
+    if let Err(e) = library.db.with(|conn| Ok(record_scan(conn, &shown_before)?)) {
+        log::warn!("couldn't keep Arcade's scan in the history: {e}");
+    }
+    let _ = app.emit("import-history", ());
     let _ = app.emit("arcade-changed", ());
     let found = files.len() + retro_games + store_games;
     log::info!("arcade scan: {found} games found ({store_games} from stores), {added} new, {missing} missing, {covers_queued} covers to fetch");
     Ok(ScanReport { found, added, missing, covers_queued })
+}
+
+/// The view a game shows in, by name (History, D-246): its store's (Minecraft's under Xbox, D-236),
+/// its console's, or Other PC's.
+pub(crate) fn view_name(store: Option<&str>, platform: &str) -> String {
+    match store.and_then(Store::parse) {
+        Some(Store::Minecraft) => "Xbox".into(),
+        Some(store) => store.name().into(),
+        None => Platform::parse(platform).map(|p| p.name().to_string()).unwrap_or_else(|| "Other PC".into()),
+    }
+}
+
+/// Every game's id, title, view, and whether it shows (not missing nor hidden), for History (D-246).
+fn shown_games(conn: &rusqlite::Connection) -> rusqlite::Result<HashMap<i64, (String, String, bool)>> {
+    conn.prepare("SELECT id, title, store, platform, missing = 0 AND hidden = 0 FROM arcade_games")?
+        .query_map([], |row| {
+            let store: Option<String> = row.get(2)?;
+            let platform: String = row.get(3)?;
+            Ok((row.get(0)?, (row.get(1)?, view_name(store.as_deref(), &platform), row.get(4)?)))
+        })?
+        .collect()
+}
+
+/// What a scan changed, into History (D-246): games that show now and didn't, and those that
+/// showed and don't (uninstalled, or their files gone).
+fn record_scan(conn: &rusqlite::Connection, before: &HashMap<i64, (String, String, bool)>) -> rusqlite::Result<()> {
+    let after = shown_games(conn)?;
+    let mut came: Vec<(i64, String, String)> = Vec::new();
+    let mut went: Vec<(i64, String, String)> = Vec::new();
+    for (id, (title, view, shown)) in &after {
+        let was = before.get(id).is_some_and(|(_, _, s)| *s);
+        if *shown && !was {
+            came.push((*id, title.clone(), view.clone()));
+        } else if !*shown && was {
+            went.push((*id, title.clone(), view.clone()));
+        }
+    }
+    came.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+    went.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+    crate::history::record_games(conn, &came, false, "found");
+    crate::history::record_games(conn, &went, true, "gone");
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -842,7 +897,7 @@ pub async fn arcade_set_completed(state: State<'_, AppState>, ids: Vec<i64>, com
             let tx = conn.transaction()?;
             for id in &ids {
                 if completed {
-                    tx.execute("UPDATE arcade_games SET completed_at = coalesce(completed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) WHERE id = ?1", [id])?;
+                    tx.execute(concat!("UPDATE arcade_games SET completed_at = coalesce(completed_at, ", now!(), ") WHERE id = ?1"), [id])?;
                 } else {
                     tx.execute("UPDATE arcade_games SET completed_at = NULL WHERE id = ?1", [id])?;
                 }
@@ -969,8 +1024,12 @@ pub async fn arcade_add_program(app: AppHandle, state: State<'_, AppState>, path
                  ON CONFLICT(path) DO UPDATE SET missing = 0, hidden = 0, launch = excluded.launch, install_dir = excluded.install_dir",
                 params![key, title, sort_key(&title), format!("exe:{key}"), dir],
             )?;
-            Ok(conn.query_row("SELECT id FROM arcade_games WHERE path = ?1", [&key], |row| row.get::<_, i64>(0))?)
+            let id = conn.query_row("SELECT id FROM arcade_games WHERE path = ?1", [&key], |row| row.get::<_, i64>(0))?;
+            // In History (D-246), as a game added by hand.
+            crate::history::record_games(conn, &[(id, title.clone(), "Other PC".to_string())], false, "program");
+            Ok(id)
         })?;
+        let _ = app.emit("import-history", ());
         find_covers(&app, &library, &[id], &LocalArt::default(), download_covers, Some(StoreArt::new()), steam_covers.unwrap_or(false))?;
         let _ = app.emit("arcade-changed", ());
         Ok(id)
@@ -998,16 +1057,27 @@ fn program_title(program: &Path) -> String {
 /// Takes a game off Arcade's list (its file stays where it is). A later scan finds it again if it
 /// is still in a game folder.
 #[tauri::command]
-pub async fn arcade_forget(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+pub async fn arcade_forget(app: AppHandle, state: State<'_, AppState>, id: i64) -> AppResult<()> {
     with_library(&state, move |library| {
         library.db.with(|conn| {
+            forgotten(conn, &[id])?;
             // A store game is still installed: it's hidden, so the next search doesn't bring it back.
             conn.execute("UPDATE arcade_games SET hidden = 1 WHERE id = ?1 AND store IS NOT NULL", [id])?;
             conn.execute("DELETE FROM arcade_games WHERE id = ?1 AND store IS NULL", [id])?;
             Ok(())
-        })
+        })?;
+        let _ = app.emit("import-history", ());
+        Ok(())
     })
     .await
+}
+
+/// Games taken off Arcade by hand, into History (D-246), before they go.
+fn forgotten(conn: &rusqlite::Connection, ids: &[i64]) -> rusqlite::Result<()> {
+    let shown = shown_games(conn)?;
+    let games: Vec<(i64, String, String)> = ids.iter().filter_map(|id| shown.get(id).filter(|(_, _, s)| *s).map(|(t, v, _)| (*id, t.clone(), v.clone()))).collect();
+    crate::history::record_games(conn, &games, true, "forgot");
+    Ok(())
 }
 
 /// Favorites for several games at once.
@@ -1028,10 +1098,11 @@ pub async fn arcade_set_favorite_many(state: State<'_, AppState>, ids: Vec<i64>,
 
 /// Takes several games off Arcade's list; their files stay where they are.
 #[tauri::command]
-pub async fn arcade_forget_many(state: State<'_, AppState>, ids: Vec<i64>) -> AppResult<usize> {
+pub async fn arcade_forget_many(app: AppHandle, state: State<'_, AppState>, ids: Vec<i64>) -> AppResult<usize> {
     with_library(&state, move |library| {
-        library.db.with(|conn| {
+        let removed = library.db.with(|conn| {
             let tx = conn.transaction()?;
+            forgotten(&tx, &ids)?;
             let mut removed = 0;
             for id in &ids {
                 removed += tx.execute("UPDATE arcade_games SET hidden = 1 WHERE id = ?1 AND store IS NOT NULL", [id])?;
@@ -1039,7 +1110,9 @@ pub async fn arcade_forget_many(state: State<'_, AppState>, ids: Vec<i64>) -> Ap
             }
             tx.commit()?;
             Ok(removed)
-        })
+        })?;
+        let _ = app.emit("import-history", ());
+        Ok(removed)
     })
     .await
 }

@@ -7,9 +7,9 @@ import { coverShapeOf, SHAPE_ASPECT, usePreferences } from "../../lib/preference
 import { libraryChanged } from "../../lib/queries";
 import { Cover, coverViewOf } from "../../components/common";
 import { CoverAdjustDialog } from "../../components/CoverAdjust";
+import { PICTURE_FILES } from "../../lib/format";
 
 const COVER_COLORS = ["#1592d0", "#3fae49", "#f2a516", "#ef5f4f", "#d94f8c", "#8a63d2", "#2b3442", "#c9ced6"];
-const IMAGES = ["jpg", "jpeg", "png", "webp", "gif", "bmp"];
 
 /**
  * How an item looks, in Edit details (D-175): its artwork, its cover's shape (music square or a CD,
@@ -36,7 +36,7 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
     }
   };
   const pick = async (title: string) => {
-    const path = await open({ multiple: false, title, filters: [{ name: "Images", extensions: IMAGES }] });
+    const path = await open({ multiple: false, title, filters: [PICTURE_FILES] });
     return typeof path === "string" ? path : null;
   };
   // One that matches the default isn't stored.

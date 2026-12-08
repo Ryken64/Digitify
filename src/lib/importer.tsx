@@ -11,7 +11,7 @@ import { useCategories } from "./queries";
  * what it holds. `nowhere`: no category is open; `checking`: being looked at; `refused`: some of
  * them it doesn't hold (`refused` names them); `ok`: all of them can go in.
  */
-export interface DropState {
+interface DropState {
   state: "nowhere" | "checking" | "ok" | "refused";
   category: Category | null;
   refused: string[];

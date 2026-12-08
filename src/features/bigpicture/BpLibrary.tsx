@@ -108,7 +108,7 @@ export function LibraryScreen({ scope }: { scope: string }) {
  * Library's collections in Big Picture (D-149): every category's (Music has playlists instead) as
  * big cards; one opens its items, Back returns to the cards.
  */
-export function LibraryCollectionsBP({ open }: { open: number | null }) {
+function LibraryCollectionsBP({ open }: { open: number | null }) {
   const navigate = useNavigate();
   const categories = useCategories();
   const { preferences } = usePreferences();

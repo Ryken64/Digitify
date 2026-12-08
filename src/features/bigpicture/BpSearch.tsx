@@ -9,10 +9,10 @@ import { matchingGames } from "../arcade/shared";
 import { Tile } from "./BpTiles";
 import { useOpenGame } from "./BpHome";
 
-export const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-.,"];
+const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-.,"];
 
 /** The on-screen keyboard: every key is selectable with the controller (X deletes, Y types a space). */
-export function OnScreenKeyboard({ onChange }: { onChange: (change: (value: string) => string) => void }) {
+function OnScreenKeyboard({ onChange }: { onChange: (change: (value: string) => string) => void }) {
   const [shift, setShift] = useState(false);
   usePad((action) => {
     if (action === "x") {

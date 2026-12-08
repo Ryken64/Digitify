@@ -95,7 +95,7 @@ const XBOX_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", 
 const PS_NAMES = ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Up", "Down", "Left", "Right", "PS"];
 
 /** The names printed on the controller: the one in use, or the ones chosen in Settings › Controller. */
-export function glyphKind(s: ControllerSettings = settings): "xbox" | "playstation" | "other" | null {
+function glyphKind(s: ControllerSettings = settings): "xbox" | "playstation" | "other" | null {
   return s.glyphs === "auto" ? controllerKind() : s.glyphs;
 }
 

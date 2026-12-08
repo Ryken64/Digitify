@@ -2,6 +2,7 @@
 //! its session and play time, games started elsewhere, and watching the stores' installs.
 
 use super::*;
+use crate::db::now;
 
 
 /// What Digitify does while a game runs (D-041).
@@ -155,8 +156,8 @@ fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, res
     if seconds >= 5 {
         let _ = library.db.with(|conn| {
             conn.execute(
-                "UPDATE arcade_games SET play_seconds = play_seconds + ?2, play_count = play_count + 1, \
-                 last_played_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE arcade_games SET play_seconds = play_seconds + ?2, play_count = play_count + 1, \
+                 last_played_at = ", now!(), " WHERE id = ?1"),
                 params![id, seconds],
             )?;
             // Home's statistics (D-041).

@@ -3,7 +3,7 @@
 
 type Rgb = [number, number, number];
 
-export function parseHex(hex: string): Rgb | null {
+function parseHex(hex: string): Rgb | null {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) return null;
   const value = parseInt(match[1], 16);
@@ -49,7 +49,7 @@ const LIGHT_BG: Rgb = [237, 241, 245];
 const WHITE: Rgb = [255, 255, 255];
 const DARK_INK = "#062030";
 
-export interface AccentVariables {
+interface AccentVariables {
   /** Fill for primary buttons and switches, readable under `--accent-ink`. */
   "--accent": string;
   "--accent-ink": string;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
-import { BookOpen, ChevronLeft, ChevronRight, Cloud, Copy, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Trash, Eye, Heart } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Cloud, Copy, Download, ExternalLink, FolderOpen, HardDrive, Pause, Pencil, Play, Server, Trash, Eye, Heart } from "lucide-react";
 import { copyable, copyFiles } from "../../lib/copyFiles";
 import { photoContext, viewList } from "../../lib/routes";
 import { isTyping } from "../../lib/shortcuts";
@@ -12,7 +12,7 @@ import { bytes, date, duration, formatLabel, longDuration, ROLE_LABELS } from ".
 import { libraryChanged, useItem } from "../../lib/queries";
 import { ReviewPanel } from "../../components/Review";
 import { Cover } from "../../components/common";
-import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../components/SourceTag";
+import { FilmTag, FormatTag, SourceTag } from "../../components/SourceTag";
 import { CoverPreview } from "../../components/CoverPreview";
 import { coverShapeOf, SHAPE_ASPECT, usePreferences } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
@@ -20,7 +20,7 @@ import { HomePath } from "./HomePath";
 import { CollectionButton, PlaylistButton } from "../../components/ItemQuick";
 import { canRead } from "../reader/ReaderPage";
 import { ChaptersPanel, SeriesPanel } from "./SeriesPanels";
-import { canWatch, EpisodesPanel, ReadButton, WatchButton, WatchedButton } from "./WatchPanels";
+import { canWatch, EpisodesPanel, LinkChip, linkOf, NetworkPlay, ReadButton, StreamingPlay, WatchButton, WatchedButton } from "./WatchPanels";
 import { ArrangePagesDialog } from "../builder/BookBuilder";
 import { EditItemDialog, RemoveItemDialog } from "./forms";
 import { DownloadDialog } from "../online/DownloadDialog";
@@ -281,9 +281,11 @@ export function ItemPage() {
   // Imported from a link (D-028): online only, or downloaded and available offline.
   const source = item.online;
   const onlineOnly = !!source && !source.downloaded;
+  // A Movies & Series link (D-241): a streaming service's (opens in the browser) or a network copy (plays here).
+  const link = linkOf(item);
   const openOnline = () => void api.onlineOpen(item.id).catch((reason) => setError(errorText(reason)));
-  // An online item can be downloaded (D-133), except Spotify's songs (DRM) and whole playlists saved as one link.
-  const downloadable = onlineOnly && !!source && source.provider !== "spotify" && source.kind !== "playlist" && source.kind !== "album";
+  // An online item can be downloaded (D-133), except Spotify's songs (DRM), whole playlists saved as one link, and Movies & Series links.
+  const downloadable = onlineOnly && !link && !!source && source.provider !== "spotify" && source.kind !== "playlist" && source.kind !== "album";
   const file = item.versions.find((v) => v.kind === "digital" && v.files.length > 0);
 
   return (
@@ -298,13 +300,13 @@ export function ItemPage() {
       ) : (
         item.coverKey && <div className="hero-backdrop" style={{ backgroundImage: `url(${artworkUrl(item.coverKey)})` }} />
       )}
-        <div className="hero-cover" data-shape={shape} style={heroSize} {...sourceProps(onlineOnly && source?.provider !== "web" ? source?.service : null)}>
+        <div className="hero-cover" data-shape={shape} style={heroSize}>
           <Cover item={item} size="cover" />
           <CoverPreview item={item} />
-          <SourceTag service={onlineOnly && source?.provider !== "web" ? source?.service : null} online={onlineOnly} />
+          <SourceTag service={onlineOnly && source?.provider !== "web" ? source?.service : null} online={onlineOnly} link={link} />
           {/* Online, its service's tag stands where the format's would (D-185). */}
           {!onlineOnly && <FormatTag item={item} />}
-          <FilmTag item={{ category: item.category, kind: (item.metadata as Record<string, unknown>).kind as string | undefined }} />
+          <FilmTag item={{ category: item.category, kind: (item.metadata as Record<string, unknown>).kind as string | undefined, link, source: source?.service }} />
         </div>
         <div className="hero-body">
           <span className="eyebrow">
@@ -332,13 +334,20 @@ export function ItemPage() {
           {/* A downloaded copy is a file like any other (D-136): only online items say where they live. */}
           {source && onlineOnly && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              <span className="chip online-chip" title="Plays in its service's own player and needs an internet connection">
-                <Cloud size={12} /> {source.service} · Online, needs a connection
-              </span>
+              {link ? (
+                <LinkChip item={item} />
+              ) : (
+                <span className="chip online-chip" title="Plays in its service's own player and needs an internet connection">
+                  <Cloud size={12} /> {source.service} · Online, needs a connection
+                </span>
+              )}
             </div>
           )}
           <div className="hero-actions">
-            {onlineOnly && (
+            {link === "streaming" && <StreamingPlay item={item} />}
+            {link === "network" && <NetworkPlay item={item} />}
+            {link && <WatchedButton item={item} />}
+            {onlineOnly && !link && (
               <Link to="/online/$id" params={{ id: String(item.id) }} className="btn btn-primary">
                 <Play size={16} /> Play
               </Link>
@@ -382,13 +391,13 @@ export function ItemPage() {
             )}
             {readable && item.handler !== "image" && <ReadButton item={item} />}
             {/* Where it came from, after Play, online or downloaded alike (D-143). */}
-            {source && (
-              <button type="button" className="btn" onClick={openOnline}>
+            {source && link !== "streaming" && (
+              <button type="button" className="btn" onClick={openOnline} title={link === "network" ? "Its page on the server, in your browser" : undefined}>
                 <ExternalLink size={16} /> Open on {source.service}
               </button>
             )}
-            {/* Online media is never a favorite or in a playlist (D-185). */}
-            {!onlineOnly && (
+            {/* Online music is never a favorite or in a playlist (D-185); other online media is (D-247). */}
+            {!(item.handler === "audio" && onlineOnly) && (
             <button
               type="button"
               className="btn"
@@ -404,7 +413,7 @@ export function ItemPage() {
             {item.handler === "audio" ? (
               !onlineOnly && <PlaylistButton tracks={item.parts.filter((part) => part.kind === "track").map((part) => part.id)} />
             ) : (
-              !onlineOnly && <CollectionButton item={item} />
+              <CollectionButton item={item} />
             )}
             {/* Copy (D-221): its file on the clipboard, to paste in a chat or a folder. */}
             {copyable({ handler: item.handler, online: onlineOnly, missing: !item.versions.some((v) => v.files.some((f) => f.status === "ok")) }) && (
@@ -464,17 +473,23 @@ export function ItemPage() {
           {file && <FilePanel item={item} version={file} />}
           {onlineOnly && source && (
             <section className="panel">
-              <h2>Online</h2>
+              <h2>{link === "network" ? "On your network" : "Online"}</h2>
               <div className="copy">
                 <div className="copy-icon">
-                  <Cloud size={18} />
+                  {link === "network" ? <Server size={18} /> : <Cloud size={18} />}
                 </div>
                 <div className="copy-body">
                   <div className="copy-title">
                     {source.service}
-                    <span className="chip online-chip">Online</span>
+                    <span className="chip online-chip">{link === "network" ? "Network" : "Online"}</span>
                   </div>
-                  <div className="hint">Not available offline: it stays on {source.service} and plays in its own player.</div>
+                  <div className="hint">
+                    {link === "streaming"
+                      ? `It stays on ${source.service}: Play opens it in your browser, where you're signed in.`
+                      : link === "network"
+                        ? `A network copy: it stays on ${source.service} and plays here while ${source.service} is on and this computer is on its network.`
+                        : `Not available offline: it stays on ${source.service} and plays in its own player.`}
+                  </div>
                   <ul className="copy-files">
                     <li>
                       <span className="path" title={source.url}>

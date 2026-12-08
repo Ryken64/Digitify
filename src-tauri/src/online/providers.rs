@@ -15,6 +15,7 @@ use super::link::{self, Link, LinkKind, Provider};
 use super::ytdlp::{self, YtDlp};
 use super::{Entry, Preview};
 use crate::error::{AppError, AppResult};
+use crate::tools::percent_decode;
 
 /// The most entries listed for one playlist or album.
 const MAX_ENTRIES: usize = 500;
@@ -698,24 +699,6 @@ fn web(link: &Link) -> AppResult<Preview> {
     Ok(single(link, item, Vec::new()))
 }
 
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -728,6 +711,9 @@ mod tests {
         assert_eq!(iso_duration("nope"), None);
         assert_eq!(basic("Aladdin", "open sesame"), "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==");
         assert_eq!(percent_decode("Song%20One"), "Song One");
+        // A stray % or one before something that isn't hex stays; + and & stay too.
+        assert_eq!(percent_decode("100%_Tom&Jerry+%2"), "100%_Tom&Jerry+%2");
+        assert_eq!(percent_decode("%+5%aé"), "%+5%aé");
     }
 
     #[test]

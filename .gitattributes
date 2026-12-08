@@ -1,2 +1,3 @@
-# Shell scripts run on Linux; keep them LF on every checkout.
-*.sh text eol=lf
+# Every text file has LF line endings, in the repository and on every checkout, on Windows as on
+# Linux (shell scripts must, to run there); Git tells text from binary files by itself.
+* text=auto eol=lf

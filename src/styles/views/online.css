@@ -1,0 +1,350 @@
+/* ---------------------------------------------------------------- Import from URL (D-028) */
+
+.url-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.url-field.search-pill {
+  flex: 1;
+  max-width: none;
+}
+.url-preview {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 16px;
+}
+.url-thumb {
+  flex: 0 0 auto;
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--track);
+  box-shadow: var(--cover-shadow);
+}
+/* Movies & Series from a link (D-241): a poster stands up; its description keeps to a few lines. */
+.film-link-preview .url-thumb {
+  width: 96px;
+  aspect-ratio: 2 / 3;
+}
+.film-link-preview .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.film-link-about {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.film-link-episodes .url-entry-number {
+  min-width: 64px;
+}
+.url-preview-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.url-preview-text strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+.url-note {
+  margin: 8px 0 0;
+}
+.url-select {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+/* D-201: the whole playlist, up to 25 picked at a time. */
+.url-select-hint {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+}
+.url-entry-number {
+  flex: none;
+  min-width: 2.2em;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.url-entries {
+  display: grid;
+  gap: 2px;
+  /* Never squeezed by the options under it (D-146): the dialog scrolls instead. */
+  flex-shrink: 0;
+  max-height: min(42vh, 360px);
+  margin: 8px 0 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.url-entries label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.url-entries label:hover {
+  background: var(--hover, rgba(127, 127, 127, 0.08));
+}
+.url-entries li.off {
+  opacity: 0.6;
+}
+.url-entry-thumb {
+  flex: 0 0 auto;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--track);
+}
+.url-entry-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.url-entry-text strong,
+.url-entry-text .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.url-options {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.chip.online-chip {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+}
+
+.online-jobs {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.online-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+}
+.online-job-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.online-job-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-job-status {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-job.failed .online-job-status {
+  color: var(--warning);
+}
+.progress.thin {
+  height: 5px;
+}
+
+/* What a link menu takes (D-134): its sites, and what's online only. */
+.url-sites {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.url-sites p {
+  margin: 0;
+}
+.url-site-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.url-site-list .muted {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Downloads and imports' history (D-137), on its page (D-218). */
+.imports-history {
+  max-height: min(52vh, 460px);
+}
+.imports-when {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.online-job.cancelled .online-job-status {
+  color: var(--muted);
+}
+
+/* Movies & Series › From Videos (D-135). */
+.from-videos-search {
+  flex: none;
+  height: 44px;
+}
+.from-videos {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  max-height: min(34vh, 300px);
+  margin: 10px 0 12px;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.from-videos label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.from-videos label:hover,
+.from-videos label.on {
+  background: var(--hover, rgba(127, 127, 127, 0.08));
+}
+.from-videos-empty {
+  padding: 12px;
+}
+.from-videos-season {
+  max-width: 120px;
+}
+.from-videos-order {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  max-height: 200px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.from-videos-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.from-videos-order .muted {
+  width: 24px;
+  text-align: right;
+  font-weight: 800;
+}
+.from-videos-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The online player: the service's own player inside Digitify's page. */
+.online-page {
+  display: grid;
+  gap: 18px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.online-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.online-head h1 {
+  margin: 0 0 4px;
+}
+.online-stage {
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-cover);
+  background: #000;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35);
+}
+.online-stage.audio {
+  aspect-ratio: auto;
+  height: 400px;
+  background: transparent;
+}
+.online-stage iframe,
+.online-stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.online-stage audio {
+  width: 100%;
+  margin-top: 40px;
+}
+.online-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.online-actions .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Settings › Online services */
+.online-service {
+  align-items: flex-start;
+}
+.online-key-fields {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 360px;
+}
+.online-key-fields .input {
+  width: 100%;
+}

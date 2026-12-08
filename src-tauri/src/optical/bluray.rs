@@ -156,7 +156,7 @@ pub mod sample {
             if index == 0 {
                 stn.extend_from_slice(&[9, 1, 0x10, 0x11, 0, 0, 0, 0, 0, 0, 5, 0x1B, 0x61, 0, 0, 0]);
                 for (i, lang) in audio.iter().enumerate() {
-                    stn.extend_from_slice(&[9, 1, 0x11, 0x00 + i as u8, 0, 0, 0, 0, 0, 0, 5, 0x81, 0x31]);
+                    stn.extend_from_slice(&[9, 1, 0x11, i as u8, 0, 0, 0, 0, 0, 0, 5, 0x81, 0x31]);
                     stn.extend_from_slice(lang.as_bytes());
                 }
                 for (i, lang) in subtitles.iter().enumerate() {

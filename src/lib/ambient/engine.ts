@@ -21,7 +21,7 @@ export interface ChannelSpec {
   piece: PieceName;
 }
 
-export interface CustomTrack {
+interface CustomTrack {
   generation: number;
   id: number;
   title: string;
@@ -29,7 +29,7 @@ export interface CustomTrack {
   url: string;
 }
 
-export interface EngineState {
+interface EngineState {
   /** False while the WebView refuses to start audio before a click or key press. */
   unlocked: boolean;
   /** Music is running (it may still be muted). */
@@ -40,7 +40,7 @@ export interface EngineState {
   failed: boolean;
 }
 
-export interface EngineSettings {
+interface EngineSettings {
   play: boolean;
   /** 0–100. */
   volume: number;

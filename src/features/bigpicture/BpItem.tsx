@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { BookOpen, Star, Heart, Play, Eye, Circle, CircleCheck } from "lucide-react";
+import { BookOpen, Star, Heart, Play, Eye, Circle, CircleCheck, ExternalLink } from "lucide-react";
 import { viewList } from "../../lib/routes";
 import { api } from "../../lib/api";
 import { consoleOf, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
@@ -13,7 +13,7 @@ import { libraryChanged } from "../../lib/queries";
 import { Cover } from "../../components/common";
 import { EpisodeThumb, episodeCode, useEpisodeThumbs } from "../item/SeriesEpisodes";
 import { ProgressMark } from "../../components/MediaCard";
-import { isSeries } from "../item/WatchPanels";
+import { isSeries, linkOf } from "../item/WatchPanels";
 import { photoAspect, type ItemDetail } from "../../lib/api";
 
 /**
@@ -100,6 +100,8 @@ export function ItemScreen({ id }: { id: number }) {
   // A picture in its own proportions (D-178), as in its tile.
   const aspect = (data.handler === "image" ? photoAspect(data.metadata as Record<string, unknown>) : null) ?? look.aspect;
   const digital = data.versions.some((v) => v.kind === "digital");
+  // A Movies & Series link (D-241): a network copy plays here, a streaming one opens in the browser.
+  const link = linkOf(data);
   // Watched or read, by hand (D-178): films and series (not Videos, which keep no progress), books, comics and manga.
   const watchable = data.handler === "video" && data.category !== "videos";
   const readable = data.handler === "book" || data.handler === "comic";
@@ -133,7 +135,7 @@ export function ItemScreen({ id }: { id: number }) {
       <div className="bp-item-art" data-shape={shape} style={{ ["--a" as string]: aspect }}>
         <Cover item={data} size="cover" />
         <CoverPreview item={data} />
-        <FilmTag item={data} />
+        <FilmTag item={{ ...data, kind: (data.metadata as Record<string, unknown>).kind as string | undefined, link, source: data.online?.service }} />
         {!(data.online && !data.online.downloaded) && <FormatTag item={data} />}
       </div>
       <div className="bp-item-body">
@@ -152,7 +154,17 @@ export function ItemScreen({ id }: { id: number }) {
               <BookOpen size={26} /> {started ? `Continue · ${Math.round(progress * 100)}%` : finished ? "Read again" : "Read"}
             </button>
           )}
-          {data.online && !data.online.downloaded && (
+          {link === "network" && (
+            <button type="button" className="bp-button primary" data-bp-focus data-bp-autofocus onClick={() => void navigate({ to: "/watch/$id", params: { id: String(id) } })}>
+              <Play size={26} /> {started ? `Resume · ${Math.round(progress * 100)}%` : "Play"}
+            </button>
+          )}
+          {link === "streaming" && (
+            <button type="button" className="bp-button primary" data-bp-focus data-bp-autofocus onClick={() => void api.onlineOpen(id).catch(() => {})}>
+              <ExternalLink size={26} /> Play on {data.online?.service}
+            </button>
+          )}
+          {data.online && !data.online.downloaded && !link && (
             <button type="button" className="bp-button primary" data-bp-focus data-bp-autofocus onClick={() => void navigate({ to: "/bp", search: { screen: "online", id } })}>
               <Play size={26} /> Play online
             </button>
@@ -167,10 +179,13 @@ export function ItemScreen({ id }: { id: number }) {
               <Play size={26} /> {music.current?.id === ids[0] && !music.paused ? "Playing" : "Play"}
             </button>
           )}
-          <button type="button" className="bp-button" data-bp-focus aria-pressed={data.isFavorite} onClick={() => void favorite()}>
-            <Heart size={24} fill={data.isFavorite ? "currentColor" : "none"} /> {data.isFavorite ? "Favorite" : "Add to favorites"}
-          </button>
-          {digital && (watchable || readable) && (
+          {/* Online music is never a favorite (D-185, D-247). */}
+          {!(data.handler === "audio" && data.online && !data.online.downloaded) && (
+            <button type="button" className="bp-button" data-bp-focus aria-pressed={data.isFavorite} onClick={() => void favorite()}>
+              <Heart size={24} fill={data.isFavorite ? "currentColor" : "none"} /> {data.isFavorite ? "Favorite" : "Add to favorites"}
+            </button>
+          )}
+          {(digital || link) && (watchable || readable) && (
             <button type="button" className="bp-button" data-bp-focus aria-pressed={finished} onClick={() => void markFinished()}>
               {finished ? <CircleCheck size={24} /> : <Circle size={24} />}{" "}
               {finished ? (readable ? "Read" : "Watched") : readable ? "Mark as read" : isSeries(data) ? "Mark all watched" : "Mark as watched"}
@@ -184,7 +199,7 @@ export function ItemScreen({ id }: { id: number }) {
 }
 
 /** A series' episodes in Big Picture (D-175), by season, each with its picture: pick one to play it. */
-export function BpEpisodes({ item }: { item: ItemDetail }) {
+function BpEpisodes({ item }: { item: ItemDetail }) {
   const navigate = useNavigate();
   const episodes = useQuery({ queryKey: ["episodes", item.id], queryFn: () => api.episodesList(item.id) });
   useEpisodeThumbs(item.id, true);

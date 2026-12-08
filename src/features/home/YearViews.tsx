@@ -6,7 +6,7 @@ import { BackButton } from "../../components/BackButton";
 import { Dialog as RadixDialog } from "radix-ui";
 import { Award, CalendarDays, ChevronLeft, ChevronRight, X, CalendarHeart } from "lucide-react";
 import { api, type Achievement } from "../../lib/api";
-import { plural } from "../../lib/format";
+import { date, plural } from "../../lib/format";
 import { timeLabel } from "./Stats";
 
 const longDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -168,7 +168,6 @@ export function AchievementsSummary({ bigPicture = false }: { bigPicture?: boole
   );
 }
 
-const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
 /**
  * `/achievements` (D-093): every achievement on a screen of its own. Each family with its levels
@@ -227,10 +226,10 @@ export function AchievementsList() {
             )}
             <ol className="achievement-levels">
               {levels.map((level, n) => (
-                <li key={level.key} className={level.unlockedAt ? "on" : undefined} title={level.unlockedAt ? `Reached ${longDate(level.unlockedAt)}` : `${level.progress.toLocaleString()} of ${level.goal.toLocaleString()}`}>
+                <li key={level.key} className={level.unlockedAt ? "on" : undefined} title={level.unlockedAt ? `Reached ${date(level.unlockedAt, "long")}` : `${level.progress.toLocaleString()} of ${level.goal.toLocaleString()}`}>
                   <span className="achievement-level-medal">{["I", "II", "III", "IV", "V"][n] ?? n + 1}</span>
                   <strong>{level.description}</strong>
-                  <span>{level.unlockedAt ? longDate(level.unlockedAt) : "Not yet"}</span>
+                  <span>{level.unlockedAt ? date(level.unlockedAt, "long") : "Not yet"}</span>
                 </li>
               ))}
             </ol>

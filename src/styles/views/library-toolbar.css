@@ -1,0 +1,361 @@
+/* ---------------------------------------------------------------- Home: compact sections and games (D-041) */
+
+/* Library sections: low cards, more to a row. */
+.tiles {
+  --tile-gap: 14px;
+  gap: 14px;
+  margin-top: 20px;
+}
+.tile {
+  gap: 6px;
+  padding: 7px 7px 9px;
+  border-radius: 20px;
+}
+.tile-screen {
+  aspect-ratio: 2.6 / 1;
+  border-radius: 14px;
+}
+.tile-screen .tile-cover {
+  border-radius: 5px;
+}
+.tile-label {
+  padding: 0 4px;
+}
+.tile-label strong {
+  font-size: 15px;
+}
+.tile-label .count {
+  font-size: 12px;
+}
+.tile-label svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Games in Home's rows: each as wide as its cover at the row's height. */
+.row-scroller.home-games {
+  align-items: flex-end;
+  gap: 20px;
+}
+.home-game {
+  flex: 0 0 auto;
+}
+.home-game .arcade-tile-art {
+  color: inherit;
+}
+.home-game-note {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.home-game-note.error {
+  color: var(--danger, #d93f3f);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- Library like Arcade (D-041) */
+
+/* Each view's own title, under Library's header (D-042): a step smaller. */
+.library-view .page-header {
+  align-items: center;
+}
+.library-view .page-header h1 {
+  font-size: 30px;
+}
+.library-view .title-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+/* The toolbar: views, filters, find, Select, Size, then Sort on the right, as in Arcade. */
+.toolbar.arcade-toolbar {
+  margin: 6px 0 20px;
+}
+.view-find {
+  max-width: 280px;
+}
+
+/* Arcade's games pop in like the library's items. */
+.arcade-grid.entering > .arcade-tile {
+  animation: pop-in 420ms var(--spring) both;
+  animation-delay: calc(min(var(--i, 0), 24) * 28ms);
+}
+
+/* ---------------------------------------------------------------- D-042: Library's header, slimmer featured cards */
+
+/* Library's logo: Arcade's shape in the accent's colors. */
+.library-logo {
+  background: linear-gradient(145deg, var(--accent-bright) 0%, var(--accent) 100%);
+}
+/* The sections as a segmented control, the same size as Arcade's view buttons; it scrolls
+   sideways when there are more than fit. */
+.segmented.category-strip {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 6px 0 18px;
+  padding: 4px;
+  scrollbar-width: none;
+}
+.segmented.category-strip::-webkit-scrollbar {
+  display: none;
+}
+.segmented.category-strip .strip-pill {
+  flex: 0 0 auto;
+  gap: 6px;
+  height: auto;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+.segmented.category-strip .strip-pill:hover {
+  color: var(--text);
+  box-shadow: none;
+}
+.segmented.category-strip .strip-pill[data-status="active"] {
+  border-color: var(--line);
+  background: var(--gloss);
+  color: var(--accent-text);
+  box-shadow: var(--raise-sm);
+}
+/* How many each holds, in a little box of its own so it isn't read as part of the name (D-145). */
+.segmented.category-strip .strip-pill .count,
+.arcade-toolbar .segmented .count,
+.segmented.search-shown .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 1;
+}
+.segmented.category-strip .strip-pill[data-status="active"] .count,
+.arcade-toolbar .segmented [aria-pressed="true"] .count,
+.segmented.search-shown [aria-pressed="true"] .count {
+  background: color-mix(in srgb, var(--accent-bright) 18%, transparent);
+  color: var(--accent-text);
+}
+
+/* "(Library)" or "(Arcade)" after a Home section's name. */
+.section-source {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Featured today and Game of the day: slim cards. */
+.featured-card {
+  min-height: 0;
+  gap: 22px;
+  padding: 16px 22px;
+  border-radius: 24px;
+}
+.featured-cover {
+  height: 150px;
+}
+.featured-body {
+  gap: 4px;
+}
+.featured-title {
+  font-size: 24px;
+}
+.featured-sub,
+.featured-facts {
+  font-size: 13.5px;
+}
+.featured-description {
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* The blurred backdrop fills the slimmer card whatever the art's shape (a photo's wrapper too). */
+.featured-backdrop > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.featured-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------------------------------------------------------------- D-043 */
+
+/* Arcade: every console's covers at one height (a GameCube box at the chosen size), each as wide
+   as its shape, so Nintendo 64 boxes aren't shorter; each row centered. */
+.arcade-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 26px 20px;
+}
+.arcade-grid > .arcade-tile {
+  /* The Library's cover height for the same Size (D-044): 1.5 × the size. */
+  width: calc(var(--card, 160px) * 1.5 * var(--aspect, 0.71));
+  flex: 0 0 auto;
+}
+
+/* Library: the sections and the view's find, Select, Size and Sort in one toolbar, like Arcade's. */
+.library-toolbar {
+  margin: 6px 0 14px;
+}
+.library-toolbar .segmented.category-strip {
+  margin: 0;
+}
+
+/* "(Library)" and "(Arcade)" beside the golden banner, not inside it. */
+.featured-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* Arcade's panel: time played outside Digitify. */
+.arcade-extra {
+  color: var(--muted);
+}
+.arcade-extra-edit {
+  display: inline-flex;
+  margin-top: 6px;
+}
+.arcade-extra-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.arcade-extra-form > span {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.arcade-extra-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.arcade-extra-form .input {
+  width: 72px;
+  min-height: 32px;
+}
+/* One line under each game, so a longer line (console · time) never lifts its cover out of line. */
+.arcade-tile-text span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.arcade-tile-text .arcade-tile-sub {
+  display: block;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- D-044 */
+
+/* Find, Size, Select and Sort, in Arcade and the Library alike: one group that takes the rest of
+   the line, or a line of its own when the buttons before it are wide, the same in every view (an
+   empty group keeps its place, so Library's header and buttons never move). */
+.view-tools {
+  display: flex;
+  flex: 1 0 640px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+}
+.view-tools .arcade-sort {
+  margin-left: auto;
+}
+/* Music's tabs beside its title (on the title's own line, D-046). */
+.title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.title-line .music-tabs {
+  margin: 0;
+}
+/* No top margin: the header's own spacing is the gap, whether or not the page lays out as a column
+   (Music's other tabs), so the buttons sit at the same height in every view. */
+.library-toolbar {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- D-045 */
+
+/* Library's header and buttons arrive like Arcade's page (a fade up), only when Library is opened;
+   changing category or tab leaves them where they are. */
+.library-head.arriving,
+.library-toolbar.arriving {
+  animation: view-in 300ms var(--ease) both;
+}
+
+/* ---------------------------------------------------------------- D-047: sliding highlight */
+
+/* One highlight per button group that slides to the chosen button; the chosen button itself
+   keeps only its color, so the highlight is what moves. */
+.segmented.glide {
+  position: relative;
+  isolation: isolate;
+}
+.seg-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--gloss);
+  box-shadow: var(--raise-sm);
+  pointer-events: none;
+  transition:
+    transform 340ms cubic-bezier(0.3, 1.25, 0.5, 1),
+    width 340ms cubic-bezier(0.3, 1.25, 0.5, 1),
+    height 340ms var(--ease),
+    opacity 200ms var(--ease);
+}
+.segmented.glide > [aria-pressed="true"],
+.segmented.glide > [aria-selected="true"],
+.segmented.glide > [data-status="active"],
+.segmented.category-strip.glide .strip-pill[data-status="active"] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.segmented.glide > button,
+.segmented.glide > a {
+  transition: color 220ms var(--ease);
+}
+:root[data-motion="reduced"] .seg-glider,
+:root[data-motion="off"] .seg-glider,
+:root[data-perf="light"] .seg-glider {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .seg-glider {
+    transition: none;
+  }
+}

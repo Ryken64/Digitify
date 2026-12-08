@@ -42,6 +42,28 @@ pub fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// Text with its `%XX` escapes decoded: a link's file name, a path sent in a header (it may hold
+/// any character). Anything else, `+` and `&` included, is kept as it is; bytes that aren't UTF-8
+/// become �.
+pub fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let hex = |at: usize| bytes.get(at).and_then(|&b| (b as char).to_digit(16));
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if let (Some(high), Some(low)) = (hex(i + 1), hex(i + 2)) {
+                out.push((high * 16 + low) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Like `find`, looking first in `dir` (the app's folder).
 pub fn find_in(dir: &Path, name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };

@@ -1,22 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { SunMoon } from "lucide-react";
 import { usePreferences, type NightFilter } from "./preferences";
+import { createStore, useStore } from "./store";
 
 /**
  * The night reading filter (D-069): a warm tone over the readers' pages, easier on the eyes at
  * night. The readers' button turns it on or off; with a schedule it also comes on by itself in
  * those hours. What the button chose holds until the app closes.
  */
-let override: boolean | null = null;
-const listeners = new Set<() => void>();
-const setOverride = (next: boolean | null) => {
-  override = next;
-  listeners.forEach((l) => l());
-};
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
+const override = createStore<boolean | null>(null);
 
 const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -24,7 +16,7 @@ const minutes = (hhmm: string) => {
 };
 
 /** Whether `now` falls in the schedule's hours (which may run past midnight). */
-export function inSchedule(filter: NightFilter, now = new Date()): boolean {
+function inSchedule(filter: NightFilter, now = new Date()): boolean {
   if (!filter.schedule) return false;
   const at = now.getHours() * 60 + now.getMinutes();
   const from = minutes(filter.from);
@@ -32,10 +24,10 @@ export function inSchedule(filter: NightFilter, now = new Date()): boolean {
   return from <= to ? at >= from && at < to : at >= from || at < to;
 }
 
-export function useNightFilter() {
+function useNightFilter() {
   const { preferences } = usePreferences();
   const filter = preferences.nightFilter;
-  const chosen = useSyncExternalStore(subscribe, () => override);
+  const chosen = useStore(override);
   const [scheduled, setScheduled] = useState(() => inSchedule(filter));
   useEffect(() => {
     setScheduled(inSchedule(filter));
@@ -44,7 +36,7 @@ export function useNightFilter() {
     return () => window.clearInterval(t);
   }, [filter]);
   const active = chosen ?? scheduled;
-  return { active, strength: filter.strength, toggle: () => setOverride(!active) };
+  return { active, strength: filter.strength, toggle: () => override.set(!active) };
 }
 
 /** The warm layer itself, over a reader's pages and under its bars. */

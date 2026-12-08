@@ -1,0 +1,257 @@
+/* ---------------------------------------------------------------- Now playing page (D-078) */
+
+.now-page {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100vh - 110px);
+  /* The cover's blurred backdrop reaches past the sides; it mustn't make the page scroll sideways. */
+  overflow-x: hidden;
+}
+.now-backdrop {
+  position: absolute;
+  inset: -40px -40px auto;
+  height: 620px;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: blur(80px) saturate(1.5);
+  opacity: 0.38;
+  mask-image: linear-gradient(180deg, #000 30%, transparent);
+  animation: now-fade 600ms ease both;
+}
+@keyframes now-fade {
+  from { opacity: 0; }
+}
+.now-back {
+  margin-bottom: 18px;
+}
+/* The cover, the track and its controls centered in the page's height, as in Big Picture (D-183);
+   the queue beside them. */
+.now-stage {
+  display: grid;
+  grid-template-columns: minmax(240px, 380px) minmax(0, 1fr) minmax(300px, 400px);
+  align-items: center;
+  gap: 40px;
+  min-height: calc(100vh - 190px);
+}
+.now-art-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
+  color: var(--muted);
+}
+.now-stage.idle .now-page-controls,
+.now-stage.idle .now-page-seek {
+  opacity: 0.55;
+}
+.now-queue-empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.now-art {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 24px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--line);
+  transform: scale(0.97);
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.now-art.playing {
+  transform: none;
+}
+.now-art img,
+.now-art .cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.now-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.now-kicker {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+/* One line that scrolls when long (D-145), so the buttons under it never move between songs. */
+.now-title {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(32px, 3.6vw, 56px);
+  line-height: 1.15;
+}
+.now-sub .marquee {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.now-sub {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.now-page-seek {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.now-page-seek .seek {
+  flex: 1;
+}
+.now-time {
+  min-width: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.now-page-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 6px;
+}
+.now-page-play {
+  width: 72px;
+  height: 72px;
+  border: 0;
+  background: var(--gel, var(--accent));
+  color: #fff;
+  box-shadow: var(--glow-sm);
+}
+.now-page-play:hover {
+  color: #fff;
+}
+.now-page-volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.now-page-volume input[type="range"] {
+  width: 180px;
+}
+.now-page-queue {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 190px);
+  padding: 18px;
+}
+.now-page-queue .now-queue-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.now-page-queue h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.now-queue-count {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.now-page-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.now-page-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 14px;
+}
+.now-page-list li[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent-bright) 14%, transparent);
+}
+.now-page-list li.played {
+  opacity: 0.6;
+}
+.now-page-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.now-page-go:hover {
+  background: var(--surface-hover);
+}
+.now-page-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 9px;
+}
+.now-page-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.now-page-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.now-page-text strong,
+.now-page-text span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.now-page-text span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.now-page-length {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.now-page-tools {
+  display: flex;
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+.now-page-list li:hover .now-page-tools,
+.now-page-list li:focus-within .now-page-tools {
+  opacity: 1;
+}
+@media (max-width: 1250px) {
+  .now-stage {
+    grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  }
+  .now-page-queue {
+    grid-column: 1 / -1;
+    max-height: none;
+  }
+}
+
+a.mini-player-open {
+  color: inherit;
+  text-decoration: none;
+}

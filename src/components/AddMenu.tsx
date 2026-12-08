@@ -8,9 +8,10 @@ import { useImporter } from "../lib/importer";
 import { useCategories } from "../lib/queries";
 import { CategoryIcon } from "./common";
 import { FromVideosDialog } from "../features/organize/FromVideos";
+import { FilmLinkDialog } from "../features/online/FilmLink";
 
 /** A category's ways to add media (D-125): only what it holds, and it goes into it. */
-function CategoryItems({ category, onFromVideos }: { category: Category; onFromVideos: () => void }) {
+function CategoryItems({ category, onFromVideos, onFilmLink }: { category: Category; onFromVideos: () => void; onFilmLink: () => void }) {
   const importer = useImporter();
   const openBuilder = useOpenBuilder();
   const openImportUrl = useOpenImportUrl();
@@ -29,6 +30,12 @@ function CategoryItems({ category, onFromVideos }: { category: Category; onFromV
       {/* Music's link menu and Videos' are apart (D-134). */}
       {online && (
         <DropdownMenu.Item className="menu-item" onSelect={() => openImportUrl(category.key)}>
+          <Link2 size={17} /> From a link…
+        </DropdownMenu.Item>
+      )}
+      {/* A streaming service's movie or series, or one on a server on the network (D-241). */}
+      {category.key === "video" && (
+        <DropdownMenu.Item className="menu-item" onSelect={onFilmLink}>
           <Link2 size={17} /> From a link…
         </DropdownMenu.Item>
       )}
@@ -84,15 +91,17 @@ export function AddMenu({ children, align = "start", category = null, onAddGame 
   const visible = categories.data?.filter((c) => !c.isHidden) ?? [];
   const here = category ? visible.find((c) => c.key === category) ?? categories.data?.find((c) => c.key === category) : undefined;
   const [fromVideos, setFromVideos] = useState(false);
+  const [filmLink, setFilmLink] = useState(false);
   return (
     <>
     <FromVideosDialog open={fromVideos} onOpenChange={setFromVideos} />
+    <FilmLinkDialog open={filmLink} onOpenChange={setFilmLink} />
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu" align={align} sideOffset={8}>
           {here ? (
-            <CategoryItems category={here} onFromVideos={() => setFromVideos(true)} />
+            <CategoryItems category={here} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} />
           ) : (
             <>
               {visible.map((c) => (
@@ -103,7 +112,7 @@ export function AddMenu({ children, align = "start", category = null, onAddGame 
                   </DropdownMenu.SubTrigger>
                   <DropdownMenu.Portal>
                     <DropdownMenu.SubContent className="menu" sideOffset={6} alignOffset={-8}>
-                      <CategoryItems category={c} onFromVideos={() => setFromVideos(true)} />
+                      <CategoryItems category={c} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} />
                     </DropdownMenu.SubContent>
                   </DropdownMenu.Portal>
                 </DropdownMenu.Sub>

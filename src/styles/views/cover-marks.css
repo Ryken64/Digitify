@@ -1,0 +1,171 @@
+/* ---------------------------------------------------------------- where a link came from (D-029) */
+
+[data-source="youtube"] {
+  --source: #ff0000;
+}
+[data-source="youtube-music"] {
+  --source: #f03c5a;
+}
+[data-source="spotify"] {
+  --source: #1db954;
+}
+[data-source="soundcloud"] {
+  --source: #ff5500;
+}
+/* Its name, in the corner of the cover: the only mark of where it plays, with no colored border
+   around the cover (D-249), as on Movies & Series' streaming cards. */
+.source-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: var(--pill);
+  background: var(--source);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.source-tag[data-source="spotify"] {
+  color: #04140a;
+}
+.carousel-item .source-tag,
+.hero-cover .source-tag,
+.bp-tile-art .source-tag {
+  font-size: 12px;
+  padding: 3px 10px;
+}
+
+/* Movie or Series on Movies & Series' covers (D-174), at the top left. */
+.film-tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: var(--pill);
+  background: rgba(10, 16, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.film-tag[data-kind="comic"] {
+  background: color-mix(in srgb, #e8762d 86%, transparent);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.film-tag[data-kind="manga"] {
+  background: color-mix(in srgb, #d6334b 86%, transparent);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+/* A note and the format beside it, in one pill like a video's (D-184). */
+.film-tag[data-kind="music"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: color-mix(in srgb, #1db8a4 85%, transparent);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+/* On a round CD the tags and badges stay where a square cover has them (D-184), drawn over the
+   disc's edge and never cut. */
+[data-shape="disc"] > .card-case {
+  display: none;
+}
+.film-tag[data-kind="gif"] {
+  background: color-mix(in srgb, #e5487f 85%, transparent);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.film-tag[data-kind="series"] {
+  background: color-mix(in srgb, #7c4dff 82%, transparent);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+/* A Movies & Series link (D-241): where it is, after Movie or Series, cut short when long. */
+.film-tag[data-link] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  white-space: nowrap;
+}
+.film-tag-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  opacity: 0.92;
+}
+.carousel-item .film-tag,
+.hero-cover .film-tag,
+.bp-tile-art .film-tag,
+.bp-item-art .film-tag,
+.bp-featured-art .film-tag {
+  font-size: 12px;
+  padding: 3px 10px;
+}
+.thumb .film-tag {
+  display: none;
+}
+/* A video's hover preview (D-179): over its cover, under its tags, fading in once it plays. */
+.hero-cover,
+.shelf-cover,
+.bp-item-art {
+  position: relative;
+}
+.cover-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.hero-cover > .cover-preview {
+  inset: 6px;
+  border-radius: 12px;
+}
+.cover-preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+.cover-preview video.on {
+  opacity: 1;
+}
+/* The cover's badges stay above it. */
+.bp-tile-fav {
+  z-index: 3;
+}
+.bp-item-art .film-tag {
+  left: 14px;
+  top: 14px;
+}
+
+/* Below a disc's case band, and below a Missing chip, when the cover has one. */
+.card-art:has(.card-case) .film-tag {
+  top: 30px;
+}
+.hero-cover:has(.film-tag) {
+  position: relative;
+}
+.hero-cover .film-tag {
+  left: 12px;
+  top: 12px;
+}

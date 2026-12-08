@@ -5,7 +5,6 @@ import { Award } from "lucide-react";
 import { api, artworkUrl, type ItemCard } from "../../lib/api";
 import { Cover } from "../../components/common";
 import { CoverMarks } from "../../components/MediaCard";
-import { sourceProps } from "../../components/SourceTag";
 import { useCoverShape } from "../../lib/preferences";
 
 /**
@@ -24,7 +23,7 @@ export function Featured({ item }: { item: ItemCard }) {
           <img src={artworkUrl(item.coverKey, "cover")} alt="" />
         </div>
       )}
-      <div className="featured-cover" data-shape={shape} style={{ aspectRatio: aspect, height: shape === "landscape" ? 104 : undefined }} {...sourceProps(item.source)}>
+      <div className="featured-cover" data-shape={shape} style={{ aspectRatio: aspect, height: shape === "landscape" ? 104 : undefined }}>
         <Cover item={item} size="cover" />
         <CoverMarks item={item} />
       </div>

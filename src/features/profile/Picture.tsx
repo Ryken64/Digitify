@@ -18,7 +18,7 @@ export function viewStyle(view: ProfileView | undefined): CSSProperties {
 }
 
 /** The picture in its frame, the initials without one; `ring` draws the frame's ring around it. */
-export function Avatar({
+function Avatar({
   picture,
   name,
   size,

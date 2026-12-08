@@ -76,7 +76,7 @@ const OLD_HOME_ORDERS = [
   "discs,tiles,featured,featuredGame,upNext,favorites,favoriteGames,continueWatching,continuePlaying,continueReading,recentlyAdded,recentlyOpened,stats",
 ];
 export type HomeSection = (typeof HOME_SECTIONS)[number] | "featuredGame";
-export interface HomeLayout {
+interface HomeLayout {
   order: HomeSection[];
   hidden: HomeSection[];
 }
@@ -115,7 +115,7 @@ export interface MenuMusic {
   shuffle: boolean;
 }
 
-export const DEFAULT_MENU_MUSIC: MenuMusic = { source: "original", sources: [], shuffle: true };
+const DEFAULT_MENU_MUSIC: MenuMusic = { source: "original", sources: [], shuffle: true };
 
 /** How page-based items are shown (comics, manga, scans, PDFs). */
 export interface ReaderPreferences {
@@ -193,7 +193,7 @@ export interface Preferences {
   /** Books' filter (D-183): every kind, or books, comics or manga only. */
   booksKind: "" | "book" | "comic" | "manga";
   /** Movies & Series' filter (D-184): both, or movies or series only. */
-  filmsKind: "" | "movie" | "series";
+  filmsKind: "" | "movie" | "series" | "digital" | "streaming" | "network";
   /** Updates (D-181): look for a newer version when Digitify starts; `skipped` is a version not to offer again. */
   updates: { check: boolean; skipped: string | null };
   /** What plays in Digitify, shown on Discord (D-186): off unless turned on; music, or videos too; titles or not. */
@@ -224,7 +224,7 @@ export interface Preferences {
   /** The same layout and copies filter in every view (under "*"), rather than one per view. */
   syncViews: boolean;
   /** Last filter (All, Digital, Online, Collections) per view, or under "*". */
-  ownership: Record<string, Ownership | "" | "collections">;
+  ownership: Record<string, Ownership | "">;
   /** Last sort per view ("books", "all", "collection:3", "shelf:5"…). */
   sorts: Record<string, SortKey>;
   /** How albums and videos are shown unless an item has its own shape. */
@@ -278,7 +278,7 @@ export type ArcadeMakerView = (typeof ARCADE_MAKER_VIEWS)[number];
 /** Their default order: All games first (D-169), then PC games and ROM games, the stores, the consoles. */
 // Favorites is a collection now (D-149), not a view.
 /** Each maker's consoles from the newest to the oldest (D-183), the makers in their usual order. */
-export const CONSOLES_NEWEST_FIRST: ArcadeConsole[] = [
+const CONSOLES_NEWEST_FIRST: ArcadeConsole[] = [
   "switch", "wiiu", "3ds", "wii", "ds", "gamecube", "gba", "gbc", "n64", "snes", "gb", "nes",
   "ps3", "psp", "ps2", "ps1",
   "dreamcast", "saturn", "pico", "segacd", "gamegear", "genesis", "sms", "sg1000",
@@ -338,7 +338,7 @@ export const LOOK_ACCENTS: Record<Look, string> = { breeze: "#1592d0", cinematic
 /** Breeze palettes' own accents: Sunset is coral, the others keep sky blue. */
 export const PALETTE_ACCENTS: Record<Palette, string> = { breeze: "#1592d0", sunset: "#ef5f4f", midnight: "#1592d0", contrast: "#1592d0" };
 
-export const DEFAULT_MUSIC: MusicPreferences = {
+const DEFAULT_MUSIC: MusicPreferences = {
   enabled: true,
   volume: 40,
   muted: false,
@@ -351,7 +351,7 @@ export const DEFAULT_MUSIC: MusicPreferences = {
   bigPictureMusic: DEFAULT_MENU_MUSIC,
 };
 
-export const DEFAULT_READER: ReaderPreferences = {
+const DEFAULT_READER: ReaderPreferences = {
   mode: "single",
   fit: "page",
   coverAlone: true,
@@ -360,12 +360,12 @@ export const DEFAULT_READER: ReaderPreferences = {
   night: false,
   background: "night",
 };
-export const READER_BACKGROUNDS = ["night", "black", "gray", "paper"];
+const READER_BACKGROUNDS = ["night", "black", "gray", "paper"];
 
 export const EBOOK_SIZES = [70, 80, 90, 100, 110, 120, 135, 150, 175, 200];
 export const EBOOK_SPACINGS = [1.3, 1.5, 1.8];
 
-export const DEFAULT_EBOOK: EbookPreferences = {
+const DEFAULT_EBOOK: EbookPreferences = {
   layout: "spread",
   theme: "paper",
   font: "book",
@@ -376,7 +376,7 @@ export const DEFAULT_EBOOK: EbookPreferences = {
   brightness: 100,
 };
 
-export const DEFAULT_PREFERENCES: Preferences = {
+const DEFAULT_PREFERENCES: Preferences = {
   style: "breeze",
   look: "breeze",
   palette: "breeze",
@@ -788,7 +788,7 @@ function sanitize(raw: unknown): Preferences {
     // Comics and Manga are kinds in Books now (D-183).
     libraryScope: ((scope) => (scope === "comics" || scope === "manga" ? "books" : scope))(pick("libraryScope", (v) => v === null || (typeof v === "string" && v.length > 0 && v.length < 64))),
     booksKind: pick("booksKind", (v) => v === "" || v === "book" || v === "comic" || v === "manga"),
-    filmsKind: pick("filmsKind", (v) => v === "" || v === "movie" || v === "series"),
+    filmsKind: pick("filmsKind", (v) => v === "" || v === "movie" || v === "series" || v === "digital" || v === "streaming" || v === "network"),
     controller: (() => {
       const c = ((raw as Raw<Preferences>)?.controller ?? {}) as Partial<Record<keyof ControllerSettings, unknown>>;
       const num = (n: unknown, low: number, high: number, d: number) => (typeof n === "number" && n >= low && n <= high ? n : d);
@@ -841,10 +841,11 @@ function sanitize(raw: unknown): Preferences {
     })(),
     layouts: pick("layouts", (v) => !!v && typeof v === "object"),
     syncViews: pick("syncViews", isBoolean),
-    // Only Digital and Online are left (D-029); "On the shelf" and "Not digitized" fall back to All.
+    // Only Digital and Online are left (D-029); "On the shelf" and "Not digitized" fall back to All, and
+    // so does "collections", a filter until collections had a tab of their own (D-094).
     ownership: Object.fromEntries(
-      Object.entries(pick("ownership", (v) => !!v && typeof v === "object") as Record<string, unknown>).filter(([, v]) => v === "digital" || v === "online" || v === "collections"),
-    ) as Record<string, Ownership | "" | "collections">,
+      Object.entries(pick("ownership", (v) => !!v && typeof v === "object") as Record<string, unknown>).filter(([, v]) => v === "digital" || v === "online"),
+    ) as Record<string, Ownership | "">,
     sorts: pick("sorts", (v) => !!v && typeof v === "object"),
     coverShapes: sanitizeShapes((raw as Raw<Preferences>)?.coverShapes),
     bigPicture: sanitizeBigPicture((raw as Raw<Preferences>)?.bigPicture),
@@ -901,19 +902,33 @@ function snapSize(size: number): number {
   return CARD_SIZES.reduce((best, level) => (Math.abs(level - size) < Math.abs(best - size) ? level : best), CARD_SIZES[0]);
 }
 
-/** Where a Library view keeps its cover size (D-198): its category, Favorites, or Everything. */
-export function sizeKeyOf(params: { category?: string | null; favorites?: boolean }): string {
-  return params.category ?? (params.favorites ? "favorites" : "all");
+const SETS = ":collections";
+/** The Collections and Playlists tabs' one size when every category has the same (D-245). */
+const SAME_SETS = "*" + SETS;
+
+/**
+ * Where a Library view keeps its cover size (D-198): its category, Favorites, or Everything; its
+ * Collections tab (Music's Playlists) apart from its media (D-245). A collection opened is media.
+ */
+export function sizeKeyOf(params: { category?: string | null; favorites?: boolean }, sets = false): string {
+  const key = params.category ?? (params.favorites ? "favorites" : "all");
+  return sets ? key + SETS : key;
 }
 
-/** A Library view's cover size (D-198): its category's own, unless every category has the same. */
+/**
+ * A Library view's cover size (D-198): its category's own, unless every category has the same; the
+ * Collections tabs' their own either way (D-245), starting at their media's.
+ */
 export function cardSizeOf(preferences: Preferences, key: string): number {
-  return preferences.sameCardSize ? preferences.cardSize : (preferences.cardSizes[key] ?? preferences.cardSize);
+  const sets = key.endsWith(SETS);
+  if (preferences.sameCardSize) return sets ? (preferences.cardSizes[SAME_SETS] ?? preferences.cardSize) : preferences.cardSize;
+  return preferences.cardSizes[key] ?? (sets ? preferences.cardSizes[key.slice(0, -SETS.length)] : undefined) ?? preferences.cardSize;
 }
 
-/** The change that sets a Library view's cover size (D-198): its category's, or every one's. */
+/** The change that sets a Library view's cover size (D-198): its category's, or every one's (D-245: the Collections tabs' apart). */
 export function cardSizeChange(preferences: Preferences, key: string, size: number): Partial<Preferences> {
-  return preferences.sameCardSize ? { cardSize: size } : { cardSizes: { ...preferences.cardSizes, [key]: size } };
+  if (!preferences.sameCardSize) return { cardSizes: { ...preferences.cardSizes, [key]: size } };
+  return key.endsWith(SETS) ? { cardSizes: { ...preferences.cardSizes, [SAME_SETS]: size } } : { cardSize: size };
 }
 
 export function PreferencesProvider({ initial, children }: { initial: unknown; children: ReactNode }) {

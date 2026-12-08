@@ -1,0 +1,104 @@
+/* ---------------------------------------------------------------- collections among the items (D-030) */
+
+.collection-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--screen, var(--screen-5));
+}
+.card-art .collection-art {
+  inset: 5px;
+  border-radius: 11px;
+}
+.collection-art::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 46%;
+  background: var(--screen-gloss);
+  pointer-events: none;
+}
+/* The items' covers as a mosaic (the shared .mosaic, D-187), filling the card. */
+.cover-mosaic {
+  position: absolute;
+  inset: 0;
+  gap: 3px;
+  background: var(--raised);
+}
+.cover-mosaic .mosaic-cell > img {
+  transition: scale 0.25s var(--ease);
+}
+/* `scale`, not `transform`: a framed cover's own zoom stays under it. */
+.collection-card:hover .cover-mosaic .mosaic-cell > img,
+.collection-card:focus-visible .cover-mosaic .mosaic-cell > img {
+  scale: 1.05;
+}
+.collection-art:has(.cover-mosaic)::after {
+  display: none;
+}
+.collection-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent-bright);
+}
+.collection-badge {
+  /* At the top left, where every cover's kind tag is (D-185). */
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--pill);
+  background: rgba(10, 16, 24, 0.72);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 16px;
+}
+.collection-card:hover .tile-cover,
+.collection-card:focus-visible .tile-cover {
+  transform: translate(calc(var(--side, 0) * 12%), calc(var(--drop, 0%) - 6%)) rotate(calc(var(--tilt, 0deg) * 1.5)) scale(1.04);
+}
+.list-row .thumb[data-shape="landscape"] .collection-badge,
+.list-row .thumb[data-shape="landscape"] .tile-cover {
+  display: none;
+}
+.list-row .thumb .collection-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A list row's thumb is too small for the tag's word (its Type column says it): just its icon, in a round chip at the corner (D-211). */
+.list-row .thumb .collection-badge {
+  left: 2px;
+  top: 2px;
+  gap: 0;
+  padding: 2px;
+  font-size: 0;
+  line-height: 0;
+}
+.list-row .thumb .collection-badge svg {
+  width: 10px;
+  height: 10px;
+}
+.list-row .thumb .collection-art:not(:has(.cover-mosaic)) .collection-badge {
+  display: none;
+}
+.list-row .thumb .collection-empty svg {
+  width: 18px;
+  height: 18px;
+}
+.collection-carousel,
+.collection-shelf {
+  overflow: hidden;
+}

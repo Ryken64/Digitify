@@ -55,6 +55,16 @@ pub fn after(conn: &Connection, version: i64) -> AppResult<()> {
         widen_check(conn, "arcade_emulators", &format!("CHECK (kind IN ({list})"), "CHECK (length(kind) BETWEEN 1 AND 24)")?;
         widen_check(conn, "arcade_emulator_folders", &format!("CHECK (emulator IN ({list})"), "CHECK (length(emulator) BETWEEN 1 AND 24)")?;
     }
+    if version == 39 {
+        // D-246: History's new kinds, and what was there before it began.
+        widen_check(
+            conn,
+            "import_history",
+            "CHECK (kind IN ('link', 'files'))",
+            "CHECK (kind IN ('link', 'files', 'film', 'games', 'items', 'removed'))",
+        )?;
+        crate::history::backfill(conn)?;
+    }
     if version == 15 {
         // D-039: category names back and custom field values out of search.
         let items: Vec<i64> = conn.prepare("SELECT id FROM items")?.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
@@ -309,8 +319,10 @@ fn split_albums(conn: &Connection) -> AppResult<()> {
         )?
         .query_map([], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
+    // A track: its id, title, length (ms), number, artist and whether it's a favorite.
+    type Track = (i64, Option<String>, Option<i64>, Option<f64>, Option<String>, bool);
     for album in albums {
-        let tracks: Vec<(i64, Option<String>, Option<i64>, Option<f64>, Option<String>, bool)> = conn
+        let tracks: Vec<Track> = conn
             .prepare(
                 "SELECT id, title, duration_ms, number, json_extract(metadata, '$.artist'), is_favorite FROM parts \
                  WHERE item_id = ?1 AND kind = 'track' ORDER BY position, number, id",

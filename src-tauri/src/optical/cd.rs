@@ -70,7 +70,7 @@ pub struct CdText {
 /// block (usually English) is read; pack 0x80 holds titles and 0x81 performers, as NUL-separated
 /// text running across packs, with a tab meaning "same as the previous one".
 pub fn parse_cd_text(raw: &[u8]) -> CdText {
-    let packs: Vec<&[u8]> = raw.get(4..).unwrap_or_default().chunks_exact(18).filter(|pack| (pack[3] >> 4) & 0x07 == 0).collect();
+    let packs: Vec<&[u8; 18]> = raw.get(4..).unwrap_or_default().as_chunks::<18>().0.iter().filter(|pack| (pack[3] >> 4) & 0x07 == 0).collect();
     let strings = |kind: u8| -> Vec<(u32, String)> {
         let mut list = Vec::new();
         let mut text: Vec<u8> = Vec::new();

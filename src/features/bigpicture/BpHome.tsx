@@ -10,7 +10,6 @@ import { useHomeGames } from "../home/GameSections";
 import { useCoverShape, usePreferences, type HomeSection, homeSectionHidden } from "../../lib/preferences";
 import { StatsPanel } from "../home/Stats";
 import { SCREENS, SectionTitle, TileBody, shortcutColumns } from "../home/HomePage";
-import { sourceProps } from "../../components/SourceTag";
 import { useCategories, useDashboard } from "../../lib/queries";
 import { CategoryIcon, Cover } from "../../components/common";
 import { CoverMarks } from "../../components/MediaCard";
@@ -18,7 +17,7 @@ import { Tile, Scroller, Row } from "./BpTiles";
 import type { BigPictureSearch } from "./BigPicture";
 
 /** "Featured today", as on Home: one item, big, with its description; half of the Spotlight (D-184). */
-export function FeaturedCard({ item }: { item: ItemCard }) {
+function FeaturedCard({ item }: { item: ItemCard }) {
   const navigate = useNavigate();
   const blurb = useQuery({ queryKey: ["blurb", item.id], queryFn: () => api.blurbs([item.id]).then((list) => list[0] ?? null) });
   const { shape, aspect } = useCoverShape()(item);
@@ -29,7 +28,7 @@ export function FeaturedCard({ item }: { item: ItemCard }) {
             <Cover item={item} size="cover" />
           </span>
         )}
-        <span className="bp-featured-art" data-shape={shape} style={{ ["--a" as string]: aspect }} {...sourceProps(item.source)}>
+        <span className="bp-featured-art" data-shape={shape} style={{ ["--a" as string]: aspect }}>
           <Cover item={item} size="cover" />
           <CoverMarks item={item} />
         </span>
@@ -53,7 +52,7 @@ export function useOpenGame() {
 }
 
 /** Home's game rows in Big Picture (D-041): A opens a game's screen, as in Arcade (D-120). */
-export function GameRowBP({ title, games }: { title: ReactNode; games: ArcadeGame[] }) {
+function GameRowBP({ title, games }: { title: ReactNode; games: ArcadeGame[] }) {
   const open = useOpenGame();
   if (!games.length) return null;
   return (
@@ -69,7 +68,7 @@ export function GameRowBP({ title, games }: { title: ReactNode; games: ArcadeGam
 }
 
 /** "Up next" in Big Picture (D-050): what comes next, mixed; A opens an item or plays a game. */
-export function UpNextBP({ watching, reading, next, games }: { watching: ItemCard[]; reading: ItemCard[]; next: ItemCard[]; games: ArcadeGame[] }) {
+function UpNextBP({ watching, reading, next, games }: { watching: ItemCard[]; reading: ItemCard[]; next: ItemCard[]; games: ArcadeGame[] }) {
   const open = useOpenGame();
   const lists = [watching.slice(0, 4), reading.slice(0, 4), next.slice(0, 4)];
   const items: ItemCard[] = [];
@@ -94,7 +93,7 @@ export function UpNextBP({ watching, reading, next, games }: { watching: ItemCar
 }
 
 /** "Game of the day" in Big Picture: A opens its screen (D-120); half of the Spotlight (D-184). */
-export function FeaturedGameBP({ game }: { game: ArcadeGame }) {
+function FeaturedGameBP({ game }: { game: ArcadeGame }) {
   const open = useOpenGame();
   return (
       <button type="button" className="bp-featured" data-bp-focus onClick={() => open(game)}>
@@ -121,7 +120,7 @@ export function FeaturedGameBP({ game }: { game: ArcadeGame }) {
 }
 
 /** The Spotlight in Big Picture (D-184): Featured today and Game of the day, side by side as on Home. */
-export function SpotlightBP({ item, game }: { item: ItemCard | null; game: ArcadeGame | null }) {
+function SpotlightBP({ item, game }: { item: ItemCard | null; game: ArcadeGame | null }) {
   if (!item && !game) return null;
   return (
     <section className={`bp-row bp-spotlight${item && game ? " both" : ""}`} aria-label="Spotlight">

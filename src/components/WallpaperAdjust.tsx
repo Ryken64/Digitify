@@ -5,7 +5,7 @@ import { usePreferences, type WallpaperView } from "../lib/preferences";
 import { Dialog } from "./common";
 import { PictureAdjuster, viewStyle } from "../features/profile/Picture";
 
-export const DEFAULT_WALLPAPER_VIEW: WallpaperView = { fit: "fill", zoom: 1, x: 50, y: 50 };
+const DEFAULT_WALLPAPER_VIEW: WallpaperView = { fit: "fill", zoom: 1, x: 50, y: 50 };
 
 /** Digitify's background as its view says (D-212): covering the window, or the whole photo in it. */
 export function wallpaperStyle(view: WallpaperView): CSSProperties {

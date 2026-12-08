@@ -916,7 +916,7 @@
         <li style="--d: #1592d0"><a href="#start"><span class="dot"><i data-icon="rocket"></i></span><strong><span class="ch">1</span>Getting started</strong><small>The window, adding your media, moving around</small><span class="pg">{{PAGE:start}}</span></a></li>
         <li style="--d: #0e9f8a"><a href="#home"><span class="dot"><i data-icon="house"></i></span><strong><span class="ch">2</span>Home</strong><small>What to continue, what's new, and how you're doing</small><span class="pg">{{PAGE:home}}</span></a></li>
         <li style="--d: #2f6fe0"><a href="#library"><span class="dot"><i data-icon="library-big"></i></span><strong><span class="ch">3</span>Library</strong><small>Categories, views, items, collections and pictures</small><span class="pg">{{PAGE:library}}</span></a></li>
-        <li style="--d: #d9472b"><a href="#links"><span class="dot"><i data-icon="link"></i></span><strong><span class="ch">4</span>From links, and downloads</strong><small>Music and videos from the web, to keep or to stream</small><span class="pg">{{PAGE:links}}</span></a></li>
+        <li style="--d: #d9472b"><a href="#links"><span class="dot"><i data-icon="link"></i></span><strong><span class="ch">4</span>From links, and downloads</strong><small>Music, videos, movies and series from the web and your network</small><span class="pg">{{PAGE:links}}</span></a></li>
         <li style="--d: #b44fd8"><a href="#players"><span class="dot"><i data-icon="play"></i></span><strong><span class="ch">5</span>Players and readers</strong><small>Videos, casting to a TV, music, books and comics</small><span class="pg">{{PAGE:players}}</span></a></li>
         <li style="--d: #7c4dff"><a href="#arcade"><span class="dot"><i data-icon="joystick"></i></span><strong><span class="ch">6</span>Arcade</strong><small>All your games, from your stores and your emulators</small><span class="pg">{{PAGE:arcade}}</span></a></li>
         <li style="--d: #0b8fb0"><a href="#bigpicture"><span class="dot"><i data-icon="tv-minimal"></i></span><strong><span class="ch">7</span>Big Picture</strong><small>Digitify on the TV, with a controller</small><span class="pg">{{PAGE:bigpicture}}</span></a></li>
@@ -1381,7 +1381,7 @@
               <span class="pin"><span class="m-btn"><i data-icon="arrow-down-up"></i> Title</span><span class="co">3</span></span>
             </div>
             <div class="row" style="gap: 1mm; margin-top: 2mm">
-              <span class="pin"><span class="row" style="gap: 1mm"><span class="m-pill on">All</span><span class="m-pill ghost">Movies</span><span class="m-pill ghost">Series</span></span><span class="co">4</span></span>
+              <span class="pin"><span class="row" style="gap: 1mm"><span class="m-pill on">All</span><span class="m-pill ghost">Movies</span><span class="m-pill ghost">Series</span><span class="m-pill ghost">Digital</span><span class="m-pill ghost">Online</span><span class="m-pill ghost">Server</span></span><span class="co">4</span></span>
             </div>
             <div class="tiles" style="grid-template-columns: repeat(4, 1fr); gap: 1.8mm; margin-top: 2.4mm">
               <div class="cv g8" style="aspect-ratio: 16/9"><span class="tag">Movie</span></div>
@@ -1439,7 +1439,7 @@
       </figure>
       <p>
         <b>Grid</b> shows covers in rows; <b>Shelf</b> stands them on shelves; <b>List</b> is compact, with a small cover; <b>Detailed</b> adds each one's details; <b>Carousel</b> turns them in 3D. The
-        <b>Size</b> slider makes covers bigger or smaller, in each category apart.
+        <b>Size</b> slider makes covers bigger or smaller, in each category apart, and in its Collections (or Playlists) tab apart from its media.
       </p>
       <div class="box"><i data-icon="mouse-pointer-2"></i><span><span class="k">Tip</span>In Videos, pointing at a cover plays a silent preview of it, and its corner tells the file's type (MP4, MKV…).</span></div>
       <h2><i data-icon="refresh-cw"></i> Refresh</h2>
@@ -1450,7 +1450,7 @@
       <h2><i data-icon="arrow-down-up"></i> Sort and filter</h2>
       <p>
         <b>Sort</b> puts a category in order by title, date added, year, creator, your rating, or <b>your own order</b>: choose Custom order and drag covers where you want them. Filter by
-        <b>Digital</b> (files on your computer) or <b>Online</b> (saved to play on a website), and by kind where a category holds several: Movies or Series, Books, Comics or Manga.
+        <b>Digital</b> (files on your computer) or <b>Online</b> (plays on a website), in Videos' Favorites and collections too, and by kind: Movies or Series, Books, Comics or Manga. Mixed, each part has its line: Digital, Online, Server.
       </p>
       <p><b>Find in this view</b> narrows what's shown as you type, without leaving the category.</p>
       <h2><i data-icon="dices"></i> Surprise me</h2>
@@ -1531,7 +1531,7 @@
       <h2><i data-icon="ellipsis"></i> The ⋯ menu</h2>
       <p>
         Every item, in the library and on Home, has a <b>⋯</b> button when you point at it (or right-click it): in every view, at a cover's corner, at the top of a spine, at the end of a list's row, and on the carousel's front cover. It does what the item's page does, without opening it: play, read or view
-        it, queue a song, mark it watched or read, make it a favorite, put it in a collection, or open its <b>Details</b>. Its last choice, <b>Select</b>, starts selecting with that item ticked.
+        it, queue a song, mark it watched or read, make it a favorite, put it in a collection, or open its <b>Details</b>. <b>Select</b> starts selecting with that item ticked; <b>Remove…</b>, last and in red, asks before it removes the item from Digitify.
         <b>Copy</b>, on a picture, a video or a song on your computer (and on its page), puts its file on the clipboard: paste it in a Discord chat, a mail or a folder.
       </p>
       <figure>
@@ -1587,7 +1587,7 @@
         <li><b>Add media</b> lists the category, ticking what's in it already: tick to add, untick to take out.</li>
       </ol>
       <p>
-        An item can be in several collections at once; media saved online goes in none. Deleting a collection never deletes what was in it.
+        An item can be in several collections at once, online videos and movies too; online music goes in none. Deleting a collection never deletes what was in it.
       </p>
       <h2><i data-icon="list-music"></i> Playlists</h2>
       <p>
@@ -1604,7 +1604,7 @@
       </p>
       <h2><i data-icon="film"></i> Videos, and Movies &amp; Series</h2>
       <p>
-        <b>Videos</b> holds your clips and recordings; <b>Movies &amp; Series</b> holds films and the episodes of series, each tagged <b>Movie</b> or <b>Series</b>, with a row to show one kind.
+        <b>Videos</b> holds your clips and recordings; <b>Movies &amp; Series</b> holds films and the episodes of series, each tagged <b>Movie</b> or <b>Series</b>, with a row to show a kind or where it plays.
         Their covers are horizontal, or vertical like a poster if you prefer (in Settings).
       </p>
       <figure>
@@ -1628,6 +1628,7 @@
       </ol>
       <p>Add files or a folder asks the same; files named as episodes (S01E02) start as their series'. Copies from Videos' folder move to Movies &amp; Series'.</p>
       <p>A series' page lists its episodes; its Edit details puts them in order. A watched episode or film shows a check.</p>
+      <p>Movies &amp; Series' <b>Add › From a link…</b> takes a streaming service's movie or series, or one on a server on your network: see <b>Movies and series from a link</b>, in chapter 4.</p>
     </section>
 
     <section class="page" data-head="Library" style="--c: #2f6fe0">
@@ -1720,8 +1721,8 @@
         <span class="glyph"><i data-icon="link"></i></span>
         <div class="no">Chapter 4</div>
         <h1>From links, and downloads</h1>
-        <p>Music and videos from the web: downloaded to keep and play offline, or saved online to play on the site.</p>
-        <div class="inside"><span>Adding from a link</span><span>Download or online</span><span>Playlists and channels</span><span>yt-dlp</span></div>
+        <p>Music and videos from the web, to keep or to play online; movies and series from streaming services and your network.</p>
+        <div class="inside"><span>Adding from a link</span><span>Download or online</span><span>Playlists and channels</span><span>Movies and series</span></div>
       </div>
       <p class="lede">Music and Videos each have <b>Add › From a link…</b>. From Music's, a link comes in as sound; from Videos', as video.</p>
       <ol class="steps">
@@ -1771,7 +1772,7 @@
       <h3>Download, or save online</h3>
       <p>
         Downloaded files go into your library folder and play offline, like your own files. Choose the video quality, MKV or MP4, and for sound MP3, M4A or the original. An item saved
-        online plays in the site's own player, needs the internet, and can be downloaded later from its page.
+        online plays in the site's own player, needs the internet, and can be downloaded later from its page. An online video can be a favorite; an online song can't.
       </p>
     </section>
 
@@ -1807,13 +1808,45 @@
       <p>
         <b>Download speed</b> draws the last minute and a half. <b>Storage</b> shows each disk, how full it is, the one your library is on, and how much of it is Digitify's; when the library's disk
         runs low, the page warns you and Downloads wears a dot. <b>Pause</b> holds the downloads, and they go on from where they were; <b>Limit</b> keeps them to a speed. Each thing coming in
-        can be cancelled. Beside it: the <b>watched folders</b>, connected or not, with <b>Look now</b>, and the <b>history</b>, with <b>Retry</b> and <b>Clear history</b>. Each part scrolls on its own.
+        can be cancelled. Beside it: the <b>watched folders</b>, connected or not, with <b>Look now</b>, and the <b>history</b> of everything added to the Library and Arcade, or taken out (by day, with each one's cover, a group opening to its own; filtered to the Library, Arcade, downloads or what failed), with <b>Retry</b> and <b>Clear history</b>. Each part scrolls on its own.
       </p>
       <h2><i data-icon="refresh-cw"></i> Keeping yt-dlp fresh</h2>
       <p>
         Websites change, and the downloader has to keep up. When links stop working, <b>Update yt-dlp</b> in <span class="path">Settings › Library › Online services</span> fetches the newest
         one.
       </p>
+    </section>
+
+    <section class="page" data-head="From links" style="--c: #d9472b">
+      <h2><i data-icon="clapperboard"></i> Movies and series from a link</h2>
+      <p class="lede">In <b>Movies &amp; Series</b>, <b>Add › From a link…</b> takes two kinds of link. Paste it: Digitify reads its page once and shows what it found.</p>
+      <figure>
+        <div class="m" style="width: 92mm; margin: 0 auto">
+          <div class="m-in">
+            <div class="h">Add a movie or a series from a link</div>
+            <div class="card-m row" style="padding: 1.6mm 2.2mm; margin-top: 2mm"><i data-icon="link-2" style="color: var(--t2)"></i><span class="sub">https://www.disneyplus.com/series/…</span></div>
+            <div class="row" style="margin-top: 2mm; align-items: flex-start; gap: 2.4mm">
+              <div class="cv g7" style="width: 12mm; aspect-ratio: 2/3"></div>
+              <div style="flex: 1"><div class="eyebrow"><i data-icon="external-link"></i> Disney+ · Opens in your browser</div><b>The series' title</b><span class="l dim" style="width: 85%; margin-top: 1mm"></span></div>
+            </div>
+            <div class="row" style="margin-top: 2mm"><span class="m-pill ghost"><i data-icon="clapperboard"></i> A movie</span><span class="m-pill"><i data-icon="tv"></i> A series</span><span class="grow"></span><span class="m-btn">Cancel</span><span class="m-btn p">Add</span></div>
+          </div>
+        </div>
+        <figcaption>A streaming service's series: its title, description and picture, read from its page.</figcaption>
+      </figure>
+      <h3>A streaming service's movie or series</h3>
+      <p>
+        Netflix, Disney+, Max, Prime Video, Crunchyroll and more. It becomes a card tagged <b>Movie · Netflix</b> or <b>Series · Disney+</b>. <b>Play on Netflix</b>
+        opens it in your browser, where you're signed in: their video is copy-protected, so Digitify doesn't play it itself, and never touches your accounts. Digitify can't see what you
+        watched there: <b>Mark as watched</b> on its page or its ⋯.
+      </p>
+      <h3>A movie or a series on your network</h3>
+      <p>
+        A server at home that needs no account: a NAS, a home media server, a friend's. Paste a movie's page, a series' page with its episodes, or a link to a video file. It becomes a
+        <b>network copy</b>, tagged <b>Movie · dx-server</b>: it plays here, in Digitify's player, and resumes where you stopped, while the server is on and you're on its network; otherwise
+        its page says <b>Server offline</b>. Nothing is copied from it or changed on it. Paste a series' link again to add its new episodes.
+      </p>
+      <div class="box note"><i data-icon="shield-check"></i><span><span class="k">Good to know</span>Streaming cards and network copies are online items: not cast to a TV, but they can be favorites and go in collections. Under <b>All</b> they come after your files, each below its line; <b>Online</b> and <b>Server</b> show just them.</span></div>
     </section>
 
     <!-- Chapter 5 · Players and readers -->
@@ -2157,7 +2190,7 @@
         </div>
         <figcaption>The list, and the strip it leaves when hidden.</figcaption>
       </figure>
-      <p>Drag the list's edge to make it wider or narrower. Point at a game in it for its <b>Play</b> button; right-click it for its ⋯ menu.</p>
+      <p>Drag the list's edge to make it wider or narrower. Point at a game in it for its ⋯, or right-click it: its menu starts with <b>Play</b>.</p>
     </section>
 
     <section class="page" data-head="Arcade" style="--c: #7c4dff">
@@ -2245,7 +2278,7 @@
       </p>
       <h3>Everything from its box</h3>
       <p>
-        Point at a box for <b>Play</b> along its bottom and a <b>⋯</b> in its corner (or right-click it): favorite, completed, a collection, its cover, its icon, or its details, without opening it; <b>Select</b> starts picking several, with it ticked.
+        Point at a box for <b>Play</b> along its bottom and a <b>⋯</b> in its corner (or right-click it): Play, favorite, completed, a collection, its cover, its icon, or its details, without opening it; <b>Select</b> starts picking several, with it ticked.
       </p>
       <div class="box note"><i data-icon="info"></i><span><span class="k">Minecraft</span>It's in the Xbox view, with Xbox's tag, on Windows and Linux. Java Edition opens its launcher, where you press Play; Bedrock, and instances of Prism Launcher or MultiMC, start directly.</span></div>
       <h3>Remove from Digitify</h3>

@@ -97,7 +97,7 @@ function NightFilterSetting() {
 }
 
 /** Settings' tabs (D-121). */
-export const SETTINGS_TABS = [
+const SETTINGS_TABS = [
   ["general", "General"],
   ["library", "Library"],
   ["arcade", "Arcade"],
@@ -106,7 +106,7 @@ export const SETTINGS_TABS = [
   ["keyboard", "Keyboard"],
   ["about", "About"],
 ] as const;
-export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
+type SettingsTab = (typeof SETTINGS_TABS)[number][0];
 
 /**
  * Discord (D-186): what plays in Digitify on the person's Discord profile, off unless turned on.
@@ -385,7 +385,7 @@ export function SettingsPage() {
               {/* A size per category by default (D-198), set with each one's Size slider; or one for all. */}
               <Setting
                 title="Same size in every category"
-                text="Covers as big in every category, set here or with any category's Size slider. Turn off to keep a different size per category, each set with its own Size slider."
+                text="Covers as big in every category, set here or with any category's Size slider. Turn off to keep a different size per category, each set with its own Size slider. The Collections and Playlists tabs keep a size of their own either way."
               >
                 <Switch checked={preferences.sameCardSize} label="Same size in every category" onChange={(sameCardSize) => update({ sameCardSize })} />
               </Setting>

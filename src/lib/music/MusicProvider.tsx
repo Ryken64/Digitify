@@ -32,7 +32,7 @@ interface Playback {
 
 const IDLE: Playback = { playlist: [], index: -1, paused: true, time: 0, duration: 0, volume: 100, volumeKnown: false, muted: false, repeat: "off", idle: true };
 
-export interface MusicContext extends Playback {
+interface MusicContext extends Playback {
   /** The queue in play order, as library tracks. */
   queue: Track[];
   current: Track | null;

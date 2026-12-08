@@ -9,6 +9,15 @@ use rusqlite::Connection;
 
 use crate::error::{AppError, AppResult};
 
+/// SQL: this moment, as the library keeps every time (UTC to the millisecond, as the schema's
+/// defaults write it). A literal, for `concat!`.
+macro_rules! now {
+    () => {
+        "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
+    };
+}
+pub(crate) use now;
+
 /// Schema migrations in order. `PRAGMA user_version` records how many have been applied.
 pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
@@ -49,6 +58,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0036_cover_views.sql"),
     include_str!("../migrations/0037_item_collections.sql"),
     include_str!("../migrations/0038_arcade_icons.sql"),
+    include_str!("../migrations/0039_history_everything.sql"),
 ];
 
 pub struct Database {

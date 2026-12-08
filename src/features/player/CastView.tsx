@@ -8,16 +8,7 @@ import { useCoverShape } from "../../lib/preferences";
 import { Cover } from "../../components/common";
 import { BackButton } from "../../components/BackButton";
 import { SeekBar } from "../../components/SeekBar";
-
-const NEXT_COUNTDOWN = 8;
-
-function clock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
+import { NEXT_COUNTDOWN } from "./VideoPlayer";
 
 const control = (action: "play" | "pause" | "seek" | "volume" | "mute", value?: number) => void api.castControl(action, value).catch(() => {});
 
@@ -133,7 +124,7 @@ export function CastPage() {
             {live && (
               <>
                 <div className="cast-seek">
-                  <SeekBar time={status.time} duration={status.duration} clock={clock} timeClassName="watch-time" onSeek={(seconds, exact) => exact && control("seek", seconds)} />
+                  <SeekBar time={status.time} duration={status.duration} timeClassName="watch-time" onSeek={(seconds, exact) => exact && control("seek", seconds)} />
                 </div>
                 <div className="cast-controls">
                   <button type="button" className="round-btn" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => control("seek", Math.max(0, status.time - 10))}>

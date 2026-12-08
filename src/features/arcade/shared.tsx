@@ -44,7 +44,7 @@ export const PLATFORM_NAMES: Record<ArcadePlatform, string> = {
   other: "Other consoles",
   pc: "PC",
 };
-export const PLATFORM_SHORT: Record<ArcadePlatform, string> = {
+const PLATFORM_SHORT: Record<ArcadePlatform, string> = {
   gamecube: "GC",
   wii: "Wii",
   n64: "N64",
@@ -111,7 +111,7 @@ export function gameAspect(game: Pick<ArcadeGame, "platform" | "store">): number
 }
 
 // Each console's box art shape (width ÷ height), measured on libretro-thumbnails' US boxes (D-148).
-export const PLATFORM_ASPECT: Record<ArcadePlatform, number> = {
+const PLATFORM_ASPECT: Record<ArcadePlatform, number> = {
   gamecube: 0.71,
   wii: 0.71,
   n64: 1.38,
@@ -148,9 +148,9 @@ export const PLATFORM_ASPECT: Record<ArcadePlatform, number> = {
 
 /** The store a game shows under: Minecraft's games are Xbox's, in its view, with its badge, on
  *  Windows and Linux alike (D-236). Where it starts (the Minecraft Launcher, Prism…) stays its own. */
-export function shownStore(store: ArcadeStore): ArcadeStore;
-export function shownStore(store: ArcadeStore | null): ArcadeStore | null;
-export function shownStore(store: ArcadeStore | null): ArcadeStore | null {
+function shownStore(store: ArcadeStore): ArcadeStore;
+function shownStore(store: ArcadeStore | null): ArcadeStore | null;
+function shownStore(store: ArcadeStore | null): ArcadeStore | null {
   return store === "minecraft" ? "xbox" : store;
 }
 
@@ -266,7 +266,7 @@ export function inFilter(game: ArcadeGame, filter: ArcadeFilter): boolean {
 
 /** Whether a view exists on this system (Epic is Windows-only; Heroic is for Linux; Xbox's holds
  *  Minecraft's games on Linux, D-236). */
-export function filterAvailable(filter: ArcadeFilter): boolean {
+function filterAvailable(filter: ArcadeFilter): boolean {
   if (["epic", "gog", "ubisoft", "ea", "battlenet", "rockstar", "riot", "amazon"].includes(filter)) return !onLinux;
   if (filter === "heroic" || filter === "lutris") return onLinux;
   return true;
@@ -605,7 +605,7 @@ export const isMakerView = (filter: ArcadeFilter): filter is ArcadeMakerView => 
 export function makerOfView(view: ArcadeMakerView): string {
   return Object.entries(MAKER_VIEWS).find(([, v]) => v === view)?.[0] ?? "";
 }
-export function makerConsoles(view: ArcadeMakerView): readonly string[] {
+function makerConsoles(view: ArcadeMakerView): readonly string[] {
   return CONSOLE_MAKERS.find(([maker]) => maker === makerOfView(view))?.[1] ?? [];
 }
 

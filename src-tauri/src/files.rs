@@ -20,6 +20,11 @@ use walkdir::WalkDir;
 
 use crate::error::{AppError, AppResult};
 use crate::{AppState, Library};
+use crate::db::now;
+
+/// The pictures the core reads, for a book's or comic's pages and an archive's (D-252): the file
+/// dialogs offer the same (`PICTURE_FILES` in the UI).
+pub(crate) const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
 const SAMPLE: u64 = 64 * 1024;
 
@@ -218,9 +223,9 @@ pub fn check_missing(library: &Library) -> AppResult<usize> {
             let tx = conn.transaction()?;
             {
                 let mut update = tx.prepare(
-                    "UPDATE files SET status = ?2, \
-                     last_seen_at = CASE WHEN ?2 = 'ok' THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE last_seen_at END \
-                     WHERE id = ?1",
+                    concat!("UPDATE files SET status = ?2, \
+                     last_seen_at = CASE WHEN ?2 = 'ok' THEN ", now!(), " ELSE last_seen_at END \
+                     WHERE id = ?1"),
                 )?;
                 for (id, status) in &changes {
                     update.execute(params![id, status])?;
@@ -282,8 +287,8 @@ pub fn relink(library: &Library, folder: &Path) -> AppResult<RelinkReport> {
             let tx = conn.transaction()?;
             {
                 let mut update = tx.prepare(
-                    "UPDATE files SET path = ?2, volume_id = ?3, status = 'ok', \
-                     last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                    concat!("UPDATE files SET path = ?2, volume_id = ?3, status = 'ok', \
+                     last_seen_at = ", now!(), " WHERE id = ?1"),
                 )?;
                 for (id, path) in &found {
                     update.execute(params![id, path.display().to_string(), volume_serial(path)])?;

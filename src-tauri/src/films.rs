@@ -13,8 +13,8 @@ use crate::error::{AppError, AppResult};
 use crate::files::{safe_name, unique_path};
 use crate::library::{category_id, reindex, sort_key, with_library};
 use crate::{AppState, Library};
+use crate::db::now;
 
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /// A series in Movies & Series, to add episodes to.
 #[derive(Debug, Serialize)]
@@ -111,7 +111,7 @@ pub fn to_films(conn: &mut Connection, request: &ToFilms) -> AppResult<Vec<i64>>
             for id in &request.ids {
                 // Movies & Series show their own default shape (horizontal unless set, D-174); collections belong to Videos.
                 tx.execute(
-                    &format!("UPDATE items SET category_id = ?2, collection_id = NULL, metadata = json_remove(metadata, '$.coverShape'), updated_at = {NOW} WHERE id = ?1"),
+                    concat!("UPDATE items SET category_id = ?2, collection_id = NULL, metadata = json_remove(metadata, '$.coverShape'), updated_at = ", now!(), " WHERE id = ?1"),
                     params![id, films],
                 )?;
                 tx.execute("DELETE FROM item_collections WHERE item_id = ?1", [id])?;
@@ -193,14 +193,7 @@ fn into_series(tx: &Connection, films: i64, ids: &[i64], target: &SeriesTarget, 
         tx.execute("DELETE FROM items_fts WHERE rowid = ?1", [id])?;
         tx.execute("DELETE FROM items WHERE id = ?1", [id])?;
     }
-    tx.execute(
-        &format!(
-            "UPDATE items SET metadata = json_set(metadata, '$.seasons', \
-               (SELECT count(DISTINCT coalesce(json_extract(p.metadata, '$.season'), 1)) FROM parts p WHERE p.item_id = items.id AND p.kind = 'episode')), \
-             updated_at = {NOW} WHERE id = ?1"
-        ),
-        [series],
-    )?;
+    count_seasons(tx, series)?;
     reindex(tx, series)?;
     Ok(series)
 }
@@ -211,11 +204,9 @@ fn into_series(tx: &Connection, films: i64, ids: &[i64], target: &SeriesTarget, 
 /// How many seasons a series has, kept in its metadata.
 fn count_seasons(tx: &Connection, series: i64) -> rusqlite::Result<()> {
     tx.execute(
-        &format!(
-            "UPDATE items SET metadata = json_set(metadata, '$.seasons', \
+        concat!("UPDATE items SET metadata = json_set(metadata, '$.seasons', \
                (SELECT count(DISTINCT coalesce(json_extract(p.metadata, '$.season'), 1)) FROM parts p WHERE p.item_id = items.id AND p.kind = 'episode')), \
-             updated_at = {NOW} WHERE id = ?1"
-        ),
+             updated_at = ", now!(), " WHERE id = ?1"),
         [series],
     )?;
     Ok(())
@@ -246,7 +237,7 @@ pub fn arrange(conn: &mut Connection, series: i64, order: &[i64]) -> AppResult<(
         tx.execute("UPDATE parts SET position = ?2, number = ?3 WHERE id = ?1", params![part, position as i64, *number])?;
         tx.execute("UPDATE files SET position = ?2 WHERE part_id = ?1", params![part, position as i64])?;
     }
-    tx.execute(&format!("UPDATE items SET updated_at = {NOW} WHERE id = ?1"), [series])?;
+    tx.execute(concat!("UPDATE items SET updated_at = ", now!(), " WHERE id = ?1"), [series])?;
     tx.commit()?;
     Ok(())
 }

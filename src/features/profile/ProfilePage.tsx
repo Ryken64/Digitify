@@ -13,6 +13,7 @@ import { LogoMark } from "../arcade/logos";
 import { hours, PROFILE_KEY, sinceLabel, useProfile, useProfileExtras, useProfileSummary, type ProfileSummary } from "./data";
 import { drawShareCard } from "./shareCard";
 import { DEFAULT_VIEW, PictureAdjuster, ProfileAvatar, ProfileBanner } from "./Picture";
+import { PICTURE_FILES } from "../../lib/format";
 
 /**
  * `/profile` (D-149): your own page in Digitify, on this computer and with no account. A banner and
@@ -268,7 +269,7 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
   };
   const pick = (kind: "avatar" | "banner") =>
     run(async () => {
-      const path = await openDialog({ multiple: false, title: kind === "avatar" ? "Choose your picture" : "Choose your banner", filters: [{ name: "Pictures", extensions: ["jpg", "jpeg", "png", "webp", "bmp", "gif"] }] });
+      const path = await openDialog({ multiple: false, title: kind === "avatar" ? "Choose your picture" : "Choose your banner", filters: [PICTURE_FILES] });
       if (typeof path === "string") await api.profileSetImage(kind, { path });
     });
   const save = () =>

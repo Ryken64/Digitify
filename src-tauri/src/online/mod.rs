@@ -10,6 +10,7 @@
 //!
 //! Digitify goes online only here, when the owner pastes a link, and when an online item is played.
 
+pub mod filmlinks;
 pub(crate) mod http;
 pub mod keys;
 pub mod link;
@@ -207,21 +208,10 @@ pub fn online_cancel(app: AppHandle, online: State<'_, OnlineState>, id: Option<
     online.cancel(&app, id);
 }
 
-#[tauri::command]
-pub fn online_retry(app: AppHandle, online: State<'_, OnlineState>, id: u64) {
-    online.retry(&app, id);
-}
-
 /// Pauses downloads, or lets them go on (D-218).
 #[tauri::command]
 pub fn online_pause(app: AppHandle, online: State<'_, OnlineState>, paused: bool) {
     online.pause(&app, paused);
-}
-
-/// Takes finished, failed and cancelled entries off the list.
-#[tauri::command]
-pub fn online_clear(app: AppHandle, online: State<'_, OnlineState>) {
-    online.clear(&app);
 }
 
 /// Downloads items saved as online items (D-133), each replacing its online item and keeping its

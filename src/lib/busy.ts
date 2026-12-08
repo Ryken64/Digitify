@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { createStore, useStore } from "./store";
 
 /**
  * Something you asked for is still being done (D-143): any call to the core that takes more than
@@ -41,13 +41,11 @@ function label(command: string): string {
 const SHOW_AFTER_MS = 500;
 let next = 0;
 const shown = new Map<number, string>();
-let snapshot: string | null = null;
-const listeners = new Set<() => void>();
+const current = createStore<string | null>(null);
 
 function emit() {
   const labels = [...shown.values()];
-  snapshot = labels.length ? labels[labels.length - 1] : null;
-  listeners.forEach((listener) => listener());
+  current.set(labels.length ? labels[labels.length - 1] : null);
 }
 
 /** Watches one call to the core; returns the same promise. */
@@ -68,11 +66,5 @@ export function trackBusy<T>(command: string, promise: Promise<T>): Promise<T> {
 
 /** What's being done right now (after a moment), or null. */
 export function useBusy(): string | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    () => snapshot,
-  );
+  return useStore(current);
 }

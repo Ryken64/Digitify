@@ -1,16 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { usePreferences, cardSizeOf, sizeKeyOf } from "../../../lib/preferences";
+import { usePreferences, cardSizeOf } from "../../../lib/preferences";
 import { CardSkeleton, MediaCard } from "../../../components/MediaCard";
 import { CollectionCard } from "../../../components/CollectionCard";
-import { GAP, useWidth, type ViewProps, ONLINE_HEAD, OnlineDivider, useAspects, onlineLabel } from "./shared";
+import { GAP, useWidth, type ViewProps, SECTION_HEAD, SectionDivider, useAspects, sectionHeads } from "./shared";
 
 /**
  * Covers in rows of the same height: vertical, square, round and horizontal covers sit side by side
  * at one height, each as wide as its shape needs (the view's kinds and shapes come from the core,
  * so every row is known before its cards load).
  */
-export function GridView({ cache, total, lead, slots, shape, params, onlineFrom, leadAspect }: ViewProps) {
+export function GridView({ cache, total, lead, slots, shape, params, sizeKey, sections, leadAspect }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
   const width = useWidth(scroll);
@@ -18,7 +18,8 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
   // One art height in every view, whatever its category, so a cover is the same size in Videos,
   // Music or Everything; each is as wide as its shape needs.
   // Each category's own size, unless Settings says one for all (D-198).
-  const artHeight = Math.round(cardSizeOf(preferences, sizeKeyOf(params)) * 1.5);
+  const artHeight = Math.round(cardSizeOf(preferences, sizeKey) * 1.5);
+  const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
   const layout = useMemo(() => {
     const natural = aspects.map((aspect) => Math.round(artHeight * aspect));
     const rows: number[] = [0];
@@ -26,7 +27,7 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
     let used = 0;
     natural.forEach((w, i) => {
       const need = used === 0 ? w : used + GAP + w;
-      if (used > 0 && (i === onlineFrom || need > Math.max(width, w))) {
+      if (used > 0 && (heads.has(i) || need > Math.max(width, w))) {
         rows.push(i);
         rowWidths.push(used);
         used = w;
@@ -62,11 +63,12 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
     // Every row centered on its own, so rows of different widths (mixed shapes, the last row)
     // don't leave one edge further out than another (D-043).
     const offsets = rowWidths.map((w) => Math.max(0, Math.floor((width - w) / 2)));
-    const headRow = onlineFrom != null && onlineFrom > 0 && onlineFrom < total ? rows.indexOf(onlineFrom) : -1;
-    return { widths, starts: rows, offsets, heights, headRow };
-  }, [aspects, onlyPhotos, total, width, artHeight, onlineFrom]);
+    // Each line goes over the row its part starts on.
+    const headRows = new Map([...heads].map(([from, section]) => [rows.indexOf(from), section]));
+    return { widths, starts: rows, offsets, heights, headRows };
+  }, [aspects, onlyPhotos, total, width, artHeight, heads]);
   const rowCount = Math.max(0, layout.starts.length - 1);
-  const rowHeight = (index: number) => (layout.heights[index] ?? artHeight) + 44 + GAP + 10 + (index === layout.headRow ? ONLINE_HEAD : 0);
+  const rowHeight = (index: number) => (layout.heights[index] ?? artHeight) + 44 + GAP + 10 + (layout.headRows.has(index) ? SECTION_HEAD : 0);
   // Light mode draws fewer rows ahead of the scroll.
   const virtualizer = useVirtualizer({ count: rowCount, getScrollElement: () => scroll.current, estimateSize: rowHeight, overscan: preferences.lightMode ? 1 : 3 });
   useEffect(() => virtualizer.measure(), [virtualizer, layout, artHeight]);
@@ -84,11 +86,11 @@ export function GridView({ cache, total, lead, slots, shape, params, onlineFrom,
           rows.map((row) => {
             const from = layout.starts[row.index];
             const to = layout.starts[row.index + 1];
-            const head = row.index === layout.headRow;
+            const head = layout.headRows.get(row.index);
             return (
               <Fragment key={row.key}>
-              {head && <OnlineDivider top={row.start} label={onlineLabel(params.category)} />}
-              <div className="grid-row flow" style={{ transform: `translateY(${row.start + (head ? ONLINE_HEAD : 0)}px)`, left: layout.offsets[row.index] ?? 0, columnGap: GAP, ["--row" as string]: row.index }}>
+              {head && <SectionDivider top={row.start} label={head.label} icon={head.icon} />}
+              <div className="grid-row flow" style={{ transform: `translateY(${row.start + (head ? SECTION_HEAD : 0)}px)`, left: layout.offsets[row.index] ?? 0, columnGap: GAP, ["--row" as string]: row.index }}>
                 {Array.from({ length: to - from }, (_, k) => {
                   const index = from + k;
                   const item = cache.get(index);

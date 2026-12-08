@@ -1867,7 +1867,7 @@
   border-color: var(--accent);
   background: var(--gel);
 }
-/* Play and ⋯ come on a game as the pointer or the keys reach it, or while its menu is open. */
+/* The ⋯ comes on a game as the pointer or the keys reach it, or while its menu is open. */
 .arcade-list-actions {
   position: absolute;
   top: 50%;
@@ -1886,13 +1886,12 @@
 .arcade-list-row:hover .arcade-list-game,
 .arcade-list-row:has(:focus-visible) .arcade-list-game,
 .arcade-list-row:has([data-state="open"]) .arcade-list-game {
-  padding-right: 64px;
+  padding-right: 34px;
 }
 /* Its ⋯ open (a right-click too): the game stays lit while its menu shows. */
 .arcade-list-row:has([data-state="open"]) {
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
-.arcade-list-play,
 .arcade-list-more {
   display: grid;
   place-items: center;
@@ -1909,20 +1908,6 @@
 .arcade-list-more[data-state="open"] {
   background: color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
-}
-/* Play as the boxes' and the details' Play (D-203): the accent's primary button. */
-.arcade-list-play.btn-primary {
-  border: 1px solid var(--accent-edge);
-  background: var(--gel);
-  color: var(--accent-ink);
-  box-shadow: 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.arcade-list-play.btn-primary:hover {
-  box-shadow: 0 0 0 3px var(--accent-ring), 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.arcade-list-play:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .arcade-list-empty {
   margin: 10px 8px;

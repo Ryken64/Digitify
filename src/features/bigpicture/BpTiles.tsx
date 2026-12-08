@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { type ItemCard } from "../../lib/api";
 import { useCoverShape } from "../../lib/preferences";
-import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../components/SourceTag";
+import { FilmTag, FormatTag, SourceTag } from "../../components/SourceTag";
 import { CoverPreview } from "../../components/CoverPreview";
 import { Cover } from "../../components/common";
 import { ProgressMark } from "../../components/MediaCard";
@@ -28,10 +28,10 @@ export function Tile({ item, autofocus, height = 300 }: { item: ItemCard; autofo
       data-favorite={item.isFavorite || undefined}
       onClick={() => void navigate({ to: "/bp", search: { screen: "item", id: item.id } })}
     >
-      <span className="bp-tile-art" data-shape={shape} style={{ width, height }} {...sourceProps(item.source)}>
+      <span className="bp-tile-art" data-shape={shape} style={{ width, height }}>
         <Cover item={item} size="cover" />
         <CoverPreview item={item} />
-        <SourceTag service={item.source} online={item.online} />
+        <SourceTag service={item.source} online={item.online} link={item.link} />
         <FilmTag item={item} />
         {!item.online && <FormatTag item={item} />}
         {item.isFavorite && <Heart className="bp-tile-fav" size={22} fill="currentColor" aria-label="Favorite" />}

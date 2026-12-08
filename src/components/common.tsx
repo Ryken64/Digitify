@@ -77,7 +77,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 /** Category icons by name (the core accepts the same names). */
-export const CATEGORY_ICONS: Record<string, ComponentType<LucideProps>> = {
+const CATEGORY_ICONS: Record<string, ComponentType<LucideProps>> = {
   book: BookOpen,
   comic: PanelsTopLeft,
   manga: BookOpenText,
@@ -131,7 +131,7 @@ export interface CoverSource {
 }
 
 /** A picture that's a GIF: its previews show the file itself, so it moves (D-178). */
-export function isGif(item: { handler: string; formats?: string[]; versions?: { format: string | null }[] }): boolean {
+function isGif(item: { handler: string; formats?: string[]; versions?: { format: string | null }[] }): boolean {
   if (item.handler !== "image") return false;
   return !!item.formats?.some((f) => f.toLowerCase() === "gif") || !!item.versions?.some((v) => v.format?.toLowerCase() === "gif");
 }

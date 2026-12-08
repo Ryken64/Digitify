@@ -1,0 +1,246 @@
+/* ---------------------------------------------------------------- closing, what's new (D-080, D-081) */
+
+.close-confirm {
+  width: min(440px, calc(100vw - 32px));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 28px 22px;
+  text-align: center;
+}
+.close-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.close-confirm-text {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.close-confirm-check {
+  margin-top: 4px;
+}
+.close-confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.whats-new {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(760px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.whats-new-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 28px 20px;
+  background:
+    radial-gradient(ellipse 80% 120% at 0% 0%, color-mix(in srgb, var(--accent-bright) 22%, transparent), transparent 70%),
+    var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.whats-new-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+}
+.whats-new-version {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.whats-new-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.whats-new-body {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 28px 8px;
+}
+.whats-new-older {
+  margin: 22px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--muted);
+}
+.whats-new-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.whats-new-list li {
+  display: flex;
+  gap: 14px;
+}
+.whats-new-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-bright) 15%, transparent);
+  color: var(--accent-text);
+}
+.whats-new-list strong {
+  display: block;
+  margin: 1px 0 2px;
+  font-weight: 900;
+}
+.whats-new-list p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.whats-new-fixed {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface-hover);
+}
+.whats-new-fixed h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.whats-new-fixed ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.whats-new-fixed li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.whats-new-fixed li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent-text);
+}
+/* Updates (D-181). */
+.update-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.update-body {
+  padding-top: 6px;
+}
+.update-body p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.update-error {
+  color: var(--danger, #e5484d);
+  font-weight: 600;
+}
+.update-progress {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+}
+.update-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.2));
+  overflow: hidden;
+}
+.update-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-bright, var(--accent));
+  transition: width 200ms linear;
+}
+.update-actions {
+  display: flex;
+  gap: 8px;
+}
+.whats-new-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* Settings › Library holds its categories and views as groups (D-082). */
+.settings-subhead {
+  margin: 26px 0 4px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.settings-group {
+  margin: 0;
+}
+
+/* Hold the X to quit (D-085): a ring fills around it while it's held. */
+.round-btn.close {
+  position: relative;
+}
+.hold-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.hold-ring circle {
+  fill: none;
+  stroke: #e5484d;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+}
+.round-btn.close.holding .hold-ring circle {
+  opacity: 1;
+  animation: hold-fill var(--hold, 1100ms) linear forwards;
+}
+@keyframes hold-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Home's tiles (D-086): rows of equal tiles; a shorter last row sits centered under the others. */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tile-gap, 20px);
+}
+.tiles > .tile {
+  flex: 0 0 calc((100% - (var(--cols, 6) - 1) * var(--tile-gap, 20px)) / var(--cols, 6));
+  min-width: 0;
+}

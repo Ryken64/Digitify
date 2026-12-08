@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, State};
 use crate::error::AppResult;
 use crate::import::{self, Reread};
 use crate::AppState;
+use crate::db::now;
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -89,7 +90,7 @@ pub async fn library_refresh(app: AppHandle, state: State<'_, AppState>, categor
             }
             if !changed {
                 library.db.with(|conn| {
-                    conn.execute("UPDATE files SET status = 'ok', last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1", [row.id])?;
+                    conn.execute(concat!("UPDATE files SET status = 'ok', last_seen_at = ", now!(), " WHERE id = ?1"), [row.id])?;
                     Ok(())
                 })?;
                 continue;

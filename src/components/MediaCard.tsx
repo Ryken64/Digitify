@@ -8,7 +8,7 @@ import { useSelectable } from "../lib/selection";
 import { Cover } from "./common";
 import { ItemQuickMenu } from "./ItemQuick";
 import { useCoverShape } from "../lib/preferences";
-import { FilmTag, FormatTag, SourceTag, sourceProps } from "./SourceTag";
+import { FilmTag, FormatTag, SourceTag } from "./SourceTag";
 import { CoverPreview } from "./CoverPreview";
 
 /** The case band (Blu-ray blue, DVD black) on a film or series that came from a disc (its disc format, D-029). */
@@ -21,7 +21,7 @@ export function caseBand(item: ItemCard): "bluray" | "dvd" | null {
 export const isFinished = (item: { progress?: number | null; completed?: boolean }) => !!item.completed || (item.progress ?? 0) >= 0.999;
 
 /** A favorite's heart (D-185): Arcade's mark, at the cover's bottom right, the same in the whole library. */
-export function FavMark() {
+function FavMark() {
   return (
     <span className="arcade-fav lib-fav" title="Favorite">
       <Heart size={13} fill="currentColor" strokeWidth={2.4} aria-label="Favorite" />
@@ -57,7 +57,7 @@ export function ProgressMark({ item, className = "card-progress" }: { item: { pr
  * A file that can't be found (D-184): over the middle of its cover, whatever the cover's shape,
  * the cover a little dimmed behind it, instead of a chip in a corner.
  */
-export function MissingMark() {
+function MissingMark() {
   return (
     <span className="missing-mark" title="The file can't be found at its saved location">
       <span>
@@ -75,7 +75,7 @@ export function MissingMark() {
 export function CoverMarks({ item }: { item: ItemCard }) {
   return (
     <>
-      <SourceTag service={item.source} online={item.online} />
+      <SourceTag service={item.source} online={item.online} link={item.link} />
       <FilmTag item={item} />
       {!item.online && <FormatTag item={item} />}
       {item.isFavorite && <FavMark />}
@@ -93,11 +93,11 @@ export const MediaCard = memo(function MediaCard({ item, width, index, transitio
   const { shape, aspect } = useCoverShape()(item);
   return (
     <Link to={itemPath(item)} params={{ id: String(item.id) }} className="card" style={width ? { width } : undefined} data-blip {...props}>
-      <div className="card-art" data-shape={shape} data-vt={transitionId} style={{ aspectRatio: aspect }} {...sourceProps(item.source)}>
+      <div className="card-art" data-shape={shape} data-vt={transitionId} style={{ aspectRatio: aspect }}>
         <Cover item={item} />
         <CoverPreview item={item} />
         {/* Online: where it's from, with the cloud, at the top left as the kind tags are (D-185). */}
-        <SourceTag service={item.source} online={item.online} />
+        <SourceTag service={item.source} online={item.online} link={item.link} />
         <FilmTag item={item} />
         {!item.online && <FormatTag item={item} />}
         {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}

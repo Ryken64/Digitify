@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
 import { Moon } from "lucide-react";
 import { api } from "./api";
 import { useMusic } from "./music/MusicProvider";
+import { createStore, useStore } from "./store";
 
 /**
  * The sleep timer (D-061): music and videos stop by themselves after a while, or at the end of
@@ -10,23 +11,17 @@ import { useMusic } from "./music/MusicProvider";
  */
 type Timer = { endsAt: number; minutes: number } | { endOf: true } | null;
 
-let timer: Timer = null;
-const listeners = new Set<() => void>();
-const set = (next: Timer) => {
-  timer = next;
-  listeners.forEach((l) => l());
-};
+const timer = createStore<Timer>(null);
+const set = timer.set;
 export const sleepTimer = {
-  get: () => timer,
-  set,
-  subscribe: (l: () => void) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  },
+  ...timer,
   /** Whether it waits for the end of the track or episode. */
-  atEnd: () => !!timer && "endOf" in timer,
+  atEnd: () => {
+    const now = timer.get();
+    return !!now && "endOf" in now;
+  },
 };
-export const useSleepTimer = () => useSyncExternalStore(sleepTimer.subscribe, sleepTimer.get);
+const useSleepTimer = () => useStore(timer);
 
 const FADE_SECONDS = 20;
 

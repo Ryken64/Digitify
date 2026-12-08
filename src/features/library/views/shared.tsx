@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cloud } from "lucide-react";
+import { Cloud, HardDrive, Server } from "lucide-react";
 import { api, type ItemCard, type QueryParams } from "../../../lib/api";
 import { coverShapeOf, FILMS, SHAPE_ASPECT, usePreferences } from "../../../lib/preferences";
 import type { CoverShape } from "../../../lib/api";
@@ -36,7 +36,7 @@ export interface CardSource {
 }
 
 /** Item aspects with the collections' (square, as playlists and artists, D-185) put in at their places. */
-export function withSlots(slots: number[], total: number, itemAspects: number[], leadAspect = 1): number[] {
+function withSlots(slots: number[], total: number, itemAspects: number[], leadAspect = 1): number[] {
   const out: number[] = [];
   const places = new Set(slots);
   let next = 0;
@@ -64,24 +64,40 @@ export interface ViewProps {
   /** The view's usual cover shape (an item may have its own). */
   shape: CoverShape | "book";
   params: Omit<QueryParams, "offset" | "limit">;
-  /** Where the online items start, below a line (Music and Videos under All, D-183). */
-  onlineFrom?: number | null;
+  /** Where its cover size is kept: its media's, or its Collections tab's own (D-245). */
+  sizeKey: string;
+  /** Where each later part starts, below a line: the online items in Music and Videos under All
+      (D-183), the copies on your network and the streaming services' in Movies & Series (D-242). */
+  sections?: ViewSection[] | null;
   /** The lead cards' proportions: collections, playlists and artists square (D-185). */
   leadAspect?: number;
 }
 
-/** The height of the line above the online items. */
-export const ONLINE_HEAD = 46;
-
-/** What the line over the online media says: Music's and Videos' by name, Everything's for both (D-189). */
-export function onlineLabel(category: string | null | undefined): string {
-  return category === "music" ? "Online music" : category === "videos" ? "Online videos" : "Online";
+/** A part of a view below a line: where it starts, what the line says, and its symbol. */
+export interface ViewSection {
+  from: number;
+  label: string;
+  /** On this computer, on a server on your network, or online (D-242, D-247). */
+  icon: SectionIcon;
 }
 
-export function OnlineDivider({ top, label }: { top: number; label: string }) {
+type SectionIcon = "digital" | "server" | "online";
+const SECTION_ICONS = { digital: HardDrive, server: Server, online: Cloud };
+
+/** The height of a section's line (Digital, Server or Online) above its first item. */
+export const SECTION_HEAD = 46;
+
+/** The lines a view draws, by the item they stand above. */
+export function sectionHeads(sections: ViewSection[] | null | undefined, total: number): Map<number, ViewSection> {
+  return new Map((sections ?? []).filter((s) => s.from >= 0 && s.from < total).map((s) => [s.from, s]));
+}
+
+/** A section's line: its symbol, its name, and a rule across the view (D-183, D-242, D-247). */
+export function SectionDivider({ top, label, icon }: { top: number; label: string; icon: SectionIcon }) {
+  const Icon = SECTION_ICONS[icon];
   return (
-    <div className="online-divider" style={{ transform: `translateY(${top}px)` }} role="heading" aria-level={2}>
-      <Cloud size={16} strokeWidth={2.4} aria-hidden />
+    <div className="section-divider" style={{ transform: `translateY(${top}px)` }} role="heading" aria-level={2}>
+      <Icon size={16} strokeWidth={2.4} aria-hidden />
       <span>{label}</span>
     </div>
   );
@@ -90,11 +106,11 @@ export function OnlineDivider({ top, label }: { top: number; label: string }) {
 /** Marks a cover with its item, so a layout change can move it from its old place to its new one. */
 export const vt = (id: number) => ({ "data-vt": id });
 
-export const SHAPE_CODES: Record<string, CoverShape> = { s: "square", d: "disc", p: "poster", l: "landscape" };
-export const HANDLER_CODES: Record<string, string> = { b: "book", c: "comic", v: "video", m: "video", a: "audio", g: "generic", i: "image" };
+const SHAPE_CODES: Record<string, CoverShape> = { s: "square", d: "disc", p: "poster", l: "landscape" };
+const HANDLER_CODES: Record<string, string> = { b: "book", c: "comic", v: "video", m: "video", a: "audio", g: "generic", i: "image" };
 
 /** The aspect of each item in a view, in view order, from the core's two-letter codes (`m` is Movies & Series). */
-export function aspectsOf(codes: string, total: number, fallback: number, defaults: Parameters<typeof coverShapeOf>[1]): number[] {
+function aspectsOf(codes: string, total: number, fallback: number, defaults: Parameters<typeof coverShapeOf>[1]): number[] {
   const aspects: number[] = [];
   for (let i = 0; i < total; i++) {
     const code = codes[i * 2];

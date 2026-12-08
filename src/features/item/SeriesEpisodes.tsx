@@ -3,14 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowDown, ArrowUp, Check, Clapperboard, Film, FilePlus, GripVertical, ImagePlus, Loader2, RotateCcw, X } from "lucide-react";
 import { api, artworkUrl, errorText, type Episode, type ImportMode, type ItemCard, type ItemDetail } from "../../lib/api";
-import { plural } from "../../lib/format";
+import { plural, PICTURE_FILES } from "../../lib/format";
 import { usePreferences } from "../../lib/preferences";
 import { libraryChanged } from "../../lib/queries";
 import { arrayMove, useReorder } from "../../lib/reorder";
 import { Cover, Dialog } from "../../components/common";
 
 const VIDEO_EXTENSIONS = ["mp4", "m4v", "mkv", "mov", "avi", "webm", "wmv", "mpg", "mpeg", "ts", "m2ts", "ogv", "flv"];
-const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "bmp"];
 
 /** "S1 · E3" for an episode. */
 export function episodeCode(episode: Pick<Episode, "season" | "number">): string {
@@ -95,7 +94,7 @@ export function SeriesEpisodesEditor({ item }: { item: ItemDetail }) {
     return run(`Adding ${plural(paths.length, "episode")}…`, () => api.seriesAddFiles(item.id, paths, target, mode));
   };
   const chooseThumb = async (episode: Episode) => {
-    const path = await open({ multiple: false, title: "Choose the episode's thumbnail", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+    const path = await open({ multiple: false, title: "Choose the episode's thumbnail", filters: [PICTURE_FILES] });
     if (typeof path === "string") void run(null, () => api.episodeSetThumb(episode.id, path));
   };
   const frameThumb = (episode: Episode) => run(null, () => api.episodeSetThumb(episode.id, null).then(() => api.episodeThumbsFill(item.id)));

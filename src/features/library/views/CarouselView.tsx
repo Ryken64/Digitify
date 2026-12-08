@@ -10,7 +10,7 @@ import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { caseBand } from "../../../components/MediaCard";
 import { CollectionCarouselItem } from "../../../components/CollectionCard";
-import { FilmTag, FormatTag, SourceTag, sourceProps } from "../../../components/SourceTag";
+import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
 import { useSize, type ViewProps, vt, useAspects } from "./shared";
@@ -189,7 +189,7 @@ export function CarouselView({ cache, total, lead, slots, shape, params, leadAsp
   );
 }
 
-export function CarouselCover({ item, index, front, shape, style, onPick }: { item: ItemCard; index: number; front: boolean; shape: string; style: CSSProperties; onPick: () => void }) {
+function CarouselCover({ item, index, front, shape, style, onPick }: { item: ItemCard; index: number; front: boolean; shape: string; style: CSSProperties; onPick: () => void }) {
   const band = caseBand(item);
   const { selecting, checked, props } = useSelectable(item.id, index);
   return (
@@ -200,7 +200,6 @@ export function CarouselCover({ item, index, front, shape, style, onPick }: { it
       data-shape={shape}
       style={style}
       {...vt(item.id)}
-      {...sourceProps(item.source)}
       title={item.title}
       draggable={false}
       tabIndex={front ? 0 : -1}
@@ -217,7 +216,7 @@ export function CarouselCover({ item, index, front, shape, style, onPick }: { it
     >
       <Cover item={item} />
       <CoverPreview item={item} />
-      <SourceTag service={item.source} online={item.online} />
+      <SourceTag service={item.source} online={item.online} link={item.link} />
       <FilmTag item={item} />
       {!item.online && <FormatTag item={item} />}
       {band && <div className={`card-case ${band}`}>{band === "bluray" ? "BLU-RAY" : "DVD"}</div>}

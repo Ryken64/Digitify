@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useMusic } from "./music/MusicProvider";
 
 /** What a video player does with the media keys while it plays (D-058). */
-export interface VideoMediaHandler {
+interface VideoMediaHandler {
   title: string;
   subtitle?: string | null;
   /** Its cover, for the system's "now playing" card (D-168). */

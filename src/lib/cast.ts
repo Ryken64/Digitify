@@ -1,14 +1,13 @@
-import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, type CastStatus } from "./api";
+import { createStore, useStore } from "./store";
 
 /**
  * What's being cast to a Chromecast (D-202), from the core's `cast-status` events, for the cast
  * screen and the title bar's Casting button. Where it is is kept as it plays (every few seconds and
  * at the end), as the player does, whichever screen is open.
  */
-let latest: CastStatus | null = null;
-const listeners = new Set<() => void>();
+const status = createStore<CastStatus | null>(null);
 const SAVE_EVERY_S = 5;
 let saved = { key: "", time: -1, ended: false };
 
@@ -16,8 +15,7 @@ let saved = { key: "", time: -1, ended: false };
 export const isCasting = (status: CastStatus | null): boolean => !!status && status.state !== "stopped" && status.state !== "error";
 
 function set(next: CastStatus) {
-  latest = next;
-  listeners.forEach((l) => l());
+  status.set(next);
   keep(next);
 }
 
@@ -47,19 +45,16 @@ export function watchCasting() {
   void listen<CastStatus>("cast-status", ({ payload }) => set(payload));
   void api
     .castStatus()
-    .then((now) => now && !latest && set(now))
+    .then((now) => now && !status.get() && set(now))
     .catch(() => {});
 }
 
 export const casting = {
-  get: () => latest,
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
+  get: status.get,
+  subscribe: status.subscribe,
   /** Saves where it is now, before the casting stops or moves back to this computer. */
   async saveNow() {
-    const now = latest;
+    const now = status.get();
     if (now && isCasting(now) && now.duration > 0 && now.state !== "ended" && now.time > 0) {
       await api.watchProgressSave(now.itemId, now.partId, now.time, now.duration).catch(() => {});
     }
@@ -68,5 +63,5 @@ export const casting = {
 
 /** The latest status, a stop or an error included (the cast screen says what happened). */
 export function useCastStatus(): CastStatus | null {
-  return useSyncExternalStore(casting.subscribe, casting.get);
+  return useStore(status);
 }

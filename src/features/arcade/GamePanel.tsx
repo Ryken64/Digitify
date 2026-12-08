@@ -7,7 +7,8 @@ import { BadgeCheck, Info, Tag, ChevronDown, Clock, FolderOpen, Heart, ImagePlus
 import { api, errorText, type ArcadeEmulator, type ArcadeGame } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { useGameCover } from "./GameCoverMenu";
-import { chooseGameIcon, CollectionMenu } from "./Collections";
+import { CollectionMenu } from "./Collections";
+import { chooseGameIcon } from "./GameMenu";
 import { GameIcon, ICONS_KEY } from "./GameList";
 import { consoleOf, gameAspect, GameCover, lastPlayed, PLATFORM_NAMES, playTime, playsIn, STORE_NAMES } from "./shared";
 

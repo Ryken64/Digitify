@@ -8,9 +8,10 @@ import { useSelection } from "../lib/selection";
  * menu (`children`, the menu's items), and the windows it opens (`dialogs`). None of their clicks
  * reach the cover's link around it; only the button's own click is kept from following that link
  * (a dialog's form still submits). In a library view, `selectId` adds Select at its end (D-209):
- * selecting starts, with this one ticked.
+ * selecting starts, with this one ticked. `footer` comes last, below a line of its own: an item's
+ * Remove (D-250), away from the rest so it isn't pressed by mistake.
  */
-export function QuickMenu({ label, onOpenChange, dialogs, selectId, children }: { label: string; onOpenChange?: (open: boolean) => void; dialogs?: ReactNode; selectId?: number; children: ReactNode }) {
+export function QuickMenu({ label, onOpenChange, dialogs, selectId, footer, children }: { label: string; onOpenChange?: (open: boolean) => void; dialogs?: ReactNode; selectId?: number; footer?: ReactNode; children: ReactNode }) {
   const selection = useSelection();
   const stop = (event: SyntheticEvent) => {
     event.stopPropagation();
@@ -39,6 +40,12 @@ export function QuickMenu({ label, onOpenChange, dialogs, selectId, children }: 
                 >
                   <ListChecks size={16} /> Select
                 </DropdownMenu.Item>
+              </>
+            )}
+            {footer && (
+              <>
+                <DropdownMenu.Separator className="menu-separator" />
+                {footer}
               </>
             )}
           </DropdownMenu.Content>

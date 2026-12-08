@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-export interface EmbedState {
+interface EmbedState {
   playing: boolean;
   /** Seconds, when the player reports it. */
   time: number | null;

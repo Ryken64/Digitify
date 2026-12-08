@@ -9,6 +9,7 @@ import { CoverAdjustDialog } from "../../components/CoverAdjust";
 import { coverViewOf } from "../../components/common";
 import { CoverPicker } from "./CoverPicker";
 import { gameAspect } from "./shared";
+import { PICTURE_FILES } from "../../lib/format";
 
 /**
  * A game's cover choices (D-121, D-190), for its panel's Cover menu and its ⋯ alike: covers found to
@@ -31,7 +32,7 @@ export function useGameCover(game: ArcadeGame) {
     }
   };
   const choose = async () => {
-    const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }] });
+    const path = await openDialog({ multiple: false, title: "Choose a cover", filters: [PICTURE_FILES] });
     if (typeof path === "string") await run(() => api.arcadeSetCover(game.id, path));
   };
   // In this order, named so (D-234): one's own picture, covers found, the default back, framing.

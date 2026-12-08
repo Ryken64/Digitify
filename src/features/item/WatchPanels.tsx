@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, Circle, Play } from "lucide-react";
-import { api, type Episode, type ItemDetail } from "../../lib/api";
+import { Check, Circle, CloudOff, ExternalLink, Play, Server } from "lucide-react";
+import { api, errorText, type Episode, type FilmLinkKind, type ItemDetail } from "../../lib/api";
 import { libraryChanged } from "../../lib/queries";
 import { EpisodeThumb, useEpisodeThumbs } from "./SeriesEpisodes";
 
@@ -13,6 +14,69 @@ export function canWatch(item: ItemDetail): boolean {
 }
 
 export const isSeries = (item: ItemDetail) => (item.metadata as Record<string, unknown>).kind === "series";
+
+/**
+ * A Movies & Series link (D-241): `streaming` (a service's page, opened in the browser) or `network`
+ * (a network copy, played here from a server on the local network); null for anything else.
+ */
+export function linkOf(item: { online: ItemDetail["online"] }): FilmLinkKind | null {
+  const source = item.online;
+  if (!source || source.downloaded) return null;
+  return source.provider === "streaming" || source.provider === "network" ? source.provider : null;
+}
+
+/** Whether a network copy's server answers (asked again every half minute while it's shown). */
+function useServerOn(item: ItemDetail): boolean | undefined {
+  const network = linkOf(item) === "network";
+  const query = useQuery({ queryKey: ["network-reachable", item.id], queryFn: () => api.networkReachable(item.id), enabled: network, staleTime: 10_000, refetchInterval: 30_000 });
+  return network ? query.data : undefined;
+}
+
+/** A streaming link's Play: the movie or series on its service, in the browser. */
+export function StreamingPlay({ item }: { item: ItemDetail }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" className="btn btn-primary" title="Opens in your browser" onClick={() => void api.onlineOpen(item.id).catch((reason) => setError(errorText(reason)))}>
+        <ExternalLink size={16} /> Play on {item.online?.service}
+      </button>
+      {error && <div className="dialog-error">{error}</div>}
+    </>
+  );
+}
+
+/** A network copy's Play, or "Server offline" while its server doesn't answer. */
+export function NetworkPlay({ item }: { item: ItemDetail }) {
+  const on = useServerOn(item);
+  if (on === false) {
+    return (
+      <button type="button" className="btn btn-primary" disabled title={`${item.online?.service} isn't answering: it may be off, or this computer isn't on its network.`}>
+        <CloudOff size={16} /> Server offline
+      </button>
+    );
+  }
+  return <WatchButton item={item} />;
+}
+
+/** Where a Movies & Series link is, under its title: its service, or its server and whether it's on. */
+export function LinkChip({ item }: { item: ItemDetail }) {
+  const link = linkOf(item);
+  const on = useServerOn(item);
+  if (!link || !item.online) return null;
+  const service = item.online.service;
+  if (link === "streaming") {
+    return (
+      <span className="chip online-chip" title={`Plays on ${service}, in your browser, where you're signed in`}>
+        <ExternalLink size={12} /> {service} · Opens in your browser
+      </span>
+    );
+  }
+  return (
+    <span className={`chip online-chip${on === false ? " warning" : ""}`} title="A network copy: it plays here from its server, while the server is on and this computer is on its network">
+      {on === false ? <CloudOff size={12} /> : <Server size={12} />} {service} · {on === false ? "Server offline" : "On your network"}
+    </span>
+  );
+}
 
 function minutes(ms: number | null): string {
   return ms ? `${Math.max(1, Math.round(ms / 60000))} min` : "";
@@ -27,7 +91,7 @@ function nextUp(episodes: Episode[]): Episode | null {
   return episodes.find((e) => !e.completed && e.progress > 0) ?? episodes.find((e) => !e.completed) ?? episodes[0] ?? null;
 }
 
-export function useEpisodes(item: ItemDetail) {
+function useEpisodes(item: ItemDetail) {
   return useQuery({ queryKey: ["episodes", item.id], queryFn: () => api.episodesList(item.id), enabled: isSeries(item) });
 }
 
@@ -55,7 +119,10 @@ export function WatchButton({ item }: { item: ItemDetail }) {
 export function WatchedButton({ item }: { item: ItemDetail }) {
   const queryClient = useQueryClient();
   const episodes = useEpisodes(item);
-  const watched = isSeries(item) ? (episodes.data?.length ?? 0) > 0 && episodes.data!.every((e) => e.completed) : (item.progress ?? 0) >= 0.92;
+  // A streaming series has no episodes here (D-241): it's marked as one.
+  const list = episodes.data ?? [];
+  const byEpisode = isSeries(item) && list.length > 0;
+  const watched = byEpisode ? list.every((e) => e.completed) : (item.progress ?? 0) >= 0.92;
   const toggle = async () => {
     await api.watchMark(item.id, null, !watched);
     libraryChanged(queryClient);
@@ -63,7 +130,7 @@ export function WatchedButton({ item }: { item: ItemDetail }) {
   };
   return (
     <button type="button" className="btn" aria-pressed={watched} onClick={() => void toggle()}>
-      {watched ? <Check size={16} /> : <Circle size={16} />} {watched ? "Watched" : isSeries(item) ? "Mark all watched" : "Mark as watched"}
+      {watched ? <Check size={16} /> : <Circle size={16} />} {watched ? "Watched" : byEpisode ? "Mark all watched" : "Mark as watched"}
     </button>
   );
 }

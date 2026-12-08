@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api, type OnlineJob, type TransferStats } from "./api";
 import { useImporter } from "./importer";
 import { usePreferences } from "./preferences";
+import { createStore, useStore } from "./store";
 
 /**
  * What's coming in (D-217, D-218), for the bar at the bottom and the Downloads & imports page: the
@@ -21,7 +22,7 @@ export function useOnlineQueue(): OnlineJob[] {
   return queue.data ?? [];
 }
 
-export const isRunning = (job: OnlineJob) => job.state === "pending" || job.state === "working";
+const isRunning = (job: OnlineJob) => job.state === "pending" || job.state === "working";
 
 /** What's coming in now: link jobs waiting or working, and files being imported, with how far along. */
 export function useIncoming() {
@@ -54,24 +55,16 @@ interface Speed {
   peak: number;
 }
 
-let speed: Speed = { samples: [], stats: null, peak: 0 };
+const speed = createStore<Speed>({ samples: [], stats: null, peak: 0 });
 let last: { at: number; downloaded: number } | null = null;
 let users = 0;
 let timer = 0;
-const listeners = new Set<() => void>();
-
-function publish(next: Speed) {
-  speed = next;
-  listeners.forEach((listener) => listener());
-}
-
 function tick() {
   void api
     .transfersStats()
     .then((stats) => {
       const at = Date.now();
-      let samples = speed.samples;
-      let peak = speed.peak;
+      let { samples, peak } = speed.get();
       if (last) {
         const seconds = Math.max(0.25, (at - last.at) / 1000);
         const now = Math.max(0, (stats.downloaded - last.downloaded) / seconds);
@@ -79,7 +72,7 @@ function tick() {
         peak = Math.max(peak, now);
       }
       last = { at, downloaded: stats.downloaded };
-      publish({ samples, stats, peak });
+      speed.set({ samples, stats, peak });
     })
     .catch(() => undefined);
 }
@@ -105,13 +98,7 @@ export function useSpeed(active: boolean): Speed {
       }
     };
   }, [active]);
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => speed,
-  );
+  return useStore(speed);
 }
 
 /** The disks, the library's marked; looked at again every two minutes (every few seconds on the page). */

@@ -1,6 +1,26 @@
-/* Phase 5 views (D-023) and everything added after, in parts loaded in this order (D-173): shelves
-   and Home, statistics and music, online imports and extras, then Now playing through the profile. */
+/* Phase 5 views (D-023) and everything added after, in parts loaded in this order (D-173, D-254):
+   the order is the cascade's, so a part keeps its place and a new rule goes in the part it's about. */
 @import "./views/shelves-and-home.css";
 @import "./views/stats-and-music.css";
-@import "./views/online-and-extras.css";
-@import "./views/now-playing-to-profile.css";
+/* Online, the covers' marks, the Library's and Arcade's tools, then what came with each (D-028 to D-069,
+   D-216 to D-246). */
+@import "./views/online.css";
+@import "./views/cover-marks.css";
+@import "./views/collection-cards.css";
+@import "./views/motion.css";
+@import "./views/library-toolbar.css";
+@import "./views/palette.css";
+@import "./views/review-and-goals.css";
+@import "./views/corner-video.css";
+@import "./views/settings-extras.css";
+@import "./views/calendar-and-year.css";
+@import "./views/resume-night-and-refresh.css";
+@import "./views/bottom-bar.css";
+@import "./views/downloads.css";
+/* Now playing through the profile and Home's shortcuts (D-078 to D-184). */
+@import "./views/now-playing.css";
+@import "./views/closing-and-whats-new.css";
+@import "./views/achievements.css";
+@import "./views/library-header-and-arcade.css";
+@import "./views/profile.css";
+@import "./views/home-shortcuts.css";

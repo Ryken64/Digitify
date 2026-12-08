@@ -71,13 +71,10 @@ impl Job {
             return;
         }
         let result = library.db.with(|conn| {
-            // One more collection for it (D-185): it keeps any others. Online media goes in none.
+            // One more collection for it (D-185): it keeps any others. Videos saved online go in too (D-244).
             let moved = conn.execute(
-                concat!(
-                    "INSERT OR IGNORE INTO item_collections (item_id, collection_id) SELECT ?2, ?1 FROM items i \
-                     WHERE i.id = ?2 AND i.category_id = (SELECT category_id FROM collections WHERE id = ?1) AND NOT ",
-                    crate::library::online_only!()
-                ),
+                "INSERT OR IGNORE INTO item_collections (item_id, collection_id) SELECT ?2, ?1 FROM items i \
+                 WHERE i.id = ?2 AND i.category_id = (SELECT category_id FROM collections WHERE id = ?1)",
                 rusqlite::params![collection, item],
             )?;
             if moved > 0 {
@@ -317,21 +314,7 @@ impl OnlineState {
         emit(app, &self.shared);
     }
 
-    pub fn retry(&self, app: &AppHandle, id: u64) {
-        {
-            let mut jobs = self.shared.jobs.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(job) = jobs.iter_mut().find(|j| j.id == id && matches!(j.state, JobState::Failed | JobState::Cancelled) && j.entry.available) {
-                job.state = JobState::Pending;
-                job.error = None;
-                job.progress = None;
-                job.cancel = Arc::new(AtomicBool::new(false));
-                job.requeue = Arc::new(AtomicBool::new(false));
-            }
-        }
-        self.shared.wake.notify_all();
-        emit(app, &self.shared);
-    }
-
+    /// Takes finished, failed and cancelled entries off the list (History's Clear, D-137).
     pub fn clear(&self, app: &AppHandle) {
         self.shared.jobs.lock().unwrap_or_else(|e| e.into_inner()).retain(|j| matches!(j.state, JobState::Pending | JobState::Working));
         emit(app, &self.shared);
@@ -432,10 +415,7 @@ fn sync_playlist(library: &Library, shared: &Shared, batch: u64) {
     let result = library.db.with(|conn| {
         let mut added = Vec::new();
         for item in items {
-            if let Some(part) = conn
-                .query_row("SELECT id FROM parts WHERE item_id = ?1 AND kind = 'track' ORDER BY position LIMIT 1", [item], |row| row.get::<_, i64>(0))
-                .ok()
-            {
+            if let Ok(part) = conn.query_row("SELECT id FROM parts WHERE item_id = ?1 AND kind = 'track' ORDER BY position LIMIT 1", [item], |row| row.get::<_, i64>(0)) {
                 if !base.contains(&part) {
                     added.push(part);
                 }

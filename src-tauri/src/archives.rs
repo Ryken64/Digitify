@@ -8,7 +8,7 @@ use std::path::Path;
 use sevenz_rust2::{ArchiveReader, Password};
 
 use crate::error::{AppError, AppResult};
-use crate::files::natural_cmp;
+use crate::files::{natural_cmp, IMAGE_EXTENSIONS};
 
 /// Largest entry read into memory (a page, or ComicInfo.xml).
 const MAX_ENTRY: u64 = 64 * 1024 * 1024;
@@ -218,8 +218,6 @@ pub fn each(path: &Path, format: Format, wanted: impl Fn(&str) -> bool, mut visi
     }
     Ok(())
 }
-
-const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
 pub fn is_image(name: &str) -> bool {
     Path::new(name)

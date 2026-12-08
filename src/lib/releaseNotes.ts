@@ -12,6 +12,28 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.15.0",
+    date: "2026-12-08",
+    added: [
+      { icon: "download", title: "History of everything added", text: "Downloads & Imports' History now holds everything added to the Library and Arcade, and what's taken out: links, files, movies and series from a link, games Arcade finds or you add, what was there before, and what's removed. By day, with covers, filtered by Library, Arcade, Downloads or Failed; a scan's many games are one row that opens to the list." },
+      { icon: "film", title: "Movies and series from a streaming service", text: "Movies & Series › Add › From a link: paste a movie's or a series' link from Netflix, Disney+, Max, Prime Video and more, and it becomes a card with its title and picture. Play opens it in your browser, where you're signed in; mark it watched by hand." },
+      { icon: "film", title: "Network copies", text: "From a link also takes a movie or a whole series from a server on your own network that needs no account (a NAS, a home media server such as dxFlix): it plays here in Digitify's player, resuming where you stopped, while the server is on. Paste a series' link again to add its new episodes; its page says Server offline when it isn't answering." },
+    ],
+    fixed: [
+      "Movies & Series has one row of buttons: All, Movies, Series, Digital, Online and Server. Under All, Movies and Series, the copies on your network and the streaming services' cards come last, each below its own line, as online items do in Music and Videos.",
+      "Online videos, and Movies & Series' streaming cards and network copies, go in collections and can be favorites, from their ⋯, their page, the selection bar or a collection's Add media; online music still stays out of favorites and playlists. In Favorites, what plays online comes last, below its line.",
+      "Where a view mixes what's on this computer with online or server items, the files have a line of their own at the top, Digital, as Online and Server have below them; in Music and Videos the line over online items reads just Online.",
+      "Online videos and songs no longer have a colored border around their covers: their service's tag says where they play, as on Movies & Series' online cards.",
+      "Videos' Favorites and its collections have All, Digital and Online, as its Media tab has.",
+      "An online video's or song's ⋯ and right-click menu starts with Play, as Movies & Series' online and server copies do.",
+      "Every item's ⋯ and right-click menu ends with Remove…, in red below its own line; it asks before removing the item from Digitify, and never deletes your files.",
+      "Now playing, in the app and in Big Picture, shows a song over an hour in hours (1:15:00, not 75:00), as everywhere else.",
+      "Every window that picks a picture (a cover, a background, your profile's picture, an episode's) takes TIF too.",
+      "A category's Collections tab, and Music's Playlists tab, have a Size of their own, apart from Media's and Tracks'; inside a collection or a playlist, items keep the regular size.",
+      "In Arcade's list, a game no longer shows a round Play as the pointer reaches it: Play is the first thing in its ⋯ menu and its right-click menu, as it now is on Arcade's boxes and Home's games too.",
+    ],
+  },
+  {
     version: "0.14.2",
     date: "2026-12-07",
     added: [
@@ -497,7 +519,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
 ];
 
 /** -1, 0 or 1, comparing "1.2.3" versions. */
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
   const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {

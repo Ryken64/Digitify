@@ -1074,18 +1074,6 @@
   background: var(--bar);
   transition: width 200ms var(--ease);
 }
-.progress.indeterminate span {
-  width: 30%;
-  animation: indeterminate 1.2s var(--ease) infinite;
-}
-@keyframes indeterminate {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
 
 /* ---------------------------------------------------------------- settings */
 
@@ -1530,23 +1518,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.optional-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.optional-field fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.optional-field fieldset:disabled {
-  opacity: 0.55;
 }
 
 /* ---------------------------------------------------------------- selecting many items */

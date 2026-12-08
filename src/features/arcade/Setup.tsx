@@ -429,7 +429,7 @@ function FoldersTab({ status, games, onRun }: { status: ArcadeStatus; games: Arc
   );
 }
 
-export type Run = (action: () => Promise<unknown>) => Promise<void>;
+type Run = (action: () => Promise<unknown>) => Promise<void>;
 
 /** Opens a launcher or an emulator by itself (D-238), from its row; it says so for a moment. */
 /** A row's options or folders opening under it (D-240): its arrow alone, round, as Open is. */

@@ -22,8 +22,11 @@ static MAKING: Mutex<()> = Mutex::new(());
 const MOMENT: f64 = 2.0;
 const SHORT: f64 = 6.0;
 
+/// A video's clip: where it is (or will be), its key, the video's file and its length.
+pub type Clip = (PathBuf, String, PathBuf, Option<f64>);
+
 /// Where a video's clip is (or will be) and its key, when it's a video in Videos with its file here.
-pub fn clip_of(library: &Library, item: i64) -> AppResult<Option<(PathBuf, String, PathBuf, Option<f64>)>> {
+pub fn clip_of(library: &Library, item: i64) -> AppResult<Option<Clip>> {
     let found = library.db.with(|conn| {
         let row: Option<Option<f64>> = conn
             .query_row(
@@ -135,10 +138,8 @@ pub fn prune(library: &Library) -> AppResult<usize> {
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let item = name.split('-').next().and_then(|id| id.parse::<i64>().ok());
-        if item.is_none_or(|id| !kept.contains(&id)) || name.ends_with(".part") {
-            if std::fs::remove_file(entry.path()).is_ok() {
-                removed += 1;
-            }
+        if (item.is_none_or(|id| !kept.contains(&id)) || name.ends_with(".part")) && std::fs::remove_file(entry.path()).is_ok() {
+            removed += 1;
         }
     }
     Ok(removed)

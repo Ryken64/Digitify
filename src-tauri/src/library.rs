@@ -12,6 +12,7 @@ use tauri::State;
 use crate::error::{AppError, AppResult};
 use crate::organize::NamedRef;
 use crate::{artwork, files, AppState, Library};
+use crate::db::now;
 
 // ---------------------------------------------------------------------------------------------
 // Shared helpers
@@ -144,7 +145,7 @@ macro_rules! item_handler {
 }
 
 /// SQL: the item `i` is online only (D-028): saved from a link, not downloaded. Such media is
-/// never a favorite, in a playlist or in a collection (D-185). A literal, for `concat!` and `format!`.
+/// plays in its service's player (D-185); online music is never a favorite, in a playlist or in a collection. A literal, for `concat!` and `format!`.
 macro_rules! online_only {
     () => {
         "EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0)"
@@ -277,6 +278,9 @@ pub struct ItemCard {
     pub completed: bool,
     /// How its cover is framed, when adjusted (D-184).
     pub cover_view: Option<CoverView>,
+    /// A Movies & Series link (D-241): `streaming` (opens in the browser) or `network` (a network
+    /// copy, played here from a server on the local network).
+    pub link: Option<String>,
 }
 
 /**
@@ -362,6 +366,42 @@ pub async fn library_query_aspects(state: State<'_, AppState>, params: QueryPara
     .await
 }
 
+/// SQL: the item `i` is a Movies & Series link of `provider` (D-241), a streaming service's card or a
+/// copy on your network; only ever called with those two words.
+fn linked(provider: &str) -> String {
+    format!("EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider = '{provider}')")
+}
+
+/// How many items `params` matches, and how many of them play online, from a streaming service or
+/// a server on your network: where a view's Digital, Online and Server lines go (D-252), in one count.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SectionCounts {
+    pub total: i64,
+    pub online: i64,
+    pub streaming: i64,
+    pub network: i64,
+}
+
+#[tauri::command]
+pub async fn library_section_counts(state: State<'_, AppState>, params: QueryParams) -> AppResult<SectionCounts> {
+    with_library(&state, move |library| library.db.with(|conn| section_counts(conn, &params))).await
+}
+
+fn section_counts(conn: &Connection, params: &QueryParams) -> AppResult<SectionCounts> {
+    let QueryParts { joins, filter, args, counted, .. } = QueryParts::new(params);
+    let sql = format!(
+        "SELECT count(*), coalesce(sum({}), 0), coalesce(sum({}), 0), coalesce(sum({}), 0) FROM items i{joins}{filter}",
+        online_only!(),
+        linked("streaming"),
+        linked("network")
+    );
+    let counts = conn.query_row(&sql, params_from_iter(args[..counted].iter()), |row| {
+        Ok(SectionCounts { total: row.get(0)?, online: row.get(1)?, streaming: row.get(2)?, network: row.get(3)? })
+    })?;
+    Ok(counts)
+}
+
 /// Every id matching `params`, in view order (for "Select all"). Capped at 100,000.
 #[tauri::command]
 pub async fn library_query_ids(state: State<'_, AppState>, params: QueryParams) -> AppResult<Vec<i64>> {
@@ -401,7 +441,7 @@ const CARD_COLUMNS: &str = concat!("i.id, i.title, \
     (SELECT o.service FROM online_sources o WHERE o.item_id = i.id AND o.provider <> 'web' AND o.downloaded = 0), \
     json_extract(i.metadata, '$.discFormat'),     CASE WHEN c.handler = 'image' THEN ", photo_aspect!(), " END,     json_extract(i.metadata, '$.kind'), \
     coalesce((SELECT pr.completed FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), 0), \
-    json_extract(i.metadata, '$.coverView')");
+    json_extract(i.metadata, '$.coverView'),     (SELECT o.provider FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider IN ('streaming', 'network'))");
 
 fn card(row: &Row<'_>) -> rusqlite::Result<ItemCard> {
     let formats: Option<String> = row.get(9)?;
@@ -432,6 +472,7 @@ fn card(row: &Row<'_>) -> rusqlite::Result<ItemCard> {
         kind: row.get(19)?,
         completed: row.get::<_, i64>(20)? != 0,
         cover_view: CoverView::from_json(row.get(21)?),
+        link: row.get(22)?,
     })
 }
 
@@ -518,6 +559,8 @@ impl QueryParts {
         match params.ownership.as_deref() {
             Some("digital") => conditions.push("EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital')".into()),
             Some("online") => conditions.push(online_only!().into()),
+            // Movies & Series from a link (D-242): a streaming service's page, or a copy on your network.
+            Some(provider @ ("streaming" | "network")) => conditions.push(linked(provider)),
             _ => {}
         }
         let filter = if conditions.is_empty() { String::new() } else { format!(" WHERE {}", conditions.join(" AND ")) };
@@ -557,7 +600,19 @@ impl QueryParts {
             && (matches!(params.category.as_deref(), Some("music") | Some("videos")) || params.online_last)
             && search.is_none()
             && params.sort.as_deref() != Some("custom");
-        let order = if online_last { format!("{}, {order}", online_only!()) } else { order };
+        // Movies & Series under All, Movies or Series: the copies on this computer, then those on your
+        // network, then the streaming services' (D-242).
+        let films_last = matches!(params.ownership.as_deref(), None | Some("") | Some("all"))
+            && params.category.as_deref() == Some("video")
+            && search.is_none()
+            && params.sort.as_deref() != Some("custom");
+        let order = if online_last {
+            format!("{}, {order}", online_only!())
+        } else if films_last {
+            format!("{}, {}, {order}", linked("streaming"), linked("network"))
+        } else {
+            order
+        };
         Self { joins, filter, args, counted, order }
     }
 }
@@ -689,7 +744,7 @@ const BLURB_CHARS: usize = 420;
 
 /// "1 h 52 min", "48 min" or "3 min".
 pub fn length_label(seconds: f64) -> Option<String> {
-    if !(seconds >= 30.0) {
+    if seconds.is_nan() || seconds < 30.0 {
         return None;
     }
     let minutes = (seconds / 60.0).round() as i64;
@@ -997,7 +1052,7 @@ fn because(conn: &Connection) -> AppResult<Option<Because>> {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Resume {
-    Item { card: ItemCard },
+    Item { card: Box<ItemCard> },
     Game { id: i64, title: String },
 }
 
@@ -1018,7 +1073,7 @@ pub fn resume(conn: &Connection) -> AppResult<Option<Resume>> {
         .ok();
     match (item, game) {
         (Some((_, at)), Some((id, title, played))) if played > at => Ok(Some(Resume::Game { id, title })),
-        (Some((id, _)), _) => Ok(cards_by_ids(conn, &[id])?.into_iter().next().map(|card| Resume::Item { card })),
+        (Some((id, _)), _) => Ok(cards_by_ids(conn, &[id])?.into_iter().next().map(|card| Resume::Item { card: Box::new(card) })),
         (None, Some((id, title, _))) => Ok(Some(Resume::Game { id, title })),
         (None, None) => Ok(None),
     }
@@ -1318,8 +1373,8 @@ fn write_item(conn: &Connection, item_id: Option<i64>, edit: &ItemEdit) -> AppRe
     let id = match item_id {
         Some(id) => {
             conn.execute(
-                "UPDATE items SET title = ?2, sort_title = ?3, subtitle = ?4, year = ?5, description = ?6, \
-                 category_id = ?7, metadata = ?8, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET title = ?2, sort_title = ?3, subtitle = ?4, year = ?5, description = ?6, \
+                 category_id = ?7, metadata = ?8, updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, title, sort_key(title), subtitle, edit.year, description, category, metadata],
             )?;
             id
@@ -1354,24 +1409,30 @@ pub async fn item_update(state: State<'_, AppState>, id: i64, edit: ItemEdit) ->
     .await
 }
 
-/// Saved online and not downloaded (D-028): it plays in its service's player.
-pub(crate) fn is_online(conn: &Connection, item: i64) -> rusqlite::Result<bool> {
-    conn.query_row("SELECT EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = ?1 AND o.downloaded = 0)", [item], |row| row.get(0))
+/// Online music, which plays in its service's player: never a favorite (D-185, D-247), in no playlist
+/// or collection (D-244). Online videos, films and series and the copies on a server can be all three.
+pub(crate) fn online_music(conn: &Connection, item: i64) -> rusqlite::Result<bool> {
+    conn.query_row(
+        concat!("SELECT c.handler = 'audio' AND ", online_only!(), " FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?1"),
+        [item],
+        |row| row.get(0),
+    )
+    .or_else(|e| if matches!(e, rusqlite::Error::QueryReturnedNoRows) { Ok(false) } else { Err(e) })
 }
 
-/// Online media isn't a favorite or in a playlist (D-185): it isn't a copy of one's own and plays in
+/// Online music isn't a favorite or in a playlist (D-185): it isn't a copy of one's own and plays in
 /// its service's player, so it works differently from a file.
-pub(crate) const ONLINE_NOT_FAVORITE: &str = "Online media can't be a favorite: it plays in its service's player, not from a copy of your own.";
+pub(crate) const ONLINE_NOT_FAVORITE: &str = "Online music can't be a favorite: it plays in its service's player, not from a copy of your own.";
 
 #[tauri::command]
 pub async fn item_set_favorite(state: State<'_, AppState>, id: i64, favorite: bool) -> AppResult<()> {
     with_library(&state, move |library| {
         library.db.with(|conn| {
-            if favorite && is_online(conn, id)? {
+            if favorite && online_music(conn, id)? {
                 return Err(AppError::msg(ONLINE_NOT_FAVORITE));
             }
             conn.execute(
-                "UPDATE items SET is_favorite = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET is_favorite = ?2, updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, favorite],
             )?;
             conn.execute("UPDATE parts SET is_favorite = ?2 WHERE item_id = ?1 AND kind = 'track'", params![id, favorite])?;
@@ -1391,7 +1452,7 @@ pub async fn item_set_cover_view(state: State<'_, AppState>, id: i64, view: Opti
 pub(crate) fn set_cover_view(conn: &Connection, id: i64, view: Option<CoverView>) -> AppResult<()> {
     match view.and_then(CoverView::tidy) {
         Some(view) => conn.execute(
-            "UPDATE items SET metadata = json_set(coalesce(metadata, '{}'), '$.coverView', json(?2)), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+            concat!("UPDATE items SET metadata = json_set(coalesce(metadata, '{}'), '$.coverView', json(?2)), updated_at = ", now!(), " WHERE id = ?1"),
             params![id, serde_json::to_string(&view).unwrap_or_default()],
         )?,
         None => conn.execute("UPDATE items SET metadata = json_remove(coalesce(metadata, '{}'), '$.coverView') WHERE id = ?1", params![id])?,
@@ -1407,7 +1468,7 @@ pub async fn item_set_review(state: State<'_, AppState>, id: i64, rating: Option
     with_library(&state, move |library| {
         library.db.with(|conn| {
             conn.execute(
-                "UPDATE items SET rating = ?2, note = ?3, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET rating = ?2, note = ?3, updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, rating, note],
             )?;
             Ok(())
@@ -1424,7 +1485,7 @@ pub async fn item_set_cover(state: State<'_, AppState>, id: i64, path: String) -
         let art = artwork::store(&library.folder, &bytes)?;
         library.db.with(|conn| {
             conn.execute(
-                "UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, art.key, art.color],
             )?;
             Ok(())
@@ -1443,7 +1504,7 @@ pub async fn items_set_cover(state: State<'_, AppState>, ids: Vec<i64>, path: St
             let tx = conn.transaction()?;
             for id in &ids {
                 tx.execute(
-                    "UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                    concat!("UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = ", now!(), " WHERE id = ?1"),
                     params![id, art.key, art.color],
                 )?;
             }
@@ -1468,8 +1529,8 @@ pub async fn item_set_backdrop(state: State<'_, AppState>, id: i64, path: Option
         };
         library.db.with(|conn| {
             conn.execute(
-                "UPDATE items SET metadata = CASE WHEN ?2 IS NULL THEN json_remove(metadata, '$.backdropKey') \
-                 ELSE json_set(metadata, '$.backdropKey', ?2) END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
+                concat!("UPDATE items SET metadata = CASE WHEN ?2 IS NULL THEN json_remove(metadata, '$.backdropKey') \
+                 ELSE json_set(metadata, '$.backdropKey', ?2) END, updated_at = ", now!(), " WHERE id = ?1"),
                 params![id, key],
             )?;
             Ok(())
@@ -1490,10 +1551,12 @@ pub struct RemoveReport {
 /// which the UI only sends after explicit confirmation; even then, only copies inside the library
 /// folder are touched, and they go to the Recycle Bin (D-009).
 #[tauri::command]
-pub async fn item_remove(state: State<'_, AppState>, ids: Vec<i64>, trash_managed_copies: bool) -> AppResult<RemoveReport> {
+pub async fn item_remove(app: tauri::AppHandle, state: State<'_, AppState>, ids: Vec<i64>, trash_managed_copies: bool) -> AppResult<RemoveReport> {
     with_library(&state, move |library| {
         let managed: Vec<std::path::PathBuf> = library.db.with(|conn| {
             let tx = conn.transaction()?;
+            // Into History (D-246), named as they were.
+            let named = crate::history::items_named(&tx, &ids)?;
             let mut paths = Vec::new();
             {
                 let mut select = tx.prepare(
@@ -1507,9 +1570,11 @@ pub async fn item_remove(state: State<'_, AppState>, ids: Vec<i64>, trash_manage
                     tx.execute("DELETE FROM items WHERE id = ?1", [id])?;
                 }
             }
+            crate::history::record_removed_items(&tx, &named);
             tx.commit()?;
             Ok(paths)
         })?;
+        let _ = tauri::Emitter::emit(&app, "import-history", ());
         let mut report = RemoveReport { removed: ids.len(), trashed: 0, errors: Vec::new() };
         if trash_managed_copies {
             for path in managed.iter().filter(|p| p.starts_with(&library.folder.root) && p.exists()) {
@@ -1538,6 +1603,30 @@ pub async fn file_reveal(state: State<'_, AppState>, id: i64) -> AppResult<()> {
 #[cfg(test)]
 mod dashboard_tests {
     use rusqlite::params;
+
+    /// D-252: a view's Digital, Server and Online parts counted at once, as the separate filters count them.
+    #[test]
+    fn sections_are_counted_at_once() {
+        let conn = crate::db::memory();
+        let film: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'video'", [], |row| row.get(0)).unwrap();
+        for (title, provider) in [("File", None), ("Stream", Some("streaming")), ("Copy", Some("network")), ("Copy 2", Some("network"))] {
+            conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES (?1, ?2, ?2)", params![film, title]).unwrap();
+            if let Some(provider) = provider {
+                conn.execute(
+                    "INSERT INTO online_sources (item_id, provider, service, kind, external_id, url) VALUES (?1, ?2, 'X', 'film', ?3, 'http://x')",
+                    params![conn.last_insert_rowid(), provider, title],
+                )
+                .unwrap();
+            }
+        }
+        let all = super::QueryParams { category: Some("video".into()), limit: 50, ..Default::default() };
+        let counts = super::section_counts(&conn, &all).unwrap();
+        assert_eq!((counts.total, counts.online, counts.streaming, counts.network), (4, 3, 1, 2));
+        for (ownership, expected) in [("streaming", counts.streaming), ("network", counts.network), ("online", counts.online)] {
+            let one = super::QueryParams { ownership: Some(ownership.into()), ..all.clone() };
+            assert_eq!(super::query(&conn, &one).unwrap().total, expected, "{ownership}");
+        }
+    }
 
     #[test]
     fn tiles_with_a_favorite_cover() {
@@ -1742,7 +1831,7 @@ mod tests {
         conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES ((SELECT id FROM categories WHERE key = 'books'), 'Dune', 'dune')", []).unwrap();
         conn.execute("INSERT INTO progress (item_id, part_id, fraction, updated_at) VALUES (1, 0, 0.4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hours'))", []).unwrap();
         assert!(matches!(resume(&conn).unwrap(), Some(Resume::Item { card }) if card.id == 1));
-        conn.execute("INSERT INTO arcade_games (path, platform, title, sort_title, last_played_at) VALUES ('/g.iso', 'wii', 'Game', 'game', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))", []).unwrap();
+        conn.execute(concat!("INSERT INTO arcade_games (path, platform, title, sort_title, last_played_at) VALUES ('/g.iso', 'wii', 'Game', 'game', ", now!(), ")"), []).unwrap();
         assert!(matches!(resume(&conn).unwrap(), Some(Resume::Game { title, .. }) if title == "Game"), "the game is newer");
         conn.execute("UPDATE arcade_games SET last_played_at = '2000-01-01T00:00:00.000Z'", []).unwrap();
         conn.execute("UPDATE progress SET completed = 1", []).unwrap();

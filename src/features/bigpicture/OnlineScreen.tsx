@@ -8,15 +8,7 @@ import { usePad } from "../../lib/gamepad";
 import { SourceTag } from "../../components/SourceTag";
 import { embedUrl, useEmbedHost } from "../online/OnlinePlayer";
 import { useEmbedControl } from "../online/embedControl";
-
-function clock(seconds: number | null): string {
-  if (seconds == null || !Number.isFinite(seconds)) return "";
-  const s = Math.max(0, Math.round(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rest = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
-}
+import { clock } from "../../lib/format";
 
 /**
  * An online item (D-028) in Big Picture: the service's official player inside Big Picture's own

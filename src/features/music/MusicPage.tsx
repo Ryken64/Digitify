@@ -313,6 +313,7 @@ function MusicSets({ category, tab }: { category: Category; tab: "artists" | "pl
         square
         handler="audio"
         mode="collections"
+        sizeApart={tab === "playlists"}
         tabs={<MusicTabs category={category} tab={tab} />}
         actions={
           tab === "playlists" ? (

@@ -4,7 +4,7 @@ import { framedStyle } from "../../components/common";
 import { artworkUrl, type CoverView } from "../../lib/api";
 
 /** A cover on a collection's card: its picture, and how it was framed for its item (D-184). */
-export interface BpCover {
+interface BpCover {
   key: string;
   view?: CoverView | null;
 }

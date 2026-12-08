@@ -112,7 +112,7 @@ React + TypeScript via Vite, organized by feature:
 | `features/discs/` | **Discs** (`/discs`): drives and their contents, ripping, importing, cataloging, data-disc browsing, and the insert notice; `lib/discs.tsx` keeps drives and jobs current |
 | `features/library/ArrangeDialog.tsx` | "Arrange…": a view's custom order (or a shelf's own order), dragged into place |
 | `features/bigpicture/` | Big Picture (D-025) at `/bp`: its screens, the on-screen keyboard, the cursor and the menu; `Launcher.tsx` opens it with the controller and maps buttons to shortcuts in the readers and the player. `lib/gamepad.ts` reads Xbox and PlayStation controllers (Gamepad API); `lib/bigpicture.ts` keeps whether it's on and moves the selection |
-| `features/arcade/` | Arcade: `ArcadePage.tsx` (the views, the games' board, the Sort menu), `GamePanel.tsx` (a game's panel), `BulkBar.tsx` (several selected games), `Setup.tsx` (Emulators & folders, also in Settings › Arcade), `Collections.tsx`, `ArcadeScreen.tsx` (Big Picture's), `shared.tsx` (badges and the helpers they share) (D-173) |
+| `features/arcade/` | Arcade: `ArcadePage.tsx` (the views, the games' board, the Sort menu), `GamePanel.tsx` (a game's panel), `BulkBar.tsx` (several selected games), `Setup.tsx` (Emulators & folders, also in Settings › Arcade), `Collections.tsx`, `GameMenu.tsx` (a game's ⋯ on its box, its row and Home's, D-254), `ArcadeScreen.tsx` (Big Picture's), `shared.tsx` (badges and the helpers they share) (D-173) |
 | `features/home/` | Home: sections in the user's order, "Customize Home", Featured today and Statistics |
 | `features/music/` | The music category's tabs (artists, tracks, playlists, recently played, favorites) and track lists with their menus and dialogs |
 | `lib/music/` | The music provider: the queue and playback state from `music-event`s, shared by every screen |
@@ -121,7 +121,7 @@ React + TypeScript via Vite, organized by feature:
 | `features/` | Home (category tiles), library views (virtualized grid/list/shelf with multi-select and the bulk bar), organize (collections, move dialogs), item page and forms, import UI, onboarding, settings (Categories, Sound) |
 | `lib/` | Typed API, TanStack Query hooks, paged item cache, preferences (look, palette, theme, accent, motion, music, shelf material, Home's layout, shortcuts), accent contrast math, formatting, `shortcuts.ts` (every keyboard action, its default keys and the user's), `activity.ts` (recording time for Statistics), `reorder.ts` (dragging rows into a new order, for short lists and virtualized ones) |
 | `lib/ambient/` | Ambient music and interface sounds: the "Morning Lounge" composition and synth (`lounge.ts`), the Settings and Big Picture themes (`themes.ts`, D-174), the playback engine with a channel per menu and crossfades between them (`engine.ts`), and its React provider, which picks the channel from the address |
-| `styles/` | Breeze tokens and app styles (D-016); `looks.css` (Cinematic and the Breeze palettes, as token overrides) and `views.css` (shelf materials, detailed and carousel views, Home's widgets) (D-023). `app.css` and `views.css` only load their parts, in order (`styles/app/`: base, shell, pages, readers, viewer and Arcade; `styles/views/`: shelves and Home, statistics and music, online and extras, Now playing to the profile; D-173), so the cascade is the one file's. Nunito, Inter and Archivo are bundled via Fontsource, never loaded online |
+| `styles/` | Breeze tokens and app styles (D-016); `looks.css` (Cinematic and the Breeze palettes, as token overrides) and `views.css` (shelf materials, detailed and carousel views, Home's widgets) (D-023). `app.css` and `views.css` only load their parts, in order (`styles/app/`: base, shell, pages, readers, viewer and Arcade; `styles/views/`: shelves and Home, statistics and music, then one part each for online, the covers' marks, collection cards, motion, the Library's toolbar, the command palette, the review and goals, the corner video, Settings' extras, the calendar and year, resume, night filter and Refresh, the bar at the bottom, Downloads & Imports, Now playing, closing and What's new, achievements, the Library's header and Arcade's collections, the profile and Home's shortcuts; D-173, D-254), so the cascade is the one file's. Every text file has LF line endings (`.gitattributes`, D-254). Nunito, Inter and Archivo are bundled via Fontsource, never loaded online |
 
 ### Ambient music and interface sounds (D-016)
 - **One engine per session** (`lib/ambient/engine.ts`), driven by the provider from preferences. It keeps playing across screens.
@@ -199,7 +199,7 @@ Because the bundled mpv has no disc modules, unprotected discs go through Digiti
 This avoids GPL disc libraries and any decryption code.
 
 ### Embedding mpv video under the web UI
-Proven in PoC 1; see STATUS.md.
+Proven in PoC 1; see its results in [status/0.1-0.11.md](status/0.1-0.11.md) (Phase 0).
 
 1. The core creates a child window (`DigitifyVideoHost`) at the bottom of the z-order, below the WebView2 child window. The host must **not** have `WS_CLIPSIBLINGS`: with it, Windows clips the video away under the WebView.
 2. mpv is started with `--wid` pointing at that host, so it renders inside it.

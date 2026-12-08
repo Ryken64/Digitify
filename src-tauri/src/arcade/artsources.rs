@@ -48,10 +48,13 @@ pub fn keywords(text: &str) -> Vec<String> {
     out
 }
 
+/// A name's match (`word_score`): whole words found, words found anywhere, and the very name.
+pub type Score = (usize, usize, bool);
+
 /// How a name matches the words looked for: how many it has as whole words ("mori" in "Doubutsu no
 /// Mori", not in "Armorines"), how many anywhere, and whether it's the very name. None when it has
 /// none of them.
-pub fn word_score(name: &str, words: &[String], wanted: &str) -> Option<(usize, usize, bool)> {
+pub fn word_score(name: &str, words: &[String], wanted: &str) -> Option<Score> {
     let own: Vec<String> = super::sgdb::search_name(name).split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).filter(|w| !w.is_empty()).collect();
     let joined = simple(name);
     let whole = words.iter().filter(|w| own.iter().any(|o| o == *w)).count();
@@ -67,7 +70,7 @@ pub fn best_by_words<'a>(names: impl Iterator<Item = &'a str>, query: &str, limi
         return Vec::new();
     }
     let wanted = simple(query);
-    let mut scored: Vec<((usize, usize, bool), bool, usize, &str)> = names
+    let mut scored: Vec<(Score, bool, usize, &str)> = names
         .filter_map(|name| word_score(name, &words, &wanted).map(|score| (score, name.contains("(USA"), name.len(), name)))
         .collect();
     // Most whole words, then most words, the very name, a US box, the shortest name.
@@ -348,7 +351,7 @@ pub fn launchbox_by_words(db: &Path, query: &str, platforms: &[&str], games: usi
         .query_map(params_from_iter(values.iter()), |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
         .map(|rows| rows.filter_map(Result::ok).collect())
         .unwrap_or_default();
-    let mut scored: Vec<((usize, usize, bool), usize, i64, String)> = rows
+    let mut scored: Vec<(Score, usize, i64, String)> = rows
         .into_iter()
         .filter_map(|(id, name, alts)| {
             let mut best = word_score(&name, &words, &wanted);

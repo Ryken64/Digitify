@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 
 /** 1-5 stars; choosing the current rating again clears it (D-049). */
-export function StarRating({ value, onChange, size = 22 }: { value: number | null; onChange: (rating: number | null) => void; size?: number }) {
+function StarRating({ value, onChange, size = 22 }: { value: number | null; onChange: (rating: number | null) => void; size?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const shown = hover ?? value ?? 0;
   return (

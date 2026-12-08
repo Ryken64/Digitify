@@ -360,9 +360,7 @@ impl KvReader<'_> {
         loop {
             let kind = self.byte()?;
             if kind == 0x08 {
-                if path.pop().is_none() {
-                    return None;
-                }
+                path.pop()?;
                 continue;
             }
             let key = self.key()?;
@@ -898,7 +896,7 @@ fn xbox_roots() -> Vec<PathBuf> {
         // `.GamingRoot` names the drive's game folders (UTF-16 after an 8-byte header).
         if let Ok(bytes) = std::fs::read(drive.join(".GamingRoot")) {
             if bytes.len() > 8 && &bytes[..4] == b"RGBX" {
-                let units: Vec<u16> = bytes[8..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                let units: Vec<u16> = bytes[8..].as_chunks::<2>().0.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
                 for name in String::from_utf16_lossy(&units).split('\0').filter(|n| !n.is_empty()) {
                     roots.push(drive.join(name));
                 }

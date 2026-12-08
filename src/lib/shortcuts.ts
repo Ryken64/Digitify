@@ -61,7 +61,7 @@ export type ShortcutId = (typeof SHORTCUTS)[number]["id"];
 export type ShortcutMap = Partial<Record<ShortcutId, string[]>>;
 
 const DEFAULTS = new Map<string, readonly string[]>(SHORTCUTS.map((s) => [s.id, s.keys]));
-export const isShortcutId = (id: string): id is ShortcutId => DEFAULTS.has(id);
+const isShortcutId = (id: string): id is ShortcutId => DEFAULTS.has(id);
 
 /** The keys the user changed; set by the preferences provider. */
 let custom: ShortcutMap = {};

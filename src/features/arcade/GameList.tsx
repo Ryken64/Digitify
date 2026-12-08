@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { ArrowDownUp, Check, ChevronDown, ChevronRight, Dices, ListChecks, PanelLeftClose, PanelLeftOpen, Play, Search } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, Dices, ListChecks, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { api, type ArcadeGame } from "../../lib/api";
 import { ARCADE_LIST_WIDTHS, usePreferences, type ArcadeFilter, type ArcadePreferences } from "../../lib/preferences";
 import { hasPlatformLogo, LogoMark } from "./logos";
 import { badgeOf, consoleKey, consoleOf, FILTER_LABELS, SORTS } from "./shared";
-import { GameMenu } from "./Collections";
+import { GameMenu } from "./GameMenu";
 
 /**
  * Each console's own colour in Arcade's list (D-199), the one it's known by: GameCube's purple, the
@@ -303,10 +303,7 @@ export function GameList({
                       </button>
                       {!selecting && (
                         <span className="arcade-list-actions">
-                          <button type="button" className="arcade-list-play btn-primary" aria-label={`Play ${game.title}`} title="Play" disabled={running != null && playing} onClick={() => onPlay(game)}>
-                            <Play size={12} fill="currentColor" />
-                          </button>
-                          <GameMenu game={game} games={games} onDetails={() => onOpen(game)} className="arcade-list-more" />
+                          <GameMenu game={game} games={games} onDetails={() => onOpen(game)} onPlay={() => onPlay(game)} playing={playing} className="arcade-list-more" />
                         </span>
                       )}
                     </li>
