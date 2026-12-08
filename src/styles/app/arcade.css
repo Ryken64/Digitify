@@ -1542,7 +1542,7 @@
 .marquee.on-hover.moving .marquee-inner {
   animation: none;
 }
-:is(.card, .arcade-tile, .bp-tile, .arcade-collection-card, .bp-collection, .track-row, .arcade-console-cards > li):is(:hover, :focus-visible, :focus-within, .bp-selected) .marquee.on-hover.moving .marquee-inner {
+:is(.card, .arcade-tile, .bp-tile, .arcade-collection-card, .bp-collection, .track-row, .arcade-console-cards > li, .now-page-list > li):is(:hover, :focus-visible, :focus-within, .bp-selected) .marquee.on-hover.moving .marquee-inner {
   max-width: none;
   overflow: visible;
   animation: marquee var(--duration, 6s) linear infinite;

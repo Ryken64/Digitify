@@ -12,6 +12,33 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.15.1",
+    date: "2026-12-08",
+    added: [
+      { icon: "music", title: "A fuller player in the bar", text: "The music player at the top shows the cover as the Library does, then the song and its artists, previous, play or pause, next, stop, repeat, mute and the volume. Click anywhere on it for Now playing. Stop needs holding down: a ring fills around it, then the music stops and the queue clears, so a stray click never empties it." },
+      { icon: "library", title: "Rows that fill the width", text: "The Library's and Arcade's covers fill each row from edge to edge, in their order: a row grows or shrinks a little from your Size (taking one more cover, or not, whichever is nearer it) so no gap is left at its end, even with covers of different shapes side by side. The last row keeps that size and starts at the left, as in Steam's library." },
+      { icon: "image", title: "What's over your background", text: "Adjust background chooses what's over your photo: Fade (darkening toward the bottom, as before), Dim, Blur, Vignette (dark edges, the middle clear) or None, the photo as it is. And Settings › Sound › Now playing can turn off the blurred cover behind Now playing." },
+      { icon: "music", title: "Now playing on one screen", text: "Now playing keeps to the window: the cover, the song, its controls and the queue all show, and only the queue scrolls. A song's buttons to move or remove it come out when you point at it, so the names have the room the rest of the time." },
+    ],
+    fixed: [
+      "Now playing has Details, by the heart: it opens the song's page.",
+      "An item's In this series shows each cover in its own shape (a wide video, a poster, a round disc, a photo's proportions) and framed as you set it, all at the same small height as before.",
+      "Turning a page in two-page view with 3D turn or Page curl no longer nudges the pages aside while the page turns.",
+    "Covers stay sharp when you make them bigger or point at them: where a cover is shown larger than its small copy, the full picture is used.",
+    "Arcade's covers no longer shift into place a moment after you open it: a cover whose shape differs from its box shows whole from the start.",
+    "The Library's covers no longer move a moment after a category opens: they wait for their shapes, and the scrollbar's room is always kept, so nothing shifts sideways when it comes or goes.",
+    "The music queue repeats from the start, until you change Repeat.",
+    "A song's name too long for Now playing's queue slides to show the rest: the one playing always, the others when you point at them.",
+    "Collections, playlists and artists all show at the default size, with no Size slider, as Arcade's collections; inside one, Size works as always.",
+    "Arcade's games no longer come back out of line, with room at the end of the rows, after going to Collections and back to All games.",
+    "Changing the Library's view (Grid, Shelf, List…) no longer slides the covers over the bars at the top and bottom.",
+    "Collections', playlists' and artists' covers are sharp and framed as their items' are, and no longer zoom in when you point at them, as Arcade's collections; in Big Picture too.",
+    "A song clicked in Now playing's queue no longer keeps its buttons out once you move the pointer away.",
+    "Menu music from your Library (on the main menu, in Settings or Big Picture) shows in the bar with the title and artist the Library gives it, renamed or not, not its file's tags.",
+    "The music player in the bar is one size whether library music plays, the menu music plays, or it's off or muted, so nothing in the bar moves.",
+    ],
+  },
+  {
     version: "0.15.0",
     date: "2026-12-08",
     added: [

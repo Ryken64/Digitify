@@ -22,20 +22,14 @@
   background: var(--screen-gloss);
   pointer-events: none;
 }
-/* The items' covers as a mosaic (the shared .mosaic, D-187), filling the card. */
+/* The items' covers as a mosaic (the shared .mosaic, D-187), filling the card. Pointed at, the card
+   lifts as an item's does and its covers stay as they are in their cells, as on Arcade's
+   collections (D-261): no zoom inside. */
 .cover-mosaic {
   position: absolute;
   inset: 0;
   gap: 3px;
   background: var(--raised);
-}
-.cover-mosaic .mosaic-cell > img {
-  transition: scale 0.25s var(--ease);
-}
-/* `scale`, not `transform`: a framed cover's own zoom stays under it. */
-.collection-card:hover .cover-mosaic .mosaic-cell > img,
-.collection-card:focus-visible .cover-mosaic .mosaic-cell > img {
-  scale: 1.05;
 }
 .collection-art:has(.cover-mosaic)::after {
   display: none;

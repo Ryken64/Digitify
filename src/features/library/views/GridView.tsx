@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { usePreferences, cardSizeOf } from "../../../lib/preferences";
 import { CardSkeleton, MediaCard } from "../../../components/MediaCard";
 import { CollectionCard } from "../../../components/CollectionCard";
+import { blockLeft, justifyRows } from "../../../lib/gridBlock";
 import { GAP, useWidth, type ViewProps, SECTION_HEAD, SectionDivider, useAspects, sectionHeads } from "./shared";
 
 /**
@@ -14,59 +15,27 @@ export function GridView({ cache, total, lead, slots, shape, params, sizeKey, se
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
   const width = useWidth(scroll);
-  const { aspects, onlyPhotos } = useAspects(params, slots, total, lead, shape, leadAspect);
+  const { aspects, ready } = useAspects(params, slots, total, lead, shape, leadAspect);
   // One art height in every view, whatever its category, so a cover is the same size in Videos,
   // Music or Everything; each is as wide as its shape needs.
   // Each category's own size, unless Settings says one for all (D-198).
   const artHeight = Math.round(cardSizeOf(preferences, sizeKey) * 1.5);
   const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
   const layout = useMemo(() => {
-    const natural = aspects.map((aspect) => Math.round(artHeight * aspect));
-    const rows: number[] = [0];
-    const rowWidths: number[] = [];
-    let used = 0;
-    natural.forEach((w, i) => {
-      const need = used === 0 ? w : used + GAP + w;
-      if (used > 0 && (heads.has(i) || need > Math.max(width, w))) {
-        rows.push(i);
-        rowWidths.push(used);
-        used = w;
-      } else {
-        used = need;
-      }
-    });
-    rowWidths.push(used);
-    rows.push(total);
-    const widths = [...natural];
-    const heights = rowWidths.map(() => artHeight);
-    // Photos only (D-073): every full row is stretched to the view's width, its photos growing
-    // together at one height (justified rows); the last row keeps the usual height.
-    const MAX = 1.45;
-    if (onlyPhotos && width > 0) {
-      for (let r = 0; r < rowWidths.length - 1; r++) {
-        const from = rows[r];
-        const to = rows[r + 1];
-        const gaps = GAP * (to - from - 1);
-        const scale = Math.min(MAX, (width - gaps) / Math.max(1, rowWidths[r] - gaps));
-        heights[r] = Math.round(artHeight * scale);
-        let sum = 0;
-        for (let i = from; i < to; i++) {
-          widths[i] = Math.floor(natural[i] * scale);
-          sum += widths[i];
-        }
-        // Rounding leftovers go to the last photo, so a full row ends exactly at the edge.
-        const left = scale < MAX ? Math.max(0, width - gaps - sum) : 0;
-        widths[to - 1] += left;
-        rowWidths[r] = sum + left + gaps;
-      }
-    }
-    // Every row centered on its own, so rows of different widths (mixed shapes, the last row)
-    // don't leave one edge further out than another (D-043).
-    const offsets = rowWidths.map((w) => Math.max(0, Math.floor((width - w) / 2)));
+    const natural = aspects.map((aspect) => artHeight * aspect);
+    // Rows that fill the width (D-259): each full row a little bigger or smaller than the chosen
+    // size, taking one cover more or not, whichever is nearer it; the last row of each part keeps
+    // the size above and starts at the left. Photos' rows did this alone before (D-073), and every
+    // row was centered on its own until D-258.
+    const { starts, scales, widths, rowWidths } = justifyRows(natural, new Set(heads.keys()), Math.floor(width), GAP);
+    const heights = scales.map((scale) => Math.round(artHeight * scale));
+    // Centered as one block when no row is full (a few covers start where a full row would).
+    const left = blockLeft(rowWidths, widths, width, GAP);
+    const offsets = rowWidths.map(() => left);
     // Each line goes over the row its part starts on.
-    const headRows = new Map([...heads].map(([from, section]) => [rows.indexOf(from), section]));
-    return { widths, starts: rows, offsets, heights, headRows };
-  }, [aspects, onlyPhotos, total, width, artHeight, heads]);
+    const headRows = new Map([...heads].map(([from, section]) => [starts.indexOf(from), section]));
+    return { widths, starts, offsets, heights, headRows };
+  }, [aspects, width, artHeight, heads]);
   const rowCount = Math.max(0, layout.starts.length - 1);
   const rowHeight = (index: number) => (layout.heights[index] ?? artHeight) + 44 + GAP + 10 + (layout.headRows.has(index) ? SECTION_HEAD : 0);
   // Light mode draws fewer rows ahead of the scroll.
@@ -82,7 +51,10 @@ export function GridView({ cache, total, lead, slots, shape, params, sizeKey, se
   return (
     <div ref={scroll} className="view-scroll">
       <div className="view-canvas" style={{ height: virtualizer.getTotalSize() }}>
+        {/* Drawn once the covers' shapes are known, so they never show in the category's usual
+            shape first and move a frame later (D-258). */}
         {width > 0 &&
+          ready &&
           rows.map((row) => {
             const from = layout.starts[row.index];
             const to = layout.starts[row.index + 1];

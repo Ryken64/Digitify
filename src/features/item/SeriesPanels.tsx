@@ -4,10 +4,19 @@ import type { CSSProperties } from "react";
 import { api, type Handler } from "../../lib/api";
 import { Cover } from "../../components/common";
 import { DoneBadge } from "../../components/MediaCard";
+import { useCoverShape } from "../../lib/preferences";
 
-/** The other volumes of the item's series, in reading order (D-019). */
-export function SeriesPanel({ itemId, handler }: { itemId: number; handler: Handler }) {
+/** The row's one height, whatever the Library's cover size (D-256). */
+const HEIGHT = 138;
+
+/**
+ * The other volumes of the item's series, in reading order (D-019). All one height, small; each
+ * cover in its own shape as the Library shows it (a disc, a poster, a wide video, a photo's
+ * proportions) and framed as it was set (D-256).
+ */
+export function SeriesPanel({ itemId, handler, category }: { itemId: number; handler: Handler; category: string }) {
   const series = useQuery({ queryKey: ["series", itemId], queryFn: () => api.seriesGet(itemId) });
+  const shapeOf = useCoverShape();
   if (!series.data) return null;
   const { name, entries, index } = series.data;
   return (
@@ -19,29 +28,33 @@ export function SeriesPanel({ itemId, handler }: { itemId: number; handler: Hand
         </span>
       </div>
       <div className="series-strip">
-        {entries.map((entry, position) => (
-          <Link
-            key={entry.id}
-            to="/item/$id"
-            params={{ id: String(entry.id) }}
-            className="series-entry"
-            style={handler === "image" && entry.aspect ? { flexBasis: Math.round(138 * entry.aspect) } : undefined}
-            aria-current={position === index ? "page" : undefined}
-            title={entry.title}
-          >
-            {/* Pictures keep their own proportions, all one height (D-178). */}
-            <div className="series-cover" style={handler === "image" && entry.aspect ? { aspectRatio: String(entry.aspect), width: Math.round(138 * entry.aspect) } : undefined}>
-              <Cover item={{ title: entry.title, coverKey: entry.coverKey, handler, id: entry.id, formats: entry.format ? [entry.format] : undefined }} />
-              {entry.completed ? (
-                <DoneBadge size={11} />
-              ) : (
-                entry.progress != null &&
-                entry.progress > 0 && <span className="series-progress" style={{ "--fill": `${entry.progress * 100}%` } as CSSProperties} />
-              )}
-            </div>
-            <span>{entry.label ?? entry.title}</span>
-          </Link>
-        ))}
+        {entries.map((entry, position) => {
+          const own = entry.handler ?? handler;
+          const { shape, aspect } = shapeOf({ handler: own, category: entry.category ?? category, coverShape: entry.coverShape, aspect: entry.aspect });
+          const width = Math.round(HEIGHT * aspect);
+          return (
+            <Link
+              key={entry.id}
+              to="/item/$id"
+              params={{ id: String(entry.id) }}
+              className="series-entry"
+              style={{ flexBasis: width, width }}
+              aria-current={position === index ? "page" : undefined}
+              title={entry.title}
+            >
+              <div className="series-cover" data-shape={shape} style={{ aspectRatio: String(aspect), width, height: HEIGHT }}>
+                <Cover item={{ title: entry.title, coverKey: entry.coverKey, coverView: entry.coverView, handler: own, id: entry.id, formats: entry.format ? [entry.format] : undefined }} />
+                {entry.completed ? (
+                  <DoneBadge size={11} />
+                ) : (
+                  entry.progress != null &&
+                  entry.progress > 0 && <span className="series-progress" style={{ "--fill": `${entry.progress * 100}%` } as CSSProperties} />
+                )}
+              </div>
+              <span>{entry.label ?? entry.title}</span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

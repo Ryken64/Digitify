@@ -580,6 +580,12 @@ export interface SeriesEntry {
   aspect?: number | null;
   /** Its file's format, so a GIF moves in the row (D-178). */
   format?: string | null;
+  /** Its category and kind of media, so its cover has the shape and size it has in the Library (D-256). */
+  category?: string | null;
+  handler?: Handler | null;
+  /** Its own cover shape and framing (D-184, D-256). */
+  coverShape?: CoverShape | null;
+  coverView?: CoverView | null;
 }
 
 /** The volumes of a series in reading order, and where the asked-for item sits. */
@@ -680,6 +686,8 @@ export interface Track {
   coverView?: CoverView | null;
   /** Saved online, not downloaded: a song is never a favorite or in a playlist (D-185, D-247). */
   online?: boolean;
+  /** Its own cover shape, disc or square (D-256). */
+  coverShape?: CoverShape | null;
 }
 
 export interface TrackFilter {

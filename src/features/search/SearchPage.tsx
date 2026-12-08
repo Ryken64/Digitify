@@ -4,6 +4,7 @@ import { BackButton } from "../../components/BackButton";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CircleAlert, Joystick, LibraryBig, LoaderCircle, Search, X } from "lucide-react";
 import { api } from "../../lib/api";
+import { useBlockRows } from "../../lib/gridBlock";
 import { useCoverShape, usePreferences, cardSizeOf } from "../../lib/preferences";
 import { useLibraryVersion } from "../../lib/queries";
 import { MediaCard } from "../../components/MediaCard";
@@ -43,6 +44,9 @@ export function SearchPage() {
   const mediaTotal = media.data?.pages[0]?.total ?? null;
   const { games, status, starting } = useArcade();
   const found = useMemo(() => matchingGames(games.data, query), [games.data, query]);
+  // Its games in a centered block whose rows fill from the left, as in Arcade (D-258).
+  const gamesGrid = useRef<HTMLDivElement>(null);
+  useBlockRows(gamesGrid, "arcade-tile", [found, preferences.arcadeCardSize]);
   const { launch, error, clearError } = useLaunch();
   // As big as Everything's (D-198).
   const artHeight = Math.round(cardSizeOf(preferences, "all") * 1.5);
@@ -139,7 +143,7 @@ export function SearchPage() {
               {found.length === 0 ? (
                 <p className="muted">No game in Arcade matches “{q}”.</p>
               ) : (
-                <div className="arcade-grid" style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }}>
+                <div ref={gamesGrid} className="arcade-grid" style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }}>
                   {found.map((game, index) => (
                     <GameTile
                       key={game.id}

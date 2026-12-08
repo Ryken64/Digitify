@@ -3,7 +3,10 @@
 .now-page {
   position: relative;
   isolation: isolate;
-  min-height: calc(100vh - 110px);
+  /* All on one screen, as Downloads and imports (D-260): only the queue scrolls. */
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
   /* The cover's blurred backdrop reaches past the sides; it mustn't make the page scroll sideways. */
   overflow-x: hidden;
 }
@@ -23,16 +26,19 @@
   from { opacity: 0; }
 }
 .now-back {
+  flex: none;
   margin-bottom: 18px;
 }
 /* The cover, the track and its controls centered in the page's height, as in Big Picture (D-183);
    the queue beside them. */
 .now-stage {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(240px, 380px) minmax(0, 1fr) minmax(300px, 400px);
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
   gap: 40px;
-  min-height: calc(100vh - 190px);
+  min-height: 0;
 }
 .now-art-empty {
   display: grid;
@@ -144,7 +150,9 @@
 .now-page-queue {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 190px);
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
   padding: 18px;
 }
 .now-page-queue .now-queue-head {
@@ -164,7 +172,9 @@
 }
 .now-page-list {
   display: grid;
+  align-content: start;
   gap: 4px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   overflow: auto;
@@ -173,7 +183,6 @@
 .now-page-list li {
   display: flex;
   align-items: center;
-  gap: 4px;
   border-radius: 14px;
 }
 .now-page-list li[aria-current="true"] {
@@ -218,12 +227,12 @@
   min-width: 0;
 }
 .now-page-text strong,
-.now-page-text span {
+.now-page-text > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.now-page-text span {
+.now-page-text > span {
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -232,21 +241,40 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Move and remove come out on hover or focus (D-260); otherwise the names have their room. */
 .now-page-tools {
   display: flex;
+  flex: none;
+  max-width: 0;
+  overflow: hidden;
   opacity: 0;
-  transition: opacity 150ms var(--ease);
+  transition:
+    max-width 180ms var(--ease),
+    opacity 150ms var(--ease);
 }
+/* Only the keyboard's focus keeps them out: a clicked song's focus doesn't (D-261). */
 .now-page-list li:hover .now-page-tools,
-.now-page-list li:focus-within .now-page-tools {
+.now-page-list li:has(:focus-visible) .now-page-tools {
+  max-width: 120px;
   opacity: 1;
 }
 @media (max-width: 1250px) {
   .now-stage {
     grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(220px, 1fr);
   }
   .now-page-queue {
     grid-column: 1 / -1;
+    align-self: stretch;
+  }
+}
+/* A window too short for it all: the page scrolls, as others do. */
+@media (max-height: 620px) {
+  .now-stage {
+    flex: none;
+    grid-template-rows: none;
+  }
+  .now-page-queue {
     max-height: none;
   }
 }
@@ -254,4 +282,44 @@
 a.mini-player-open {
   color: inherit;
   text-decoration: none;
+}
+
+/* The title bar's player (D-256): cover, song, previous, play, next, stop, repeat, mute and volume.
+   A click anywhere on it opens the player's page. */
+.mini-player {
+  gap: 4px;
+  cursor: pointer;
+}
+.mini-player .mini-player-open {
+  margin-right: 4px;
+}
+.mini-player .mini-cover {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.mini-player .music-play {
+  width: 36px;
+  height: 36px;
+}
+.mini-player .music-volume {
+  margin-left: 2px;
+}
+/* Stop and clear, held (D-257): a ring fills around the button, as around the X held to quit. */
+.mini-stop {
+  position: relative;
+}
+.mini-stop .hold-ring circle {
+  fill: none;
+  stroke: #e5484d;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+}
+.mini-stop.holding .hold-ring circle {
+  opacity: 1;
+  animation: hold-fill var(--hold, 1100ms) linear forwards;
 }

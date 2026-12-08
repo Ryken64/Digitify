@@ -1,6 +1,6 @@
-import { framedStyle } from "./common";
+import { framedStyle, useSharpArtwork } from "./common";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { artworkUrl, pictureUrl, type TileCover } from "../lib/api";
+import { artworkUrl, pictureUrl, type CoverView, type TileCover } from "../lib/api";
 import { useCoverShape } from "../lib/preferences";
 import { motionAllowed } from "../features/reader/chrome";
 
@@ -120,17 +120,29 @@ export function CoverMosaic({ covers }: { covers: TileCover[] }) {
     <span className={`mosaic cover-mosaic n${shown.length}`} aria-hidden>
       {shown.map((cover, i) => (
         <span key={`${cover.key}-${i}`} className="mosaic-cell" style={{ background: cover.color ?? undefined }}>
-          {/* Framed as it was set for its item (D-185): its middle and zoom, in its cell. */}
-          <img
-            src={cover.gif ? pictureUrl(cover.gif) : artworkUrl(cover.key)}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            style={cover.view && cover.view.key === cover.key ? framedStyle(cover.view) : undefined}
-          />
+          <MosaicPicture coverKey={cover.key} gif={cover.gif} view={cover.view} />
         </span>
       ))}
     </span>
+  );
+}
+
+/**
+ * One cover in a mosaic's cell, as its item's card shows it (D-261): framed as it was set for its
+ * item (D-185), its middle and zoom in its cell, and sharp (D-257), the full-size picture as soon as
+ * the small copy would be stretched. An animated cover (D-183) moves.
+ */
+export function MosaicPicture({ coverKey, gif, view }: { coverKey: string; gif?: number | null; view?: CoverView | null }) {
+  const sharp = useSharpArtwork(gif ? null : coverKey);
+  return (
+    <img
+      ref={sharp.ref}
+      src={gif ? pictureUrl(gif) : sharp.src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      style={view && view.key === coverKey ? framedStyle(view) : undefined}
+    />
   );
 }

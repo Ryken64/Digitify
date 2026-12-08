@@ -79,7 +79,7 @@ export function ShelfView({ cache, total, lead, slots, square, shape, params, si
   const width = useWidth(scroll);
   const spines = preferences.shelfStyle === "spines";
   const height = Math.round(cardSizeOf(preferences, sizeKey) * 1.4);
-  const { aspects, hasPhotos } = useAspects(params, slots, total, lead, shape, leadAspect);
+  const { aspects, hasPhotos, ready } = useAspects(params, slots, total, lead, shape, leadAspect);
   // Shelves fill with as many items as fit at their usual width (album covers are square, shown at
   // 78% of the height; books and films 2:3; spines vary) and sit centered. When a shelf mixing
   // categories comes out a little wide, its items narrow slightly (see .shelf-item) rather than
@@ -120,7 +120,8 @@ export function ShelfView({ cache, total, lead, slots, square, shape, params, si
   return (
     <div ref={scroll} className={`view-scroll shelves shelves-${preferences.shelfLook}`}>
       <div className="view-canvas" style={{ height: virtualizer.getTotalSize() + 8 }}>
-        {rows.map((row) => (
+        {/* Once the shapes are known, so photos' shelves never fill one way and then another (D-258). */}
+        {ready && rows.map((row) => (
           <div
             key={row.key}
             className={`shelf${row.index === 0 ? " first" : ""}${row.index === shelves - 1 ? " last" : ""}`}

@@ -45,6 +45,32 @@
 ::view-transition-group(library-tools) {
   animation: none !important;
 }
+/* The window's bars, and the Library's header and toolbar, stay over the covers flying to their
+   new places (D-260): a cover partly out of sight flew over the bottom bar before. */
+.appbar {
+  view-transition-name: app-bar;
+}
+.statusbar {
+  view-transition-name: status-bar;
+}
+::view-transition-old(app-bar),
+::view-transition-old(status-bar) {
+  display: none !important;
+}
+::view-transition-new(app-bar),
+::view-transition-new(status-bar),
+::view-transition-group(app-bar),
+::view-transition-group(status-bar) {
+  animation: none !important;
+}
+::view-transition-group(app-bar),
+::view-transition-group(status-bar),
+::view-transition-group(library-head),
+::view-transition-group(library-strip),
+::view-transition-group(library-header),
+::view-transition-group(library-tools) {
+  z-index: 2;
+}
 ::view-transition-old(*):only-child {
   animation: vt-leave 160ms ease-out both;
 }
@@ -470,10 +496,6 @@
   color: #15803d;
 }
 
-/* Each console's games centered under its heading, as the other sorts' are (D-169). */
-.arcade-grid.by-section {
-  justify-content: center;
-}
 /* D-149: the Console sort's headings: a console's or launcher's symbol, name and count, and a line
    across the grid. */
 /* The line above each of a view's sections, Digital, Server and Online (D-183, D-242, D-247), like
@@ -498,12 +520,13 @@
   height: 1px;
   background: var(--line);
 }
+/* Across the whole grid, past the room kept on its sides (D-258). */
 .arcade-grid > .arcade-section {
   display: flex;
-  flex: 0 0 100%;
+  flex: 0 0 calc(100% + 2 * var(--edge, 0px));
   align-items: center;
   gap: 10px;
-  margin: 14px 0 -6px;
+  margin: 14px calc(-1 * var(--edge, 0px)) -6px;
   color: var(--text);
   font-size: 16px;
   font-weight: 900;

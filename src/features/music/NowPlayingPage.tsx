@@ -2,11 +2,12 @@ import type { CSSProperties } from "react";
 import { PlaylistButton } from "../../components/ItemQuick";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart } from "lucide-react";
+import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
 import { useMusic } from "../../lib/music/MusicProvider";
+import { usePreferences } from "../../lib/preferences";
 import { SleepTimerButton } from "../../lib/sleepTimer";
 import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
@@ -19,6 +20,7 @@ import { duration } from "../../lib/format";
  */
 export function NowPlayingPage() {
   const music = useMusic();
+  const { preferences } = usePreferences();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const track = music.current;
@@ -31,7 +33,8 @@ export function NowPlayingPage() {
     music.updateTrack({ ...track, favorite: !track.favorite });
     void queryClient.invalidateQueries({ queryKey: ["tracks"] });
   };
-  const cover = track?.coverKey ? artworkUrl(track.coverKey, "cover") : null;
+  // The blurred cover behind, unless Settings › Appearance turns it off (D-258).
+  const cover = track?.coverKey && preferences.nowPlayingCover ? artworkUrl(track.coverKey, "cover") : null;
   const last = music.queue.length - 1;
   return (
     <div className="page now-page">
@@ -61,6 +64,10 @@ export function NowPlayingPage() {
                 </button>
                 {/* The song into a playlist, from the player (D-185). */}
                 <PlaylistButton tracks={[track.id]} small />
+                {/* Its page in the Library: the album or song with its details (D-256). */}
+                <button type="button" className="icon-btn" aria-label="Details" title="Details" onClick={() => void navigate({ to: "/item/$id", params: { id: String(track.itemId) } })}>
+                  <Info size={19} />
+                </button>
               </>
             ) : (
               <button type="button" className="link-button" onClick={() => void navigate({ to: "/library/$scope", params: { scope: "music" } })}>
@@ -132,7 +139,11 @@ export function NowPlayingPage() {
                     <Cover item={{ title: queued.title, coverKey: queued.coverKey, coverView: queued.coverView, handler: "audio" }} iconOnly />
                   </span>
                   <span className="now-page-text">
-                    <strong>{queued.title}</strong>
+                    {/* A title too long slides to show the rest (D-258): the playing one always, the
+                        others while pointed at, ending in "…" until then. */}
+                    <strong>
+                      <Marquee text={queued.title} hover={index !== music.index} />
+                    </strong>
                     <span>{queued.artist ?? queued.album ?? ""}</span>
                   </span>
                   {queued.durationMs != null && <span className="now-page-length">{duration(queued.durationMs)}</span>}

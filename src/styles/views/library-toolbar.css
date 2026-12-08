@@ -200,13 +200,15 @@
 /* ---------------------------------------------------------------- D-043 */
 
 /* Arcade: every console's covers at one height (a GameCube box at the chosen size), each as wide
-   as its shape, so Nintendo 64 boxes aren't shorter; each row centered. */
+   as its shape, so Nintendo 64 boxes aren't shorter. The rows are one centered block, each starting
+   at its left edge (D-258): `--edge`, the room on each side, is measured by the page (gridBlock.ts). */
 .arcade-grid {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-end;
   gap: 26px 20px;
+  padding-inline: var(--edge, 0px);
 }
 .arcade-grid > .arcade-tile {
   /* The Library's cover height for the same Size (D-044): 1.5 × the size. */

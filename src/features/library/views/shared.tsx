@@ -145,6 +145,9 @@ export function useAspects(params: ViewProps["params"], slots: number[], total: 
       if (codes[i * 2] === "i") hasPhotos = true;
       else onlyPhotos = false;
     }
-    return { aspects: withSlots(slots, total, merged, leadAspect), onlyPhotos, hasPhotos };
-  }, [shapes.data, photos.data, total, lead, slots, shape, preferences.coverShapes, leadAspect]);
+    // Ready once both have answered (or failed) at least once (D-258): until then the covers would
+    // be laid out in the category's usual shape, and move as soon as the real ones came.
+    const ready = !shapes.isPending && !photos.isPending;
+    return { aspects: withSlots(slots, total, merged, leadAspect), onlyPhotos, hasPhotos, ready };
+  }, [shapes.data, photos.data, shapes.isPending, photos.isPending, total, lead, slots, shape, preferences.coverShapes, leadAspect]);
 }

@@ -33,6 +33,11 @@
 .reader.calm .reader-stage {
   cursor: none;
 }
+/* Not zoomed, the pages never need scrolling sideways (D-256): pages sliding in reach past the
+   edge for a moment, and a scrollbar showing then would move them aside until it ends. */
+.reader-stage.fitted {
+  overflow-x: hidden;
+}
 .reader-stage::-webkit-scrollbar-thumb {
   background-color: rgba(255, 255, 255, 0.22);
 }
@@ -280,6 +285,9 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
   z-index: 2;
   display: grid;
   place-items: center;
+  /* The leaf turning in 3D reaches past the stage's edges: kept inside, or a scrollbar would show
+     for the turn and the pages move aside by its half until it ends (D-256). */
+  overflow: hidden;
   pointer-events: none;
 }
 .page-turn-book {
@@ -1435,6 +1443,10 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
 }
 .series-entry[aria-current="page"] .series-cover {
   border-color: var(--accent-bright);
+}
+/* Sized and shaped as in its Library view (D-256); a disc inset as on its card. */
+.series-cover[data-shape="disc"] {
+  padding: 4px;
 }
 .series-progress {
   position: absolute;

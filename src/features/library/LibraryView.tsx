@@ -9,7 +9,7 @@ import { api, errorText, type ItemCard, type Ownership, type QueryParams, type S
 import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
 import { GridDragProvider, moved } from "../../lib/gridDrag";
-import { coverShapeOf, usePreferences, type Layout, cardSizeOf, cardSizeChange, sizeKeyOf } from "../../lib/preferences";
+import { coverShapeOf, usePreferences, type Layout, cardSizeOf, cardSizeChange, sizeKeyOf, FIXED_SIZE } from "../../lib/preferences";
 import { usePlayAndShow } from "../music/playAndShow";
 import { shuffled } from "../music/Tracks";
 import { libraryChanged, useCollections, usePagedItems, type PageCache } from "../../lib/queries";
@@ -331,10 +331,7 @@ export function LibraryView({
   empty,
   back,
   sets,
-  sizeApart,
 }: {
-  /** Whether its Size is its own, apart from its media's (D-245): the Collections tab's, and Music's Playlists'. */
-  sizeApart?: boolean;
   /**
    * Music's playlists or artists (D-185), shown as the collections are, in every view: the cards,
    * whether they're still coming, what to call them, and their own sorts (by name, by songs…).
@@ -444,9 +441,9 @@ export function LibraryView({
   const { cache, total: itemTotal, error } = usePagedItems(params);
   // Collections show in their own tab, never mixed with the items (D-094).
   const onlyCollections = (mode === "collections" && !!collections) || !!sets;
-  // The Collections tab (Music's Playlists) has a size of its own; a collection opened is sized as
-  // its media (D-245).
-  const sizeKey = sizeKeyOf(base, sizeApart ?? onlyCollections);
+  // Collections, playlists and artists at one fixed size, as Arcade's collections (D-260); a
+  // collection opened is sized as its media.
+  const sizeKey = onlyCollections ? FIXED_SIZE : sizeKeyOf(base);
   const level = useCollections(collections?.category ?? "", collections?.parent ?? null, onlyCollections && !sets);
   const leadCards = useMemo(
     () =>
@@ -595,7 +592,7 @@ export function LibraryView({
                   <input type="search" placeholder="Find in this view" value={find} onChange={(event) => setFind(event.target.value)} aria-label="Find in this view" />
                 </label>
               )}
-              {layout !== "list" && layout !== "carousel" && (
+              {layout !== "list" && layout !== "carousel" && !onlyCollections && (
                 <label className="arcade-size">
                   <span>Size</span>
                   <CardSizeSlider value={cardSizeOf(preferences, sizeKey)} onChange={(size) => update((current) => cardSizeChange(current, sizeKey, size))} />

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Disc3, FileMusic, FilePlus, Folder, FolderPlus, X } from "lucide-react";
-import type { MenuMusic } from "../../lib/preferences";
+import { usePreferences, type MenuMusic } from "../../lib/preferences";
 import { api, type ItemCard, type MusicSource } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useAmbient, type MenuId, type PlaylistInfo } from "../../lib/ambient/AmbientProvider";
@@ -228,12 +228,14 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
   );
 }
 
-/** Settings › Sound: ambient music (D-016), each menu's own music (D-174), and interface sounds. */
+/** Settings › Sound: ambient music (D-016), each menu's own music (D-174), interface sounds, and Now playing's look (D-260). */
 export function SoundSettings() {
   const { music, updateMusic, playlists, interfaceSounds, setInterfaceSounds } = useAmbient();
+  const { preferences, update } = usePreferences();
   const custom = music.source === "custom";
 
   return (
+    <>
     <section className="panel" id="sound">
       <h2>Sound</h2>
       <Setting title="Menu music" text="Plays softly while you browse, and pauses by itself while Digitify plays video. Also switched on and off next to Customize Home.">
@@ -298,5 +300,13 @@ export function SoundSettings() {
         <Switch checked={interfaceSounds} onChange={setInterfaceSounds} label="Interface sounds" />
       </Setting>
     </section>
+    {/* The music player's page (D-260; in Appearance at first, D-258, where it wasn't found). */}
+    <section className="panel" id="now-playing">
+      <h2>Now playing</h2>
+      <Setting title="Song's cover behind it" text="Now playing, in the app and in Big Picture, shows the song's cover blurred behind it, in its colors. Off, it has the page's own background.">
+        <Switch checked={preferences.nowPlayingCover} label="Song's cover behind Now playing" onChange={(nowPlayingCover) => update({ nowPlayingCover })} />
+      </Setting>
+    </section>
+    </>
   );
 }

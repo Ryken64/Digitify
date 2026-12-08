@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Marquee } from "../../components/Marquee";
-import { framedStyle } from "../../components/common";
-import { artworkUrl, type CoverView } from "../../lib/api";
+import { MosaicPicture } from "../../components/Collage";
+import type { CoverView } from "../../lib/api";
 
 /** A cover on a collection's card: its picture, and how it was framed for its item (D-184). */
 interface BpCover {
@@ -24,7 +24,7 @@ export function BpCollectionCard({ name, detail, covers, icon, tag, badge, autof
         ) : (
           shown.map((cover) => (
             <span key={cover.key} className="mosaic-cell">
-              <img src={artworkUrl(cover.key, "thumb")} alt="" loading="lazy" decoding="async" draggable={false} style={cover.view && cover.view.key === cover.key ? framedStyle(cover.view) : undefined} />
+              <MosaicPicture coverKey={cover.key} view={cover.view} />
             </span>
           ))
         )}

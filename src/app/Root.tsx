@@ -191,9 +191,10 @@ function quickMenuFor(target: Element | null): HTMLElement | null {
 function AppWallpaper() {
   const { preferences } = usePreferences();
   if (preferences.homeWallpaper == null) return null;
-  // Placed as Adjust background says (D-212); the fade over it is the wallpaper's ::after.
+  // Placed as Adjust background says (D-212); what's over it (Fade, Dim, Blur, Vignette or none,
+  // D-260) is the wallpaper's ::after.
   return (
-    <div className="app-wallpaper" aria-hidden>
+    <div className="app-wallpaper" data-effect={preferences.wallpaperView.effect ?? "fade"} aria-hidden>
       {/* A photo whose file is gone shows nothing, not a broken picture. */}
       <img
         key={preferences.homeWallpaper}

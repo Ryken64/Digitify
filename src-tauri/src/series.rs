@@ -30,6 +30,12 @@ pub struct SeriesEntry {
     pub aspect: Option<f64>,
     /// Its file's format ("gif", "jpg"…), so a GIF moves in the row too (D-178).
     pub format: Option<String>,
+    /// Its category and kind of media, so its cover takes the shape and size it has in the Library (D-256).
+    pub category: Option<String>,
+    pub handler: Option<String>,
+    /// Its own cover shape and framing, as set in the Library (D-184, D-256).
+    pub cover_shape: Option<String>,
+    pub cover_view: Option<crate::library::CoverView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,8 +102,9 @@ pub async fn series_get(state: State<'_, AppState>, id: i64) -> AppResult<Option
                           json_extract(i.metadata, '$.number'), pr.fraction, pr.completed, \
                           (SELECT max(0.4, min(2.6, CAST(json_extract(i.metadata, '$.width') AS REAL) / json_extract(i.metadata, '$.height'))) \
                            WHERE json_extract(i.metadata, '$.height') > 0 AND json_extract(i.metadata, '$.width') > 0), \
-                          (SELECT lower(v.format) FROM versions v WHERE v.item_id = i.id AND v.format IS NOT NULL LIMIT 1) \
-                          FROM items i LEFT JOIN progress pr ON pr.item_id = i.id AND pr.part_id = 0";
+                          (SELECT lower(v.format) FROM versions v WHERE v.item_id = i.id AND v.format IS NOT NULL LIMIT 1), \
+                          c.key, c.handler, json_extract(i.metadata, '$.coverShape'), json_extract(i.metadata, '$.coverView') \
+                          FROM items i JOIN categories c ON c.id = i.category_id LEFT JOIN progress pr ON pr.item_id = i.id AND pr.part_id = 0";
             let (name, sql, key): (String, String, SqlValue) = match (series.filter(|s| !s.trim().is_empty()), collection) {
                 (Some(series), _) => (
                     series.clone(),
@@ -127,6 +134,10 @@ pub async fn series_get(state: State<'_, AppState>, id: i64) -> AppResult<Option
                             completed: row.get::<_, Option<bool>>(7)?.unwrap_or(false),
                             aspect: row.get(8)?,
                             format: row.get(9)?,
+                            category: row.get(10)?,
+                            handler: row.get(11)?,
+                            cover_shape: row.get(12)?,
+                            cover_view: crate::library::CoverView::from_json(row.get(13)?),
                         },
                         volume,
                         number,
@@ -181,6 +192,10 @@ pub fn next_after_finished(conn: &rusqlite::Connection, limit: usize) -> AppResu
                         completed: row.get::<_, Option<bool>>(7)?.unwrap_or(false),
                         aspect: row.get(8)?,
                         format: row.get(9)?,
+                        category: None,
+                        handler: None,
+                        cover_shape: None,
+                        cover_view: None,
                     },
                     volume: numeric(&row.get::<_, SqlValue>(4)?),
                     number: numeric(&row.get::<_, SqlValue>(5)?),
@@ -254,7 +269,7 @@ mod tests {
     #[test]
     fn volumes_sort_before_unnumbered_items() {
         let row = |title: &str, volume: Option<f64>| Row {
-            entry: SeriesEntry { id: 0, title: title.into(), cover_key: None, label: None, progress: None, completed: false, aspect: None, format: None },
+            entry: SeriesEntry { id: 0, title: title.into(), cover_key: None, label: None, progress: None, completed: false, aspect: None, format: None, category: None, handler: None, cover_shape: None, cover_view: None },
             volume,
             number: None,
             sort_title: title.to_lowercase(),

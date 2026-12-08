@@ -94,6 +94,31 @@ pub fn mime_type(path: &Path) -> &'static str {
     }
 }
 
+/// A library file's song as the library names it (D-262): its title (an album's track by its own
+/// name), its artists and its album, as Music and the player show them, whatever the file's tags say.
+const LIBRARY_NAMES: &str = "SELECT f.path, f.storage, \
+       CASE WHEN p.id IS NOT NULL AND (SELECT count(*) FROM parts q WHERE q.item_id = i.id) > 1 \
+            THEN coalesce(nullif(p.title, ''), i.title) ELSE i.title END, \
+       coalesce(json_extract(p.metadata, '$.artist'), (SELECT group_concat(pe.name, ', ') FROM item_people ip \
+                JOIN people pe ON pe.id = ip.person_id WHERE ip.item_id = i.id AND ip.role = 'artist')), \
+       json_extract(i.metadata, '$.album') \
+     FROM files f JOIN versions v ON v.id = f.version_id JOIN items i ON i.id = v.item_id LEFT JOIN parts p ON p.id = f.part_id";
+
+/// The library's names for a file, when it's one of the library's (referenced where it is, or a
+/// managed copy inside the library's folder).
+fn library_names(library: &Library, path: &Path) -> Option<TrackDetails> {
+    library.db.with(|conn| Ok(names_in(conn, &library.folder.root, path))).ok().flatten()
+}
+
+fn names_in(conn: &rusqlite::Connection, root: &Path, path: &Path) -> Option<TrackDetails> {
+    let full = path.to_string_lossy().into_owned();
+    let relative = path.strip_prefix(root).ok().map(|r| r.display().to_string()).unwrap_or_default();
+    // Windows' paths ignore case; elsewhere they don't.
+    let collate = if cfg!(windows) { " COLLATE NOCASE" } else { "" };
+    let sql = format!("{LIBRARY_NAMES} WHERE (f.storage = 'referenced' AND f.path = ?1{collate}) OR (f.storage = 'managed' AND f.path = ?2{collate}) ORDER BY v.is_primary DESC LIMIT 1");
+    conn.query_row(&sql, params![full, relative], |row| Ok(TrackDetails { title: row.get(2)?, artist: row.get(3)?, album: row.get(4)? })).ok()
+}
+
 fn stem(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -142,16 +167,13 @@ impl Builder {
             self.unavailable += 1;
             return Ok(());
         };
+        // Named as the library names them (D-262), not by their tags.
         let rows: Vec<(String, String, Option<String>, Option<String>)> = library.db.with(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT f.path, f.storage, p.title, \
-                   (SELECT pe.name FROM item_people ip JOIN people pe ON pe.id = ip.person_id \
-                    WHERE ip.item_id = ?1 ORDER BY ip.position LIMIT 1) \
-                 FROM files f LEFT JOIN parts p ON p.id = f.part_id \
-                 WHERE f.status = 'ok' AND f.version_id = (SELECT v.id FROM versions v \
+            let mut stmt = conn.prepare(&format!(
+                "{LIBRARY_NAMES} WHERE f.status = 'ok' AND f.version_id = (SELECT v.id FROM versions v \
                    WHERE v.item_id = ?1 AND v.kind = 'digital' ORDER BY v.is_primary DESC, v.id LIMIT 1) \
-                 ORDER BY f.position",
-            )?;
+                 ORDER BY f.position"
+            ))?;
             let rows = stmt
                 .query_map(params![id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
                 .collect::<Result<_, _>>()?;
@@ -212,13 +234,18 @@ pub async fn ambient_playlist(
     Ok(Playlist { generation, tracks, unavailable: built.unavailable, truncated: built.truncated })
 }
 
-/// Title, artist and album from a track's tags, for the music capsule.
+/// Title, artist and album for the music capsule: the library's, when the file is in the library
+/// (D-262: as Music shows the song, renamed or not), otherwise from its tags.
 #[tauri::command]
-pub async fn ambient_track_info(ambient: State<'_, AmbientState>, generation: u64, id: usize) -> AppResult<TrackDetails> {
+pub async fn ambient_track_info(state: State<'_, AppState>, ambient: State<'_, AmbientState>, generation: u64, id: usize) -> AppResult<TrackDetails> {
     let Some(path) = ambient.track(generation, id) else {
         return Ok(TrackDetails { title: None, artist: None, album: None });
     };
+    let library = state.library().ok();
     blocking(move || {
+        if let Some(names) = library.as_deref().and_then(|library| library_names(library, &path)) {
+            return Ok(names);
+        }
         let info = formats::read_track(&path, false);
         Ok(TrackDetails { title: info.title, artist: info.artist.or(info.album_artist), album: info.album })
     })
@@ -237,6 +264,35 @@ mod tests {
         assert!(!is_playable(Path::new("cover.jpg")));
         assert_eq!(mime_type(Path::new("x.Opus")), "audio/ogg");
         assert_eq!(mime_type(Path::new("x.m4a")), "audio/mp4");
+    }
+
+    /// Menu music from the library (D-262) is named as the library names it: a song by its item's
+    /// title and artists (renamed or not), an album's track by its own title, a managed copy by its
+    /// place in the library's folder; a file not in the library has no names here (its tags are read).
+    #[test]
+    fn library_songs_keep_the_library_names() {
+        let conn = crate::db::memory();
+        conn.execute("INSERT INTO people (id, name, sort_name) VALUES (1, 'Renamed Artist', 'Renamed Artist')", []).unwrap();
+        let music = "(SELECT id FROM categories WHERE key = 'music')";
+        conn.execute(&format!("INSERT INTO items (id, category_id, title, sort_title, metadata) VALUES (1, {music}, 'My Title', 'My Title', '{{\"album\":\"Tones\"}}')"), []).unwrap();
+        conn.execute("INSERT INTO item_people (item_id, person_id, role, position) VALUES (1, 1, 'artist', 0)", []).unwrap();
+        conn.execute("INSERT INTO parts (id, item_id, kind, title, position) VALUES (1, 1, 'track', 'Tag Title', 0)", []).unwrap();
+        conn.execute(&format!("INSERT INTO items (id, category_id, title, sort_title) VALUES (2, {music}, 'An Album', 'An Album')"), []).unwrap();
+        for (id, title) in [(2, "First"), (3, "Second")] {
+            conn.execute("INSERT INTO parts (id, item_id, kind, title, position, metadata) VALUES (?1, 2, 'track', ?2, ?1, '{\"artist\":\"Guest\"}')", params![id, title]).unwrap();
+        }
+        conn.execute("INSERT INTO versions (id, item_id, kind, is_primary) VALUES (1, 1, 'digital', 1), (2, 2, 'digital', 1)", []).unwrap();
+        let root = Path::new("/lib");
+        let song = Path::new("/music/song.mp3");
+        let managed = root.join("media").join("second.mp3");
+        let stored = Path::new("media").join("second.mp3").display().to_string();
+        conn.execute("INSERT INTO files (version_id, part_id, path, storage) VALUES (1, 1, ?1, 'referenced')", [song.to_string_lossy()]).unwrap();
+        conn.execute("INSERT INTO files (version_id, part_id, path, storage) VALUES (2, 3, ?1, 'managed')", [stored]).unwrap();
+        let named = names_in(&conn, root, song).unwrap();
+        assert_eq!((named.title.as_deref(), named.artist.as_deref(), named.album.as_deref()), (Some("My Title"), Some("Renamed Artist"), Some("Tones")));
+        let track = names_in(&conn, root, &managed).unwrap();
+        assert_eq!((track.title.as_deref(), track.artist.as_deref()), (Some("Second"), Some("Guest")));
+        assert!(names_in(&conn, root, Path::new("/music/other.mp3")).is_none());
     }
 
     #[test]

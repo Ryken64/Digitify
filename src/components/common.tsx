@@ -159,10 +159,18 @@ function watchLight(listener: () => void) {
 const lightOn = () => document.documentElement.dataset.perf === "light";
 
 /**
+ * How much bigger a cover is drawn than its box at most: a card lifted under the pointer (3 %), so
+ * the picture is sharp then too (D-257).
+ */
+const HOVER_SCALE = 1.03;
+
+/**
  * Artwork that stays sharp (D-183): the small copy (400 px wide) while it's drawn no bigger than
  * that, the full-size one (up to 1400 px) once it's drawn bigger, counting the screen's scaling: a
  * large cover size, a big cover on a page, a high-resolution screen. Measured when it loads and when
- * its box grows; it never goes back to the small one.
+ * its box grows; it never goes back to the small one. Counted with the card's lift and a framed
+ * cover's zoom, and taken as soon as the small copy would be stretched at all (D-257: it waited
+ * for 12 % before, which showed as a slight blur at some sizes and under the pointer).
  */
 export function useSharpArtwork(key: string | null | undefined, size: "thumb" | "cover" = "thumb") {
   const [full, setFull] = useState(size === "cover");
@@ -175,8 +183,9 @@ export function useSharpArtwork(key: string | null | undefined, size: "thumb" | 
     const check = () => {
       if (!img.naturalWidth || !img.naturalHeight || !img.clientWidth) return;
       // Drawn to cover its box: the larger of the two stretches is the one that shows.
-      const stretch = Math.max(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight) * (window.devicePixelRatio || 1);
-      if (stretch > 1.12) setFull(true);
+      const zoom = Number(/scale\(([\d.]+)\)/.exec(img.style.transform)?.[1] ?? 1) || 1;
+      const stretch = Math.max(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight) * (window.devicePixelRatio || 1) * zoom * HOVER_SCALE;
+      if (stretch > 1.01) setFull(true);
     };
     const watch = new ResizeObserver(check);
     watch.observe(img);

@@ -575,6 +575,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* The scrollbar's room always kept, as on pages (D-145): a view whose height is still being
+     measured shows no scrollbar for a frame that moves every cover sideways when it goes (D-258). */
+  scrollbar-gutter: stable;
   contain: strict;
   /* Room above the first row for a hovered or selected card's lift and glow. */
   padding: 20px 40px 40px;

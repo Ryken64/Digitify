@@ -443,7 +443,7 @@ export function ItemPage() {
           )}
           <EpisodesPanel item={item} />
           {readable && <ChaptersPanel itemId={item.id} />}
-          <SeriesPanel itemId={item.id} handler={item.handler} />
+          <SeriesPanel itemId={item.id} handler={item.handler} category={item.category} />
           <section className="panel">
             <h2>Your review</h2>
             <ReviewPanel

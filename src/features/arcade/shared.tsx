@@ -490,6 +490,12 @@ export function lastPlayed(at: string | null): string | null {
 }
 
 /**
+ * Each cover's own shape (width / height) once its picture has been seen, so the next time it's
+ * drawn (going back to Arcade, another view) it's laid out right from the first frame (D-257).
+ */
+const coverShapes = new Map<string, number>();
+
+/**
  * A game's box art, or a drawn box with its title and console when it has none. A cover of another
  * shape than its console's box (another region's, a store's square art) shows whole, over a blur of
  * itself, never cut (D-148); `fill` covers the space anyway (a collage, a backdrop).
@@ -498,16 +504,17 @@ export function GameCover({ game, size = "thumb", fill = false }: { game: Arcade
   const [failed, setFailed] = useState(false);
   // The picture's own shape, once drawn: one of another shape than its box shows whole (D-184), and
   // again as the box changes shape (Steam's shape, D-198).
-  const [shape, setShape] = useState<number | null>(null);
+  const [shape, setShape] = useState<number | null>(() => (game.coverKey ? (coverShapes.get(game.coverKey) ?? null) : null));
   // Sharp at any size (D-183): the full-size art once the cover is drawn bigger than the small copy.
   const sharp = useSharpArtwork(game.coverKey, size);
   useEffect(() => {
     setFailed(false);
-    setShape(null);
+    setShape(game.coverKey ? (coverShapes.get(game.coverKey) ?? null) : null);
   }, [game.coverKey]);
   // The launcher's own art fills the box, as Steam's does, never shown whole with bands (D-184), in
   // Steam's shape too (D-206); there any other cover of another shape shows whole, its edges blurred (D-198).
-  const whole = shape != null && !fill && game.store !== "epic" && game.store !== "heroic" && Math.abs(shape / gameAspect(game) - 1) > 0.06;
+  const canBeWhole = !fill && game.store !== "epic" && game.store !== "heroic";
+  const whole = shape != null && canBeWhole && Math.abs(shape / gameAspect(game) - 1) > 0.06;
   if (game.coverKey && !failed) {
     const src = sharp.src!;
     // Framed as adjusted (D-184): filling the box, zoomed and moved as chosen.
@@ -529,9 +536,28 @@ export function GameCover({ game, size = "thumb", fill = false }: { game: Arcade
     }
     const measure = (event: React.SyntheticEvent<HTMLImageElement>) => {
       const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
-      if (width > 0 && height > 0) setShape(width / height);
+      if (width > 0 && height > 0) {
+        if (game.coverKey) coverShapes.set(game.coverKey, width / height);
+        setShape(width / height);
+      }
     };
-    return <img ref={sharp.ref} className="arcade-cover-img" src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={measure} onError={() => setFailed(true)} />;
+    // Not seen yet, a cover that may show whole stays hidden until its shape is known: it never
+    // shows cut to its box first and then whole, moving about a moment after Arcade opens (D-257).
+    const unknown = shape == null && canBeWhole;
+    return (
+      <img
+        ref={sharp.ref}
+        className="arcade-cover-img"
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        style={unknown ? { opacity: 0 } : undefined}
+        onLoad={measure}
+        onError={() => setFailed(true)}
+      />
+    );
   }
   return (
     <span className="arcade-cover-blank" data-platform={game.platform} data-store={game.store ?? undefined}>

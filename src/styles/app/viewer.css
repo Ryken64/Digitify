@@ -196,30 +196,61 @@
 .app:has(> .app-wallpaper)::after {
   display: none;
 }
-.app-wallpaper {
+.app-wallpaper,
+.wallpaper-adjust {
   --wallpaper-fade: linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 55%, var(--bg) 100%);
+  --wallpaper-blur: 16px;
+}
+.app-wallpaper {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
-/* The photo placed as Adjust background says (D-212), the fade over it. */
+/* The photo placed as Adjust background says (D-212), what's over it after. */
 .app-wallpaper img {
   display: block;
   width: 100%;
   height: 100%;
 }
+/* What's over the photo (D-260), in the window and in Adjust background's preview: Fade into the
+   page's color toward the bottom (as it always was), Dim all over, Blur (soft and a little dim),
+   Vignette (the edges darker, the middle clear), or None. */
 .app-wallpaper::after,
-.wallpaper-adjust-fade {
+.wallpaper-effect {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--wallpaper-fade);
   pointer-events: none;
 }
+.app-wallpaper[data-effect="dim"]::after,
+.wallpaper-effect[data-effect="dim"] {
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+}
+.app-wallpaper[data-effect="blur"]::after,
+.wallpaper-effect[data-effect="blur"] {
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  backdrop-filter: blur(var(--wallpaper-blur));
+}
+.app-wallpaper[data-effect="vignette"]::after,
+.wallpaper-effect[data-effect="vignette"] {
+  background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--bg) 15%, transparent) 30%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, var(--bg) 110%);
+}
+.app-wallpaper[data-effect="none"]::after,
+.wallpaper-effect[data-effect="none"] {
+  display: none;
+}
+/* Performance mode draws no blur: Blur is Dim there. */
+:root[data-perf="light"] .app-wallpaper[data-effect="blur"]::after,
+:root[data-perf="light"] .wallpaper-effect[data-effect="blur"] {
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  backdrop-filter: none;
+}
 .wallpaper-adjust {
-  --wallpaper-fade: linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 55%, var(--bg) 100%);
+  /* The preview is about a third of the window's size, so is its blur. */
+  --wallpaper-blur: 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -227,6 +258,13 @@
 }
 .wallpaper-adjust .picture-adjuster-frame {
   background: var(--bg);
+}
+.wallpaper-adjust-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 18px;
 }
 
 /* Actual size's 1:1, in the buttons' own size (D-194). */

@@ -1,5 +1,6 @@
 import { useArrival } from "../../lib/arrival";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBlockRows } from "../../lib/gridBlock";
 import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
@@ -102,6 +103,9 @@ export function ArcadePage() {
     const timer = window.setTimeout(() => setEntering(false), 1100);
     return () => window.clearTimeout(timer);
   }, [stageKey]);
+  // The games as one centered block whose rows fill from the left, as Steam's (D-258).
+  const gridRef = useRef<HTMLDivElement>(null);
+  useBlockRows(gridRef, "arcade-tile", [stageKey, shown, preferences.arcadeCardSize, preferences.arcade.steamCovers, bySection, selecting]);
   const arcade = preferences.arcade;
   const setArcade = (change: Partial<typeof arcade>) => update((current) => ({ arcade: { ...current.arcade, ...change } }));
   const anyEmulator = (status.data?.emulators.some((e) => e.found) || status.data?.stores.some((s) => s.found)) ?? false;
@@ -455,7 +459,7 @@ export function ArcadePage() {
         </div>
       ) : (
         <GridDragProvider value={drag}>
-          <div key={stageKey} className={`arcade-grid${selecting ? " selecting" : ""}${canArrange ? " arranging-in-place" : ""}${entering ? " entering" : ""}${bySection ? " by-section" : ""}`} style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }}>
+          <div ref={gridRef} key={stageKey} className={`arcade-grid${selecting ? " selecting" : ""}${canArrange ? " arranging-in-place" : ""}${entering ? " entering" : ""}${bySection ? " by-section" : ""}`} style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }}>
             {!bySection && !collection && <ViewHeading view={view.current} count={shown.length} />}
             {shown.map((g, index) => (
               <Fragment key={g.id}>

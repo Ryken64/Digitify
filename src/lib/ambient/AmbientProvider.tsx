@@ -224,6 +224,8 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   }, [play, active.id, active.mode, active.piece, music.volume, music.muted]);
 
   const track = custom ? engine.track : null;
+  // A song of the library is named as the library names it (D-262), and again when it's renamed
+  // (libraryChanged refreshes it); any other file by its tags.
   const details = useQuery({
     queryKey: ["ambient-track", track?.generation, track?.id],
     queryFn: () => api.ambientTrackInfo(track!.generation, track!.id),

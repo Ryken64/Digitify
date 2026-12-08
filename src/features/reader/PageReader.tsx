@@ -410,7 +410,7 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
     >
       <div
         ref={stage}
-        className={`reader-stage${scroll ? " strip" : ""}`}
+        className={`reader-stage${scroll ? " strip" : zoom === 1 ? " fitted" : ""}`}
         onClick={onStageClick}
         onWheel={onWheel}
         onScroll={onStripScroll}

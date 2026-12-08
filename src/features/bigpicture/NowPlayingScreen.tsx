@@ -3,6 +3,7 @@ import { Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } f
 import { artworkUrl } from "../../lib/api";
 import { usePad } from "../../lib/gamepad";
 import { useMusic } from "../../lib/music/MusicProvider";
+import { usePreferences } from "../../lib/preferences";
 import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
 import { Marquee } from "../../components/Marquee";
@@ -42,6 +43,7 @@ export function NowPlayingScreen() {
   useEffect(() => {
     list.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [music.index]);
+  const { preferences } = usePreferences();
 
   if (!track) {
     return (
@@ -51,7 +53,8 @@ export function NowPlayingScreen() {
       </div>
     );
   }
-  const cover = track.coverKey ? artworkUrl(track.coverKey, "cover") : null;
+  // The blurred cover behind, unless Settings › Appearance turns it off (D-258).
+  const cover = track.coverKey && preferences.nowPlayingCover ? artworkUrl(track.coverKey, "cover") : null;
   return (
     <div className="bp-np">
       {cover && <div className="bp-np-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}

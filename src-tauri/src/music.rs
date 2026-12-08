@@ -56,6 +56,8 @@ pub struct Track {
     pub cover_view: Option<crate::library::CoverView>,
     /// Saved online, not downloaded: no favorite, no playlist (D-185).
     pub online: bool,
+    /// Its own cover shape (disc or square), so the title bar's player draws it as the library does (D-256).
+    pub cover_shape: Option<String>,
 }
 
 const TRACK_SELECT: &str = concat!("SELECT p.id, p.item_id, i.title, \
@@ -63,7 +65,7 @@ const TRACK_SELECT: &str = concat!("SELECT p.id, p.item_id, i.title, \
               (SELECT group_concat(pe.name, ', ') FROM item_people ip JOIN people pe ON pe.id = ip.person_id \
                WHERE ip.item_id = i.id AND ip.role = 'artist')), \
      json_extract(i.metadata, '$.album'), p.number, p.duration_ms, i.cover_key, p.is_favorite, json_extract(i.metadata, '$.genre'),      json_extract(i.metadata, '$.coverView'), \
-     ", crate::library::online_only!(), " \
+     ", crate::library::online_only!(), ", json_extract(i.metadata, '$.coverShape') \
      FROM parts p JOIN items i ON i.id = p.item_id JOIN categories c ON c.id = i.category_id");
 
 fn track(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
@@ -80,6 +82,7 @@ fn track(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         genre: row.get(9)?,
         cover_view: crate::library::CoverView::from_json(row.get(10)?),
         online: row.get(11)?,
+        cover_shape: row.get(12)?,
     })
 }
 
@@ -576,6 +579,8 @@ async fn session(app: &AppHandle, state: &MusicState, volume: f64) -> AppResult<
             "--force-window=no".into(),
             "--gapless-audio=yes".into(),
             "--prefetch-playlist=yes".into(),
+            // The queue repeats unless turned off (D-258), for as long as this player runs.
+            "--loop-playlist=inf".into(),
             format!("--volume={}", volume.clamp(0.0, 100.0).round()),
             "--input-default-bindings=no".into(),
             "--load-scripts=no".into(),

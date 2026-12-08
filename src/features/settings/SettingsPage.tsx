@@ -385,7 +385,7 @@ export function SettingsPage() {
               {/* A size per category by default (D-198), set with each one's Size slider; or one for all. */}
               <Setting
                 title="Same size in every category"
-                text="Covers as big in every category, set here or with any category's Size slider. Turn off to keep a different size per category, each set with its own Size slider. The Collections and Playlists tabs keep a size of their own either way."
+                text="Covers as big in every category, set here or with any category's Size slider. Turn off to keep a different size per category, each set with its own Size slider. Collections, playlists and artists always have the default size."
               >
                 <Switch checked={preferences.sameCardSize} label="Same size in every category" onChange={(sameCardSize) => update({ sameCardSize })} />
               </Setting>

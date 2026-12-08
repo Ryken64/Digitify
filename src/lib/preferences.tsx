@@ -159,7 +159,16 @@ export interface WallpaperView {
   zoom: number;
   x: number;
   y: number;
+  /**
+   * What's over it so the app reads well (D-260): Fade into the page's color toward the bottom (as
+   * it always had), Dim all over, Blur (soft, a little dimmed), Vignette (darker edges), or None,
+   * the photo as it is. Fade when not set.
+   */
+  effect?: WallpaperEffect;
 }
+
+export const WALLPAPER_EFFECTS = ["fade", "dim", "blur", "vignette", "none"] as const;
+export type WallpaperEffect = (typeof WALLPAPER_EFFECTS)[number];
 
 export interface Preferences {
   /** The visual identity the appearance settings belong to (a marker for settings saved before D-016). */
@@ -260,6 +269,8 @@ export interface Preferences {
   homeWallpaper: number | null;
   /** How the background sits (D-212): Fill covers the window (zoomed and moved as dragged), Fit shows the whole photo. */
   wallpaperView: WallpaperView;
+  /** Now playing's blurred cover behind it, in its colors (D-258); off, the page's own background. */
+  nowPlayingCover: boolean;
   /** Seconds each photo stays up in the image viewer's slideshow. */
   slideshowSeconds: number;
   /** Arcade (D-034): covers from GameTDB, the Nintendo 64 emulator, and how the games are shown. */
@@ -430,6 +441,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   home: { order: [...HOME_SECTIONS], hidden: [] },
   homeWallpaper: null,
   wallpaperView: { fit: "fill", zoom: 1, x: 50, y: 50 },
+  nowPlayingCover: true,
   slideshowSeconds: 5,
   arcade: {
     downloadCovers: true,
@@ -458,10 +470,15 @@ function picker<T>(raw: unknown, defaults: T) {
 }
 
 const isBoolean = (v: unknown) => typeof v === "boolean";
+/** D-258's Fade switch, saved as `fade: false` before the effects (D-260), is None. */
+function wallpaperEffectOf(view: WallpaperView): WallpaperView {
+  const { fade, ...rest } = view as WallpaperView & { fade?: unknown };
+  return fade === false && !rest.effect ? { ...rest, effect: "none" } : rest;
+}
 const isWallpaperView = (v: unknown) => {
   const w = v as WallpaperView | null;
   const within = (n: unknown, low: number, high: number) => typeof n === "number" && n >= low && n <= high;
-  return !!w && (w.fit === "fill" || w.fit === "fit") && within(w.zoom, 1, 4) && within(w.x, 0, 100) && within(w.y, 0, 100);
+  return !!w && (w.fit === "fill" || w.fit === "fit") && within(w.zoom, 1, 4) && within(w.x, 0, 100) && within(w.y, 0, 100) && (w.effect === undefined || WALLPAPER_EFFECTS.includes(w.effect));
 };
 const isBrightness = (v: unknown) => typeof v === "number" && v >= 40 && v <= 100;
 
@@ -864,7 +881,8 @@ function sanitize(raw: unknown): Preferences {
     shortcuts: sanitizeShortcuts((raw as Raw<Preferences>)?.shortcuts),
     home: sanitizeHome((raw as Raw<Preferences>)?.home),
     homeWallpaper: pick("homeWallpaper", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
-    wallpaperView: pick("wallpaperView", isWallpaperView),
+    wallpaperView: wallpaperEffectOf(pick("wallpaperView", isWallpaperView)),
+    nowPlayingCover: pick("nowPlayingCover", isBoolean),
     slideshowSeconds: pick("slideshowSeconds", (v) => typeof v === "number" && SLIDESHOW_SECONDS.includes(v)),
     arcade: sanitizeArcade((raw as Raw<Preferences>)?.arcade),
   };
@@ -902,33 +920,32 @@ function snapSize(size: number): number {
   return CARD_SIZES.reduce((best, level) => (Math.abs(level - size) < Math.abs(best - size) ? level : best), CARD_SIZES[0]);
 }
 
-const SETS = ":collections";
-/** The Collections and Playlists tabs' one size when every category has the same (D-245). */
-const SAME_SETS = "*" + SETS;
-
 /**
- * Where a Library view keeps its cover size (D-198): its category, Favorites, or Everything; its
- * Collections tab (Music's Playlists) apart from its media (D-245). A collection opened is media.
+ * The size key of the Library's collections, playlists and artists (D-260): one fixed size, the
+ * default, as Arcade's collections have; no Size to change. What's inside one has its media's.
+ * (Until then these tabs had a Size of their own, D-245.)
  */
-export function sizeKeyOf(params: { category?: string | null; favorites?: boolean }, sets = false): string {
-  const key = params.category ?? (params.favorites ? "favorites" : "all");
-  return sets ? key + SETS : key;
+export const FIXED_SIZE = "fixed";
+
+/** Where a Library view keeps its cover size (D-198): its category, Favorites, or Everything. */
+export function sizeKeyOf(params: { category?: string | null; favorites?: boolean }): string {
+  return params.category ?? (params.favorites ? "favorites" : "all");
 }
 
 /**
  * A Library view's cover size (D-198): its category's own, unless every category has the same; the
- * Collections tabs' their own either way (D-245), starting at their media's.
+ * collections', playlists' and artists' always the default (D-260).
  */
 export function cardSizeOf(preferences: Preferences, key: string): number {
-  const sets = key.endsWith(SETS);
-  if (preferences.sameCardSize) return sets ? (preferences.cardSizes[SAME_SETS] ?? preferences.cardSize) : preferences.cardSize;
-  return preferences.cardSizes[key] ?? (sets ? preferences.cardSizes[key.slice(0, -SETS.length)] : undefined) ?? preferences.cardSize;
+  if (key === FIXED_SIZE) return DEFAULT_PREFERENCES.cardSize;
+  if (preferences.sameCardSize) return preferences.cardSize;
+  return preferences.cardSizes[key] ?? preferences.cardSize;
 }
 
-/** The change that sets a Library view's cover size (D-198): its category's, or every one's (D-245: the Collections tabs' apart). */
+/** The change that sets a Library view's cover size (D-198): its category's, or every one's. */
 export function cardSizeChange(preferences: Preferences, key: string, size: number): Partial<Preferences> {
   if (!preferences.sameCardSize) return { cardSizes: { ...preferences.cardSizes, [key]: size } };
-  return key.endsWith(SETS) ? { cardSizes: { ...preferences.cardSizes, [SAME_SETS]: size } } : { cardSize: size };
+  return { cardSize: size };
 }
 
 export function PreferencesProvider({ initial, children }: { initial: unknown; children: ReactNode }) {
