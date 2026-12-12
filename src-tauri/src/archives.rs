@@ -8,7 +8,7 @@ use std::path::Path;
 use sevenz_rust2::{ArchiveReader, Password};
 
 use crate::error::{AppError, AppResult};
-use crate::files::{natural_cmp, IMAGE_EXTENSIONS};
+use crate::files::{is_image, natural_cmp};
 
 /// Largest entry read into memory (a page, or ComicInfo.xml).
 const MAX_ENTRY: u64 = 64 * 1024 * 1024;
@@ -217,13 +217,6 @@ pub fn each(path: &Path, format: Format, wanted: impl Fn(&str) -> bool, mut visi
         }
     }
     Ok(())
-}
-
-pub fn is_image(name: &str) -> bool {
-    Path::new(name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 /// Image entries in reading order, without folders' hidden files or macOS metadata.

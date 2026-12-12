@@ -2,7 +2,7 @@
 .picture-viewer {
   background: #07090d;
 }
-.picture-viewer.calm {
+.picture-viewer.calm:not(.docked) {
   cursor: none;
 }
 .pv-stage {
@@ -84,15 +84,24 @@
   opacity: 0;
   pointer-events: none;
 }
-.pv-spacer {
-  flex: 1;
-  align-self: stretch;
+/* What the photo is, along the bottom (D-288): its kind, its pixels, its size on disk. */
+.pv-fact {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
 }
-.pv-bar {
-  justify-content: center;
-  width: auto;
-  max-width: calc(100% - 32px);
-  flex-wrap: wrap;
+.pv-zoom-slider {
+  width: clamp(80px, 12vw, 160px);
+}
+.pv-bar .reader-zoom-value {
+  min-width: 46px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: default;
 }
 .pv-divider {
   width: 1px;
@@ -102,9 +111,9 @@
 .pv-speed {
   height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--pill);
-  background: var(--field);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -124,9 +133,9 @@
 }
 .pv-info {
   position: absolute;
-  top: 72px;
+  top: calc(var(--bar-top) + 12px);
   right: 16px;
-  bottom: 84px;
+  bottom: calc(var(--bar-bottom) + 12px);
   z-index: 6;
   width: min(340px, calc(100% - 32px));
   overflow: auto;
@@ -161,6 +170,25 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* In a window the info is a side of it (D-288), as in Windows' Photos: the photo makes room. */
+.picture-viewer.docked .pv-info {
+  top: var(--bar-top);
+  right: 0;
+  bottom: var(--bar-bottom);
+  width: 340px;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  background: #121a24;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.picture-viewer.docked.with-info .pv-stage {
+  right: 340px;
+}
+.picture-viewer.docked.with-info .pv-side.right {
+  right: 358px;
+}
 .pv-path {
   margin: 14px 0 0;
   font-size: 12px;
@@ -170,7 +198,7 @@
 .pv-notice {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: calc(var(--bar-bottom) + 18px);
   z-index: 7;
   padding: 9px 16px;
   border-radius: var(--pill);

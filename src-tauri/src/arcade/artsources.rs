@@ -163,7 +163,8 @@ pub struct LaunchBoxStatus {
     pub games: i64,
 }
 
-fn xml_text(text: &str) -> String {
+/// XML text with its five escapes undone (also for launchers.rs, D-310).
+pub(super) fn xml_text(text: &str) -> String {
     text.replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
 }
 
@@ -267,14 +268,45 @@ pub fn index_from(reader: impl std::io::Read, db: &Path) -> AppResult<i64> {
 }
 
 /// Downloads LaunchBox's database to `cache` and indexes it, replacing an older index.
-pub fn download(cache: &Path) -> AppResult<LaunchBoxStatus> {
+/// How far a download of LaunchBox's database is: bytes read and of how many (when told), then
+/// indexing (D-272).
+pub enum Progress {
+    Downloading(u64, Option<u64>),
+    Indexing,
+}
+
+/// Counts what's read, for the speed and the limit (D-218) and for `progress`.
+struct Counted<R, F> {
+    inner: R,
+    read: u64,
+    total: Option<u64>,
+    progress: F,
+}
+
+impl<R: std::io::Read, F: FnMut(Progress)> std::io::Read for Counted<R, F> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n > 0 {
+            crate::transfers::took(n as u64);
+            self.read += n as u64;
+            (self.progress)(Progress::Downloading(self.read, self.total));
+        }
+        Ok(n)
+    }
+}
+
+pub fn download(cache: &Path, mut progress: impl FnMut(Progress)) -> AppResult<LaunchBoxStatus> {
     std::fs::create_dir_all(cache)?;
     let zip_path = cache.join("launchbox-metadata.zip");
     {
         let response = crate::online::http::send("LaunchBox", crate::online::http::get(LAUNCHBOX_ZIP)?, None)?;
+        let total = response.header("Content-Length").and_then(|v| v.parse::<u64>().ok());
         let mut file = std::fs::File::create(&zip_path)?;
-        std::io::copy(&mut response.into_reader(), &mut file).map_err(|e| AppError::msg(format!("LaunchBox's database didn't download fully: {e}")))?;
+        let _running = crate::transfers::Running::start();
+        let mut reader = Counted { inner: response.into_reader(), read: 0, total, progress: &mut progress };
+        std::io::copy(&mut reader, &mut file).map_err(|e| AppError::msg(format!("LaunchBox's database didn't download fully: {e}")))?;
     }
+    progress(Progress::Indexing);
     let file = std::fs::File::open(&zip_path)?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| AppError::msg(format!("LaunchBox's database couldn't be opened: {e}")))?;
     let entry = archive.by_name("Metadata.xml").map_err(|_| AppError::msg("LaunchBox's database has no game list in it."))?;

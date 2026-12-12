@@ -11,14 +11,11 @@ use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::library::{blocking, with_library};
-use crate::files::IMAGE_EXTENSIONS;
 use crate::AppState;
 use crate::db::now;
 
 fn is_image(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| IMAGE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+    crate::files::is_image(&path.to_string_lossy())
 }
 
 /// A small JPEG of an image as a data URL, or `None` when it can't be read.

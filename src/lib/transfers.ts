@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { api, type OnlineJob, type TransferStats } from "./api";
+import { api, type OnlineJob, type TransferStats, type TransferTask } from "./api";
 import { useImporter } from "./importer";
 import { usePreferences } from "./preferences";
 import { createStore, useStore } from "./store";
@@ -22,18 +22,34 @@ export function useOnlineQueue(): OnlineJob[] {
   return queue.data ?? [];
 }
 
+/** Other work coming in (D-272): LaunchBox's database and the like, kept fresh by `transfers-tasks`. */
+function useTransferTasks(): TransferTask[] {
+  const queryClient = useQueryClient();
+  const tasks = useQuery({ queryKey: ["transfer-tasks"], queryFn: api.transfersTasks });
+  useEffect(() => {
+    const stop = listen<TransferTask[]>("transfers-tasks", ({ payload }) => queryClient.setQueryData(["transfer-tasks"], payload));
+    return () => void stop.then((off) => off());
+  }, [queryClient]);
+  return tasks.data ?? [];
+}
+
 const isRunning = (job: OnlineJob) => job.state === "pending" || job.state === "working";
 
 /** What's coming in now: link jobs waiting or working, and files being imported, with how far along. */
 export function useIncoming() {
   const jobs = useOnlineQueue();
   const importer = useImporter();
+  const tasks = useTransferTasks();
   const links = jobs.filter(isRunning);
   const files = importer.jobs.filter((job) => job.phase === "scanning" || job.phase === "importing");
   const working = links.filter((job) => job.state === "working" && job.action === "download");
-  const parts = [...links.map((job) => (job.state === "working" ? (job.progress ?? 0) : 0)), ...files.map((job) => (job.total > 0 ? job.processed / job.total : 0))];
+  const parts = [
+    ...links.map((job) => (job.state === "working" ? (job.progress ?? 0) : 0)),
+    ...files.map((job) => (job.total > 0 ? job.processed / job.total : 0)),
+    ...tasks.map((task) => task.fraction ?? 0),
+  ];
   const fraction = parts.length ? parts.reduce((sum, part) => sum + part, 0) / parts.length : 0;
-  return { jobs, links, files, working, count: links.length + files.length, fraction };
+  return { jobs, links, files, tasks, working, count: links.length + files.length + tasks.length, fraction };
 }
 
 // ---------------------------------------------------------------------------------------------

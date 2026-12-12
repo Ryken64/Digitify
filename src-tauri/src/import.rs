@@ -1122,6 +1122,37 @@ pub fn import_videos(library: &Library, paths: &[PathBuf], mode: ImportMode) -> 
     Ok(ids)
 }
 
+/// A game's clip or screenshot kept where it is (D-274): a picture into Pictures, a video into
+/// Videos, under `title` when given. Gives its item's id: the new one, or the one already holding
+/// the same file.
+pub fn import_game_media(library: &Library, path: &Path, title: Option<&str>) -> AppResult<i64> {
+    let (category, candidate) = match kind_of(path) {
+        Some(Kind::Image) => ("pictures", Candidate::Picture { path: path.to_path_buf(), album: Vec::new() }),
+        Some(Kind::Video) => ("videos", Candidate::Single { kind: Kind::Video, path: path.to_path_buf() }),
+        _ => return Err(AppError::msg("That file is neither a picture nor a video.")),
+    };
+    let (category_id, category_name): (i64, String) = library.db.with(|conn| {
+        conn.query_row("SELECT id, name FROM categories WHERE key = ?1", [category], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?
+            .ok_or_else(|| AppError::msg("This library has no Pictures or Videos."))
+    })?;
+    if let Prepared::Draft(mut draft) = prepare(library, &candidate)? {
+        if let Some(title) = title {
+            draft.title = title.to_string();
+        }
+        save(library, *draft, ImportMode::Reference, category_id, &category_name)?;
+    }
+    let size = std::fs::metadata(path)?.len();
+    let quick_hash = files::quick_hash(path, size)?;
+    library.db.with(|conn| {
+        Ok(conn.query_row(
+            "SELECT v.item_id FROM files f JOIN versions v ON v.id = f.version_id WHERE f.quick_hash = ?1 AND f.size = ?2 ORDER BY f.path = ?3 DESC LIMIT 1",
+            params![quick_hash, size as i64, path.display().to_string()],
+            |row| row.get(0),
+        )?)
+    })
+}
+
 /// Adds a file Digitify brings with it (its manual, D-149) to a category, copied into the library
 /// folder, under `title`. Gives the new item's id, or the id of the item that already holds the
 /// same file.
@@ -1508,6 +1539,14 @@ fn insert_version(conn: &Connection, item_id: i64, draft: &Draft, with_parts: bo
                 mime(&file.path),
             ],
         )?;
+        // A song copied into the library brings the .lrc beside it along (D-292).
+        if stored.storage == "managed" {
+            if let Some(part) = file.part.filter(|index| draft.parts.get(*index).is_some_and(|p| p.kind == "track")).and_then(|index| part_ids.get(index).copied()) {
+                if let Err(e) = crate::lyrics::bring_along(conn, part, &file.path) {
+                    log::warn!("lyrics beside {} not brought along: {e}", file.path.display());
+                }
+            }
+        }
     }
     Ok(())
 }

@@ -68,6 +68,19 @@ pub struct Collection {
     pub item_count: i64,
     pub child_count: i64,
     pub covers: Vec<TileCover>,
+    /// A game's own collection of clips or screenshots (D-274): Digitify keeps it, so it can't be
+    /// renamed, moved, deleted or filled by hand.
+    pub game: Option<i64>,
+}
+
+/// Refuses to change a game's collection (D-274), which Digitify keeps as its clips and
+/// screenshots come and go.
+fn unlocked(conn: &Connection, id: i64) -> AppResult<()> {
+    let game: bool = conn.query_row("SELECT kind = 'game' FROM collections WHERE id = ?1", [id], |row| row.get(0)).optional()?.unwrap_or(false);
+    if game {
+        return Err(AppError::msg("This is a game's collection: Digitify keeps it as the game's clips and screenshots come and go. Change them from the game's details in Arcade."));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]
@@ -146,17 +159,25 @@ pub fn collections(conn: &Connection, category: &str, parent: Option<i64>) -> Ap
     let category = category_id(conn, category)?;
     let mut children: Vec<Collection> = conn
         .prepare(
-            "SELECT c.id, c.parent_id, c.name, (SELECT count(*) FROM collections k WHERE k.parent_id = c.id) \
-             FROM collections c WHERE c.category_id = ?1 AND c.parent_id IS ?2 ORDER BY c.sort_order, c.sort_name",
+            "SELECT c.id, c.parent_id, c.name, (SELECT count(*) FROM collections k WHERE k.parent_id = c.id), \
+             CASE WHEN c.kind = 'game' THEN json_extract(c.settings, '$.game') END, CASE WHEN c.kind = 'game' THEN c.cover_key END \
+             FROM collections c WHERE c.category_id = ?1 AND c.parent_id IS ?2 ORDER BY c.kind = 'game', c.sort_order, c.sort_name",
         )?
         .query_map(params![category, parent], |row| {
+            let game: Option<i64> = row.get(4)?;
+            let game_cover: Option<String> = row.get(5)?;
             Ok(Collection {
                 id: row.get(0)?,
                 parent_id: row.get(1)?,
                 name: row.get(2)?,
                 child_count: row.get(3)?,
                 item_count: 0,
-                covers: Vec::new(),
+                // A game's collection shows its game's cover (D-274).
+                covers: game_cover
+                    .map(|key| TileCover { key, color: None, handler: "generic".into(), category: Some("arcade".into()), cover_shape: None, aspect: None, gif: None, view: None })
+                    .into_iter()
+                    .collect(),
+                game,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -168,8 +189,12 @@ pub fn collections(conn: &Connection, category: &str, parent: Option<i64>) -> Ap
     // Always its items' covers (D-194): a photo once picked as an album's cover (D-033) no longer is.
     for child in &mut children {
         child.item_count = count.query_row([child.id], |row| row.get(0))?;
-        child.covers = covers.query_map([child.id], cover)?.collect::<Result<_, _>>()?;
+        if child.covers.is_empty() {
+            child.covers = covers.query_map([child.id], cover)?.collect::<Result<_, _>>()?;
+        }
     }
+    // A game's with nothing left in it is gone (D-274), even before Digitify tidies it away.
+    children.retain(|c| c.game.is_none() || c.item_count > 0);
     let path = match parent {
         Some(parent) => collection_path(conn, parent)?,
         None => Vec::new(),
@@ -186,7 +211,7 @@ pub async fn collection_tree(state: State<'_, AppState>, category: String) -> Ap
             let rows = conn
                 .prepare(
                     "WITH RECURSIVE tree(id, parent_id, name, depth, path) AS ( \
-                       SELECT id, parent_id, name, 0, sort_name FROM collections WHERE category_id = ?1 AND parent_id IS NULL \
+                       SELECT id, parent_id, name, 0, sort_name FROM collections WHERE category_id = ?1 AND parent_id IS NULL AND kind <> 'game' \
                        UNION ALL SELECT c.id, c.parent_id, c.name, t.depth + 1, t.path || char(31) || c.sort_name \
                        FROM collections c JOIN tree t ON c.parent_id = t.id) \
                      SELECT id, parent_id, name, depth FROM tree ORDER BY path",
@@ -235,6 +260,7 @@ pub async fn collection_rename(state: State<'_, AppState>, id: i64, name: String
     let name = clean_name(&name, 120).ok_or_else(|| AppError::msg("A collection needs a name."))?;
     with_library(&state, move |library| {
         library.db.with(|conn| {
+            unlocked(conn, id)?;
             let tx = conn.transaction()?;
             tx.execute(
                 concat!("UPDATE collections SET name = ?2, sort_name = ?3, updated_at = ", now!(), " WHERE id = ?1"),
@@ -260,6 +286,7 @@ pub fn move_collection(conn: &mut Connection, id: i64, parent: Option<i64>) -> A
     if parent.is_some() {
         return Err(AppError::msg("Collections can't go inside another collection."));
     }
+    unlocked(conn, id)?;
     let tx = conn.transaction()?;
     let category = collection_category(&tx, id)?;
     if let Some(parent) = parent {
@@ -285,6 +312,7 @@ pub async fn collection_delete(state: State<'_, AppState>, id: i64) -> AppResult
 }
 
 pub fn delete_collection(conn: &mut Connection, id: i64) -> AppResult<()> {
+    unlocked(conn, id)?;
     let tx = conn.transaction()?;
     let ids = subtree_items(&tx, id)?;
     let parent: Option<i64> = tx
@@ -345,22 +373,26 @@ pub struct BulkActions {
     /// How many are online items that can be downloaded (D-133): not Spotify's (DRM), not a whole
     /// playlist saved as one link.
     pub download: i64,
+    /// How many are games' clips or screenshots, linked to their games (D-295): with any among
+    /// them, only Favorite, Not favorite and Add to collection.
+    pub game_media: i64,
 }
 
 pub fn bulk_actions(conn: &Connection, ids: &[i64]) -> AppResult<BulkActions> {
     let list = serde_json::to_string(ids).map_err(|e| AppError::msg(e.to_string()))?;
-    let (total, tracks, videos, music, books, comics, download): (i64, i64, i64, i64, i64, i64, i64) = conn.query_row(
+    let (total, tracks, videos, music, books, comics, download, game_media): (i64, i64, i64, i64, i64, i64, i64, i64) = conn.query_row(
         concat!(
         "SELECT count(*), \
            coalesce(sum(c.handler = 'audio' AND EXISTS (SELECT 1 FROM parts p WHERE p.item_id = i.id AND p.kind = 'track') \
                         AND NOT ", crate::library::online_only!(), "), 0), \
            coalesce(sum(c.handler = 'video'), 0), coalesce(sum(c.handler = 'audio'), 0), \
            coalesce(sum(c.handler IN ('book', 'comic')), 0), coalesce(sum(c.handler = 'comic' OR json_extract(i.metadata, '$.kind') IN ('comic', 'manga')), 0), \
-           coalesce(sum(EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider <> 'spotify' AND o.kind NOT IN ('playlist', 'album'))), 0) \
+           coalesce(sum(EXISTS (SELECT 1 FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider <> 'spotify' AND o.kind NOT IN ('playlist', 'album'))), 0), \
+           coalesce(sum(EXISTS (SELECT 1 FROM game_media gm WHERE gm.item_id = i.id AND gm.game_id IS NOT NULL)), 0) \
          FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id IN (SELECT value FROM json_each(?1))"
         ),
         [list],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?)),
     )?;
     if total == 0 {
         return Ok(BulkActions::default());
@@ -377,6 +409,7 @@ pub fn bulk_actions(conn: &Connection, ids: &[i64]) -> AppResult<BulkActions> {
         series: books == total,
         direction: comics == total,
         download,
+        game_media,
     })
 }
 
@@ -399,6 +432,11 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
     let allowed = bulk_actions(&tx, ids)?;
     let unfit = || AppError::msg("That doesn't apply to every selected item.");
     for op in ops {
+        // A game's clips and screenshots (D-295): favorites and collections only (one's own quick menu
+        // takes it out of a collection too).
+        if allowed.game_media > 0 && !matches!(op, BulkOp::Favorite { .. } | BulkOp::AddToCollection { .. } | BulkOp::RemoveFromCollection { .. } | BulkOp::Move { collection: Some(_), .. }) {
+            return Err(AppError::msg("Games' clips and screenshots take only Favorite, Not favorite and Add to collection here. To unlink them, move them to another game or return them to your Library, use Arcade › Configuration › Game Media."));
+        }
         let fits = match op {
             BulkOp::SetCoverShape { shape: Some(shape) } => allowed.cover_shapes.contains(&shape.as_str()) || !["square", "disc", "poster", "landscape"].contains(&shape.as_str()),
             BulkOp::SetSeries { .. } => allowed.series,
@@ -439,10 +477,14 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                     }
                 }
                 match collection {
-                    Some(collection) => collect_all(&tx, ids, *collection)?,
+                    Some(collection) => {
+                        unlocked(&tx, *collection)?;
+                        collect_all(&tx, ids, *collection)?
+                    }
                     None => {
                         for id in ids {
-                            tx.execute("DELETE FROM item_collections WHERE item_id = ?1", [id])?;
+                            // Out of every collection but its game's (D-274).
+                            tx.execute("DELETE FROM item_collections WHERE item_id = ?1 AND collection_id NOT IN (SELECT id FROM collections WHERE kind = 'game')", [id])?;
                             tx.execute(touch, [id])?;
                         }
                     }
@@ -450,6 +492,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                 searchable = true;
             }
             BulkOp::AddToCollection { collection } => {
+                unlocked(&tx, *collection)?;
                 let category = collection_category(&tx, *collection)?;
                 for id in ids {
                     let own: i64 = tx.query_row("SELECT category_id FROM items WHERE id = ?1", [id], |row| row.get(0))?;
@@ -461,6 +504,7 @@ pub fn apply_bulk(conn: &mut Connection, ids: &[i64], ops: &[BulkOp]) -> AppResu
                 searchable = true;
             }
             BulkOp::RemoveFromCollection { collection } => {
+                unlocked(&tx, *collection)?;
                 for id in ids {
                     tx.execute("DELETE FROM item_collections WHERE item_id = ?1 AND collection_id = ?2", params![id, collection])?;
                     tx.execute(touch, [id])?;
@@ -616,6 +660,37 @@ mod tests {
         delete_collection(&mut conn, piece).unwrap();
         assert!(item_collections(&conn, volume).unwrap().is_empty());
         assert_eq!(search(&conn, "one piece"), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn games_clips_and_screenshots_take_only_favorite_and_collections_in_bulk() {
+        let mut conn = db::memory();
+        let shot = item(&conn, "pictures", "Victory");
+        let photo = item(&conn, "pictures", "Beach");
+        conn.execute("INSERT INTO arcade_games (path, platform, title, sort_title) VALUES ('/f.exe', 'pc', 'Fortnite', 'fortnite')", []).unwrap();
+        let game = conn.last_insert_rowid();
+        conn.execute("INSERT INTO game_media (path, game_id, item_id, source, kind, added_at) VALUES ('/v.png', ?1, ?2, 'medal', 'picture', '2026-01-01')", params![game, shot]).unwrap();
+        // Linked to its game (D-295): counted, and only Favorite and collections are taken.
+        assert_eq!(bulk_actions(&conn, &[shot, photo]).unwrap().game_media, 1);
+        let album = create_collection(&conn, "pictures", None, "Wins").unwrap();
+        apply_bulk(&mut conn, &[shot, photo], &[BulkOp::Favorite { favorite: true }]).unwrap();
+        apply_bulk(&mut conn, &[shot, photo], &[BulkOp::AddToCollection { collection: album }]).unwrap();
+        apply_bulk(&mut conn, &[shot, photo], &[BulkOp::RemoveFromCollection { collection: album }]).unwrap();
+        apply_bulk(&mut conn, &[shot], &[BulkOp::Move { category: "pictures".into(), collection: Some(album) }]).unwrap();
+        for refused in [
+            BulkOp::SetYear { year: Some(2020) },
+            BulkOp::SetCoverColor { color: Some("#112233".into()) },
+            BulkOp::Move { category: "pictures".into(), collection: None },
+        ] {
+            assert!(apply_bulk(&mut conn, &[shot, photo], &[refused]).is_err());
+        }
+        // Nothing of a refused change is applied, to either of them.
+        let years: i64 = conn.query_row("SELECT count(*) FROM items WHERE year IS NOT NULL", [], |r| r.get(0)).unwrap();
+        assert_eq!(years, 0);
+        // Unlinked (back in the Library), it takes every action again.
+        conn.execute("UPDATE game_media SET game_id = NULL, pinned = 1", []).unwrap();
+        assert_eq!(bulk_actions(&conn, &[shot]).unwrap().game_media, 0);
+        apply_bulk(&mut conn, &[shot], &[BulkOp::SetYear { year: Some(2020) }]).unwrap();
     }
 
     #[test]

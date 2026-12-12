@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import { motionAllowed } from "../reader/chrome";
 import { Popover } from "radix-ui";
-import { BookOpen, BookOpenText, Clapperboard, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
+import { BookOpen, BookOpenText, Clapperboard, Gamepad2, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
 import { api, errorText, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
@@ -17,7 +17,7 @@ import { actionFor } from "../../lib/shortcuts";
 import { SelectionProvider, useSelection, useSelectionState } from "../../lib/selection";
 import { AddMenu } from "../../components/AddMenu";
 import { CategoryStrip } from "../../components/CategoryStrip";
-import { useArrival } from "../../lib/arrival";
+import { settling, useArrival } from "../../lib/arrival";
 import { useGlide } from "../../lib/glide";
 import { CardSizeSlider } from "../../components/common";
 import { collectionCard } from "../../components/CollectionCard";
@@ -104,6 +104,9 @@ function nameBody() {
   document.querySelectorAll<HTMLElement>(".library-view .view-scroll, .library-view .carousel").forEach((element) => (element.style.viewTransitionName = "library-body"));
 }
 
+/** The covers that come in, in each view (D-030), and stop at once when pointed at (D-296). */
+const ARRIVING = ".grid-row > *, .shelf-items > *, .list-row, .detail-row, .carousel-item";
+
 const CUSTOM_SORT = { value: "custom" as SortKey, label: "Custom order" };
 
 const SORTS: { value: SortKey; label: string }[] = [
@@ -161,11 +164,13 @@ function PlayAll({ params }: { params: Omit<QueryParams, "offset" | "limit"> }) 
 /** All, what has files in the library, and (in Music and Videos) what was added from a link and plays online (D-029). */
 type Filter = Ownership | "";
 /** The filter's choices, each with its symbol (D-122): everything, what's on this computer, what plays online. */
-const OWNERSHIP: { value: Filter; label: string; icon: typeof Layers }[] = [
-  { value: "", label: "All", icon: Layers },
-  { value: "digital", label: "Digital", icon: HardDrive },
-  { value: "online", label: "Online", icon: Cloud },
-];
+const ALL_TAB = { value: "" as Filter, label: "All", icon: Layers };
+const DIGITAL_TAB = { value: "digital" as Filter, label: "Digital", icon: HardDrive };
+const ONLINE_TAB = { value: "online" as Filter, label: "Online", icon: Cloud };
+const OWNERSHIP: { value: Filter; label: string; icon: typeof Layers }[] = [ALL_TAB, DIGITAL_TAB, ONLINE_TAB];
+/** Pictures' and Videos' own (D-283): the games' screenshots and clips after Digital, before Online. */
+const PICTURE_TABS: typeof OWNERSHIP = [ALL_TAB, DIGITAL_TAB, { value: "game", label: "Game Screenshots", icon: Gamepad2 }];
+const VIDEO_TABS: typeof OWNERSHIP = [ALL_TAB, DIGITAL_TAB, { value: "game", label: "Game Clips", icon: Gamepad2 }, ONLINE_TAB];
 
 /**
  * Surprise me (D-163): something from what this view shows, at random, opened on its page; what you
@@ -195,6 +200,9 @@ function SurpriseButton({ base }: { base: Omit<QueryParams, "offset" | "limit"> 
     </button>
   );
 }
+
+/** The parts folded away (D-284), by view, tab and line, while Digitify is open. */
+const FOLDED = new Set<string>();
 
 /** Whether each of Library's header buttons was shown in the view before (a tab rebuilds the view). */
 const slotShown = new Map<string, boolean>();
@@ -232,8 +240,9 @@ function SelectToggle({ base, collections, itemsShown }: { base: Omit<QueryParam
       if (action === "library.stopSelecting") selection.stop();
       if (action === "library.selectAll") {
         event.preventDefault();
-        // Everything shown: the collections (negative ids) and the items.
-        void (itemsShown ? api.queryIds(base) : Promise.resolve([] as number[])).then((ids) => selection.set([...collections, ...ids]), () => {});
+        // Everything shown: the collections (negative ids) and the items (D-295: a game's clips and
+        // screenshots only in their own tab).
+        void (itemsShown ? api.queryIds({ ...base, selectable: true }) : Promise.resolve([] as number[])).then((ids) => selection.set([...collections, ...ids]), () => {});
       }
     };
     window.addEventListener("keydown", onKey);
@@ -394,7 +403,9 @@ export function LibraryView({
   // computer, so there's nothing to tell apart (D-098).
   // Videos' Favorites and collections have it too (D-249), now that online videos go in both; Music's
   // Favorites none (online music is never a favorite), nor its playlists (they aren't this view).
-  const filters = !withOnline || mode === "collections" || ((base.favorites || base.collection != null) && handler === "audio") ? [] : OWNERSHIP;
+  // Pictures has its tabs too, now that games' screenshots are one of them (D-283).
+  const ownershipTabs = base.category === "pictures" ? PICTURE_TABS : base.category === "videos" ? VIDEO_TABS : OWNERSHIP;
+  const filters = (!withOnline && base.category !== "pictures") || mode === "collections" || ((base.favorites || base.collection != null) && handler === "audio") ? [] : ownershipTabs;
   // Inside a collection the filter starts at "All" every time and isn't remembered (D-043).
   const inCollection = base.collection != null;
   const [collectionFilter, setCollectionFilter] = useState<Filter>("");
@@ -464,38 +475,63 @@ export function LibraryView({
   const source = useMemo(() => new LedSource(leadCards, places, onlyCollections ? null : cache), [leadCards, places, onlyCollections, cache]);
   const waiting = sets ? sets.loading : itemTotal == null || (onlyCollections && !level.data);
   const total = waiting ? null : leadCards.length + (onlyCollections ? 0 : (itemTotal ?? 0));
-  // Music and Videos under All: the online items come last, below a line (D-183).
-  const onlineLast = (withOnline || everything) && filter === "" && sort !== "custom" && !base.search && !finding && !onlyCollections;
-  // Movies & Series under All, Movies or Series: the copies on your network, then the streaming
-  // services', each below a line (D-242).
-  const filmsLast = films && !filmPlace && sort !== "custom" && !base.search && !finding && !onlyCollections;
-  // How many go below each line, in one count for both (D-252).
+  // Every view of items has its lines (D-283): what's on this computer, the games' screenshots or
+  // clips, the copies on your network, what plays online; each part's own, however few it holds,
+  // even when it's all the view holds (Books are all Digital). A search, a hand-arranged order and
+  // the collections have none.
+  const sectioned = !onlyCollections && sort !== "custom" && !base.search && !finding;
+  // Music and Videos under All, and Everything: the online items come last (D-183, D-189).
+  const onlineLast = (withOnline || everything) && filter === "" && sectioned;
+  const withGames = base.category === "pictures" || base.category === "videos";
+  // How many go below each line, in one count for all (D-252).
   const counts = useQuery({
     queryKey: ["section-counts", params],
     queryFn: () => api.sectionCounts(params),
-    enabled: onlineLast || filmsLast,
+    enabled: sectioned,
   });
-  const sections = useMemo((): ViewSection[] | null => {
-    if (itemTotal == null) return null;
-    if (onlineLast && counts.data?.online) {
-      const from = itemTotal - counts.data.online;
-      // What's on this computer has its line too, above it (D-247); the online media's says just
-      // Online, in Music and Videos as everywhere (D-248).
-      return from > 0 ? [{ from: 0, label: "Digital", icon: "digital" }, { from, label: "Online", icon: "online" }] : null;
-    }
-    if (filmsLast && counts.data) {
-      const { network, streaming } = counts.data;
-      const every: (ViewSection & { count: number })[] = [
+  const sections = useMemo((): (ViewSection & { count: number })[] | null => {
+    if (itemTotal == null || !sectioned || !counts.data) return null;
+    const { online, network, streaming, game } = counts.data;
+    const gameLabel = base.category === "pictures" ? "Game Screenshots" : "Game Clips";
+    let every: (ViewSection & { count: number })[];
+    if (films && filmPlace) {
+      every = [{ from: 0, count: itemTotal, label: filmPlace === "network" ? "Server" : "Online", icon: filmPlace === "network" ? "server" : "online" }];
+    } else if (films) {
+      every = [
         { from: 0, count: itemTotal - streaming - network, label: "Digital", icon: "digital" },
         { from: itemTotal - streaming - network, count: network, label: "Server", icon: "server" },
         { from: itemTotal - streaming, count: streaming, label: "Online", icon: "online" },
       ];
-      const parts = every.filter((part) => part.count > 0);
-      // Lines only where the view holds more than one part (D-247: the files' own too).
-      return parts.length > 1 ? parts.map(({ from, label, icon }) => ({ from, label, icon })) : null;
+    } else if (filter === "online") {
+      every = [{ from: 0, count: itemTotal, label: "Online", icon: "online" }];
+    } else if (filter === "game") {
+      every = [{ from: 0, count: itemTotal, label: gameLabel, icon: "game" }];
+    } else if (filter === "digital") {
+      every = [{ from: 0, count: itemTotal, label: "Digital", icon: "digital" }];
+    } else {
+      const shown = { online: onlineLast ? online : 0, game: withGames ? game : 0 };
+      every = [
+        { from: 0, count: itemTotal - shown.online - shown.game, label: "Digital", icon: "digital" },
+        { from: itemTotal - shown.online - shown.game, count: shown.game, label: gameLabel, icon: "game" },
+        { from: itemTotal - shown.online, count: shown.online, label: "Online", icon: "online" },
+      ];
     }
-    return null;
-  }, [itemTotal, onlineLast, filmsLast, counts.data]);
+    return every.filter((part) => part.count > 0);
+  }, [itemTotal, sectioned, counts.data, films, filmPlace, filter, onlineLast, withGames, base.category]);
+  // Each part's line folds it away and shows it again (D-284), for as long as Digitify is open, per
+  // view and tab; a search shows everything (it has no lines).
+  const [foldings, setFoldings] = useState(0);
+  const foldKey = (label: string) => `${viewKey}|${filter}|${filmPlace}|${label}`;
+  const shownSections = useMemo(
+    () => sections?.map((section) => ({ ...section, folded: FOLDED.has(foldKey(section.label)) })) ?? null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sections, foldings, viewKey, filter, filmPlace],
+  );
+  const onFold = (label: string) => {
+    const key = foldKey(label);
+    if (!FOLDED.delete(key)) FOLDED.add(key);
+    setFoldings((n) => n + 1);
+  };
   // The tools beside the categories (Surprise me, Select, Play all) stay while the next category's
   // count arrives, instead of vanishing and coming back (D-183).
   if (total != null) lastToolTotal = total;
@@ -505,16 +541,43 @@ export function LibraryView({
   const surprising = onlyCollections ? false : total == null ? lastSurprise : total > 0;
   if (total != null || onlyCollections) lastSurprise = surprising;
   const lead = leadCards.length;
-  const selection = useSelectionState(source);
+  // A game's clips and screenshots are picked only in their own tab (D-295).
+  // A game's own collection (D-274): its clips and screenshots can be picked there (D-297), as in
+  // Game Clips and Game Screenshots (D-295); nowhere else.
+  const gameCollection = useCollections(base.category ?? "", null, base.collection != null).data?.children.find((c) => c.id === base.collection)?.game != null;
+  const selection = useSelectionState(source, params.ownership === "game" || gameCollection);
   // Entrance animations play for a moment after the view, filter or sort changes, not while scrolling.
   // A layout change has its own transition (each cover flies to its new place), so the covers don't
   // also pop in then (D-096).
   const stageKey = `${viewKey}:${filter}:${kindFilter}:${sort}:${finding}`;
-  const [entering, setEntering] = useState(true);
+  // The view whose entrance is over (D-296): a new one comes in from its very first frame, for
+  // 1.1 s, and none while selecting; selecting ends it for good, so it doesn't start again after.
+  // Each view drawn anew is its own (going back to the one before comes in again).
+  const stage = useMemo(() => ({ key: stageKey }), [stageKey]);
+  const [arrived, setArrived] = useState<object | null>(null);
   useEffect(() => {
-    setEntering(true);
-    const timer = window.setTimeout(() => setEntering(false), 1100);
+    if (selection.active) {
+      setArrived(stage);
+      return;
+    }
+    const timer = window.setTimeout(() => setArrived(stage), 1100);
     return () => window.clearTimeout(timer);
+  }, [stage, selection.active]);
+  const entering = arrived !== stage && !selection.active;
+  const settle = useMemo(() => settling(ARRIVING), []);
+  // A view that comes in under a resting mouse doesn't light up the cover under it (D-276): until
+  // the mouse moves, no cover takes its pointed-at look, so none lifts in the middle of coming in
+  // and leaves a frame half drawn.
+  const [stillMouse, setStillMouse] = useState(true);
+  useEffect(() => {
+    setStillMouse(true);
+    const moved = () => setStillMouse(false);
+    window.addEventListener("pointermove", moved, { once: true });
+    window.addEventListener("pointerdown", moved, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", moved);
+      window.removeEventListener("pointerdown", moved);
+    };
   }, [stageKey]);
   const shape = coverShapeOf({ handler: handler ?? "book", category: base.category }, preferences.coverShapes);
   const arrangeable = !!orderKey && sort === "custom" && !finding;
@@ -576,8 +639,10 @@ export function LibraryView({
                 <HeadSlot name="surprise" shown={surprising}>
                   <SurpriseButton base={params} />
                 </HeadSlot>
-                <HeadSlot name="select" shown={!sets}>
-                  <SelectToggle base={params} collections={leadCards.map((c) => c.id)} itemsShown={!onlyCollections} />
+                {/* Only items are selected, never collections or playlists (D-278): Select isn't there
+                    where only they show. */}
+                <HeadSlot name="select" shown={!sets && !onlyCollections}>
+                  <SelectToggle base={params} collections={[]} itemsShown={!onlyCollections} />
                 </HeadSlot>
                 <HeadSlot name="refresh" shown={!base.search && !sets}>
                   <RefreshButton category={base.category ?? null} />
@@ -717,19 +782,19 @@ export function LibraryView({
         {beforeItems && <div className="before-items">{beforeItems}</div>}
         {error && <div className="notice danger" style={{ margin: "0 40px" }}>{error}</div>}
         {/* A new view, filter or sort comes in with its items rising into place (D-030). */}
-        <div className={`view-stage${entering ? " entering" : ""}`} key={stageKey}>
+        <div className={`view-stage${entering ? " entering" : ""}${stillMouse ? " still-mouse" : ""}`} key={stageKey} {...(entering ? settle : {})}>
         {total === 0 ? (
           <div style={{ padding: "8px 40px" }}>{empty}</div>
         ) : total != null && layout === "list" ? (
-          <ListView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
+          <ListView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "shelf" ? (
-          <ShelfView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
+          <ShelfView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "detailed" ? (
-          <DetailedView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
+          <DetailedView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "carousel" ? (
-          <CarouselView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
+          <CarouselView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : total != null ? (
-          <GridView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={sections} leadAspect={sets ? 1 : undefined} />
+          <GridView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : null}
         </div>
         {arranging && orderKey && (
@@ -740,7 +805,7 @@ export function LibraryView({
             onClose={() => setArranging(false)}
           />
         )}
-        {itemTotal != null && <BulkBar base={params} total={onlyCollections ? lead : itemTotal + lead} collections={leadCards.map((c) => c.id)} itemsShown={!onlyCollections} />}
+        {itemTotal != null && <BulkBar base={params} total={onlyCollections ? 0 : itemTotal} collections={[]} itemsShown={!onlyCollections} />}
       </div>
       </GridDragProvider>
     </SelectionProvider>

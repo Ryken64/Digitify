@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::error::{AppError, AppResult};
@@ -101,6 +101,8 @@ pub struct WatchTarget {
     pub next_label: Option<String>,
     /// A network copy (D-241): the server it plays from (it can't be cast).
     pub network: Option<String>,
+    /// Its category's key: Videos' player has no subtitles, Movies & Series' has (D-286).
+    pub category: String,
 }
 
 /// What plays: a file in the library, or a network copy on a server on the local network (D-241).
@@ -160,8 +162,8 @@ pub(crate) fn resolve(library: &Library, item: i64, part: Option<i64>) -> AppRes
 
 pub(crate) fn resolve_media(library: &Library, item: i64, part: Option<i64>) -> AppResult<(WatchTarget, Media)> {
     library.db.with(|conn| {
-        let title: String = conn
-            .query_row("SELECT title FROM items WHERE id = ?1", [item], |row| row.get(0))
+        let (title, category): (String, String) = conn
+            .query_row("SELECT i.title, c.key FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?1", [item], |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()?
             .ok_or_else(|| AppError::msg("This item no longer exists."))?;
         let list = episodes(conn, item)?;
@@ -204,10 +206,47 @@ pub(crate) fn resolve_media(library: &Library, item: i64, part: Option<i64>) -> 
                     Media::Network(network) => Some(network.host.clone()),
                     Media::File(_) => None,
                 },
+                category,
             },
             media,
         ))
     })
+}
+
+/// A volume as Settings › Sound keeps it (D-289): its level, and whether it's silenced.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Level {
+    pub volume: f64,
+    #[serde(default)]
+    pub muted: bool,
+}
+
+/// Videos' and Movies & Series' volumes (D-289): the player starts at the one for what it plays.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatchSound {
+    pub videos: Level,
+    pub films: Level,
+}
+
+impl WatchSound {
+    pub(crate) fn for_category(&self, category: &str) -> Level {
+        if category == "videos" {
+            self.videos
+        } else {
+            self.films
+        }
+    }
+}
+
+/// mpv's options for starting silenced (D-289).
+pub(crate) fn mute_options(level: Level) -> Vec<String> {
+    if level.muted {
+        vec!["--mute=yes".into()]
+    } else {
+        Vec::new()
+    }
 }
 
 /// Opens a film, or an episode of a series (the next one to watch when `part` is empty).
@@ -218,7 +257,7 @@ pub async fn watch_open(
     player: State<'_, PlayerState>,
     id: i64,
     part: Option<i64>,
-    volume: f64,
+    sound: WatchSound,
 ) -> AppResult<WatchTarget> {
     let library = app.state::<AppState>().library()?;
     let (target, source) = blocking(move || {
@@ -231,7 +270,8 @@ pub async fn watch_open(
         Ok((target, source))
     })
     .await?;
-    player::start_with(&app, &window, &player, &source, target.start, volume, &[]).await?;
+    let level = sound.for_category(&target.category);
+    player::start_with(&app, &window, &player, &source, target.start, level.volume, &mute_options(level)).await?;
     Ok(target)
 }
 

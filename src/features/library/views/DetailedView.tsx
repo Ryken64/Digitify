@@ -14,7 +14,7 @@ import { CollectionDetailRow } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt } from "./shared";
 
 /** Blurbs (description, facts) for the items on screen, fetched as they scroll into view. */
 function useBlurbs(ids: number[]): Map<number, Blurb> {
@@ -42,7 +42,7 @@ function useBlurbs(ids: number[]): Map<number, Blurb> {
 
 function DetailedRow({ item, index, top, height, blurb }: { item: ItemCard; index: number; top: number; height: number; blurb: Blurb | undefined }) {
   const band = caseBand(item);
-  const { selecting, checked, props } = useSelectable(item.id, index);
+  const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   const { shape, aspect } = useCoverShape()(item);
   const progress = item.category === "videos" ? 0 : (item.progress ?? 0);
   const done = item.category !== "videos" && isFinished(item);
@@ -98,15 +98,17 @@ function DetailedRow({ item, index, top, height, blurb }: { item: ItemCard; inde
 }
 
 /** Rows with big artwork, the description and facts (the brief's "Detailed view"). */
-export function DetailedView({ cache, total, sizeKey, sections }: ViewProps) {
+export function DetailedView({ cache, total, sizeKey, sections, onFold }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
   const rowHeight = Math.round(cardSizeOf(preferences, sizeKey) * 1.05) + 26;
   const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
-  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => rowHeight + 14 + (heads.has(i) ? SECTION_HEAD : 0), overscan: 4 });
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, heads]);
-  const rows = virtualizer.getVirtualItems();
-  useEnsureRows(cache, total, 1, rows);
+  const folded = useMemo(() => foldedAt(sections, total), [sections, total]);
+  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => (folded(i) ? 0 : rowHeight + 14) + (heads.has(i) ? SECTION_HEAD : 0), overscan: 4 });
+  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, heads, folded]);
+  // A folded part's items take no room and aren't drawn; its line stays (D-284).
+  const rows = virtualizer.getVirtualItems().filter((row) => !folded(row.index) || heads.has(row.index));
+  useEnsureRows(cache, total, 1, rows.filter((row) => !folded(row.index)));
   const blurbs = useBlurbs(rows.map((row) => cache.get(row.index)?.id).filter((id): id is number => id != null && id > 0));
   return (
     <div ref={scroll} className="view-scroll">
@@ -115,7 +117,8 @@ export function DetailedView({ cache, total, sizeKey, sections }: ViewProps) {
           const item = cache.get(row.index);
           const section = heads.get(row.index);
           const top = row.start + (section ? SECTION_HEAD : 0);
-          const line = section && <SectionDivider top={row.start} label={section.label} icon={section.icon} />;
+          const line = section && <SectionDivider top={row.start} section={section} onFold={onFold} />;
+            if (folded(row.index)) return <Fragment key={row.key}>{line}</Fragment>;
           if (!item) return <Fragment key={row.key}>{line}<div className="detail-row skeleton" style={{ top, height: rowHeight }} /></Fragment>;
           if (item.collection) return <CollectionDetailRow key={`c${item.id}`} item={item} top={top} height={rowHeight} index={row.index} />;
           return (

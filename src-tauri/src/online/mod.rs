@@ -306,11 +306,31 @@ pub fn ytdlp_status(app: AppHandle) -> AppResult<ytdlp::Status> {
 #[tauri::command]
 pub async fn ytdlp_update(app: AppHandle) -> AppResult<ytdlp::Status> {
     let dir = config_dir(&app)?;
-    blocking(move || {
-        ytdlp::update(&dir)?;
-        Ok(ytdlp::status(&dir))
+    let result = blocking(move || {
+        let before = ytdlp::status(&dir).version;
+        let update = ytdlp::update(&dir);
+        Ok((before, update, ytdlp::status(&dir)))
     })
-    .await
+    .await?;
+    // A newer yt-dlp downloaded, or a download that failed, shows in History (D-277); already the
+    // newest, nothing is added.
+    let (before, update, status) = result;
+    match update {
+        Ok(_) if status.version != before => {
+            let detail = match (&before, &status.version) {
+                (Some(old), Some(new)) => format!("Updated from {old} to {new}"),
+                (_, Some(new)) => format!("Updated to {new}"),
+                _ => "Updated".into(),
+            };
+            crate::history::record_tool(&app, "library", "yt-dlp", Some(&detail), None);
+            Ok(status)
+        }
+        Ok(_) => Ok(status),
+        Err(error) => {
+            crate::history::record_tool(&app, "library", "yt-dlp", None, Some(&error.to_string()));
+            Err(error)
+        }
+    }
 }
 
 #[tauri::command]

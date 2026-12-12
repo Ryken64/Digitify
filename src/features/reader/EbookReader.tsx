@@ -381,6 +381,10 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
   const percent = Math.round(fraction * 100);
   const chapter = location?.tocItem?.label?.trim();
   const showBars = shown || driving || panel !== null;
+  // In a window the bars are docked, the pages between them; full screen they float over them and
+  // hide when the pointer rests (D-288).
+  const docked = !fullscreen && !bigPicture;
+  const barsHidden = !docked && !showBars;
   const goTo = (href: string) => {
     setPanel(null);
     void viewRef.current?.goTo(href);
@@ -389,7 +393,7 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
   return (
     <div
       ref={root}
-      className={`reader ebook-reader${showBars ? "" : " calm"}`}
+      className={`reader ebook-reader${docked ? " docked" : ""}${showBars ? "" : " calm"}`}
       style={{ ...accentVariables(preferences.accent, "dark"), "--book-bg": theme.background } as CSSProperties}
       onMouseMove={poke}
     >
@@ -413,14 +417,13 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
 
       <NightFilterLayer />
 
-      <header className={`reader-bar top${showBars ? "" : " hidden"}`} data-tauri-drag-region {...barProps}>
+      {/* As the photo viewer (D-288): back and the contents on the left, the book's name in the
+          middle, its marks, type and the window's buttons on the right. */}
+      <header className={`reader-bar top${barsHidden ? " hidden" : ""}`} data-tauri-drag-region {...barProps}>
+        <div className="reader-bar-side" data-tauri-drag-region>
         <button type="button" className="round-btn" aria-label="Close the reader" title={`Close${hint("readers.close")}`} onClick={onClose}>
           <ArrowLeft size={18} strokeWidth={2.6} />
         </button>
-        <div className="reader-title" data-tauri-drag-region>
-          <Marquee className="reader-name" text={book.title} />
-          <Marquee className="reader-sub" text={ready ? [chapter, `${percent}%`].filter(Boolean).join(" · ") : "Opening…"} />
-        </div>
         <Popover.Root open={panel === "toc"} onOpenChange={(open) => setPanel(open ? "toc" : null)}>
           <Popover.Trigger asChild>
             <button type="button" className="btn btn-sm" disabled={!ready || toc.length === 0} title="Contents">
@@ -433,20 +436,12 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
-        <div className="segmented" role="group" aria-label="Layout">
-          {(
-            [
-              ["single", "One page", RectangleVertical],
-              ["spread", "Two pages", Columns2],
-              ["scroll", "Scroll", Rows3],
-            ] as const
-          ).map(([value, text, Icon]) => (
-            <button key={value} type="button" aria-pressed={settings.layout === value} onClick={() => setEbook({ layout: value })}>
-              <Icon size={15} aria-hidden /> <span className="label">{text}</span>
-            </button>
-          ))}
         </div>
-        <span className="appbar-drag" data-tauri-drag-region />
+        <div className="reader-title" data-tauri-drag-region>
+          <Marquee className="reader-name" text={book.title} />
+          <Marquee className="reader-sub" text={ready ? [chapter, `${percent}%`].filter(Boolean).join(" · ") : "Opening…"} />
+        </div>
+        <div className="reader-bar-side end" data-tauri-drag-region>
         {bigPicture && <BpClock />}
         <BookmarksMenu
           itemId={book.itemId}
@@ -553,14 +548,13 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
           </Popover.Portal>
         </Popover.Root>
         <NightFilterButton />
-        {/* In Big Picture the whole app is full screen already: no full-screen or window buttons. */}
-        {!bigPicture && <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={`Full screen${hint("readers.fullscreen")}`} onClick={() => void toggleFullscreen()}>
-          {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
-        </button>}
         {!fullscreen && !bigPicture && <WindowButtons />}
+        </div>
       </header>
 
-      <footer className={`reader-bar bottom${showBars ? "" : " hidden"}`} {...barProps}>
+      {/* Where you are in the middle, how the pages are laid out and full screen on the right (D-288). */}
+      <footer className={`reader-bar bottom${barsHidden ? " hidden" : ""}`} {...barProps}>
+        <div className="reader-bar-middle grow">
         <button type="button" className="round-btn" aria-label={rtl ? "Next page" : "Previous page"} disabled={!ready} onClick={() => void viewRef.current?.goLeft()}>
           <ChevronLeft size={19} strokeWidth={2.6} />
         </button>
@@ -580,6 +574,31 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
         <button type="button" className="round-btn" data-bp-autofocus aria-label={rtl ? "Previous page" : "Next page"} disabled={!ready} onClick={() => void viewRef.current?.goRight()}>
           <ChevronRight size={19} strokeWidth={2.6} />
         </button>
+        </div>
+        <div className="reader-bar-side end">
+        <div className="segmented" role="group" aria-label="Layout">
+          {(
+            [
+              ["single", "One page", RectangleVertical],
+              ["spread", "Two pages", Columns2],
+              ["scroll", "Scroll", Rows3],
+            ] as const
+          ).map(([value, text, Icon]) => (
+            <button key={value} type="button" aria-pressed={settings.layout === value} onClick={() => setEbook({ layout: value })}>
+              <Icon size={15} aria-hidden /> <span className="label">{text}</span>
+            </button>
+          ))}
+        </div>
+        {/* In Big Picture the whole app is full screen already: no full-screen or window buttons. */}
+        {!bigPicture && (
+          <>
+            <span className="pv-divider" />
+            <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={`Full screen${hint("readers.fullscreen")}`} onClick={() => void toggleFullscreen()}>
+              {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
+            </button>
+          </>
+        )}
+        </div>
       </footer>
       <PlayerHints shown={showBars} hints={hints} />
 

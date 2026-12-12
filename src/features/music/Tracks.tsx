@@ -11,8 +11,9 @@ import { duration } from "../../lib/format";
 import { usePreferences, cardSizeOf } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { usePlayAndShow } from "./playAndShow";
-import { Cover, Dialog, Field } from "../../components/common";
+import { Cover, Dialog, Field, FieldGroup } from "../../components/common";
 import { arrayMove, useVirtualReorder } from "../../lib/reorder";
+import { LyricsEditor } from "./LyricsEditor";
 
 const BASE_ROW = 46;
 
@@ -136,6 +137,12 @@ function EditTrackDialog({ track, open, onOpenChange }: { track: Track; open: bo
           <input className="input" inputMode="decimal" value={number} onChange={(event) => setNumber(event.target.value)} />
         </Field>
       </div>
+      {/* Its lyrics, from a .lrc added here, beside it, or its tags (D-292). */}
+      {!track.online && (
+        <FieldGroup label="Lyrics">
+          <LyricsEditor tracks={[{ id: track.id, number: track.number, title: track.title }]} />
+        </FieldGroup>
+      )}
       {error && <div className="dialog-error">{error}</div>}
     </Dialog>
   );

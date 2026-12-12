@@ -42,6 +42,7 @@ fn route<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Routed {
         (Some("cd"), Some(track)) => cd_track(track, request),
         (Some("picture"), Some(item)) => picture(app, item, request),
         (Some("preview"), Some(item)) => preview(app, item, request),
+        (Some("clip"), Some(item)) => game_clip(app, item, request),
         _ => Err((StatusCode::NOT_FOUND, format!("unknown resource {path}"))),
     }
 }
@@ -151,6 +152,21 @@ fn preview<R: Runtime>(app: &AppHandle<R>, item: &str, request: &Request<Vec<u8>
         .filter(|clip| clip.is_file())
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no preview for {item}")))?;
     stream(&clip, crate::previews::MIME, request)
+}
+
+/// A game's clip, `clip/<item>` (D-275), for the popup on a game's details: only a clip Game media
+/// brought in, straight from its file, in range slices. One the web view can't play shows as such
+/// there, with a way to the library's player.
+fn game_clip<R: Runtime>(app: &AppHandle<R>, item: &str, request: &Request<Vec<u8>>) -> Routed {
+    let item: i64 = item.parse().map_err(|_| (StatusCode::BAD_REQUEST, "invalid clip".to_string()))?;
+    let library = app
+        .state::<AppState>()
+        .library()
+        .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
+    let path = crate::arcade::game_media::clip_of(&library, item)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no clip {item}")))?;
+    stream(&path, crate::arcade::game_media::clip_mime(&path), request)
 }
 
 /// A photo's own file, `picture/<item>` (D-033). Formats the web view can't show (TIFF) come

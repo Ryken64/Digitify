@@ -23,3 +23,20 @@ export function useArrival(name: string): boolean {
   }, [name]);
   return arriving;
 }
+
+/**
+ * A cover pointed at, pressed or focused while its view is still coming in stops coming in at once
+ * (D-296), and so does the view's own fade-up around it (the styles, motion.css): it's shown in its
+ * place, and its lift and ring are drawn as anywhere, never inside a cover or a view still rising and
+ * fading in. Drawn there, the window's refresh was worked out from where the cover rests, not from
+ * where its lifted ring was: the ring could show cut, and strips of it stayed above and beside the
+ * cover once it went. The mark stays while the view lasts, so a cover left again doesn't start
+ * coming in anew. `items` names the covers that come in (each view's own).
+ */
+export function settling(items: string) {
+  const settle = (event: { target: EventTarget | null }) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>(items) : null;
+    if (item && item.dataset.arrived === undefined) item.dataset.arrived = "";
+  };
+  return { onMouseOver: settle, onMouseOut: settle, onPointerDown: settle, onFocus: settle };
+}

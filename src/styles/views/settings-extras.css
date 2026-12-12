@@ -90,33 +90,6 @@
   opacity: 0.75;
 }
 
-/* ---------------------------------------------------------------- D-060: watched folders */
-
-.watched-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0;
-  margin: -4px 0 12px;
-  list-style: none;
-}
-.watched-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--field);
-}
-.watched-list .path {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 700;
-}
-
 /* ---------------------------------------------------------------- D-061: sleep timer */
 
 .sleep-trigger {
@@ -189,4 +162,118 @@
 }
 .video-mark-label:focus {
   border-bottom: 1px solid var(--accent-bright);
+}
+
+/* ---------------------------------------------------------------- D-268: duplicates */
+
+.dupe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dupe-kind {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dupe-row {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+.dupe-row[data-keep] {
+  background: color-mix(in srgb, var(--accent-bright) 10%, transparent);
+}
+.dupe-cover {
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.dupe-cover > * {
+  width: 100%;
+  height: 100%;
+}
+.dupe-cover img {
+  object-fit: cover;
+}
+.dupe-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dupe-text .muted {
+  font-size: 13px;
+}
+.dupe-text .path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+  direction: rtl;
+  text-align: left;
+}
+.dupe-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.dupe-tag.keep {
+  color: var(--accent-text);
+}
+/* Library check on one screen (D-276), as Downloads & imports: its two parts side by side, their
+   heads staying, each list scrolling on its own. A window too small for it scrolls as a page. */
+.check-page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px;
+}
+.check-page > .page-header {
+  flex: 0 0 auto;
+}
+.check-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 14px;
+  min-height: 0;
+}
+.check-board > .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.check-board .panel-head,
+.check-board .hint {
+  flex: 0 0 auto;
+}
+.check-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-right: -10px !important;
+  padding-right: 10px !important;
+  overflow-y: auto;
+}
+.check-scroll > .check-group:first-child {
+  margin-top: 4px;
+}
+@media (max-width: 980px), (max-height: 620px) {
+  .check-board {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .check-board > .panel,
+  .check-scroll {
+    overflow: visible;
+  }
 }

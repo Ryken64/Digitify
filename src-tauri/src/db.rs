@@ -59,6 +59,18 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0037_item_collections.sql"),
     include_str!("../migrations/0038_arcade_icons.sql"),
     include_str!("../migrations/0039_history_everything.sql"),
+    include_str!("../migrations/0040_arcade_screenshots.sql"),
+    include_str!("../migrations/0041_game_media.sql"),
+    include_str!("../migrations/0042_category_order.sql"),
+    include_str!("../migrations/0043_game_media_names.sql"),
+    include_str!("../migrations/0044_game_media_sources.sql"),
+    include_str!("../migrations/0045_watched_folders_paused.sql"),
+    include_str!("../migrations/0046_track_lyrics.sql"),
+    include_str!("../migrations/0047_game_media_links.sql"),
+    include_str!("../migrations/0048_game_media_by_source.sql"),
+    include_str!("../migrations/0049_game_media_legacy.sql"),
+    include_str!("../migrations/0050_watched_folders_by_category.sql"),
+    include_str!("../migrations/0051_game_media_titles.sql"),
 ];
 
 pub struct Database {
@@ -217,6 +229,36 @@ mod tests {
         assert_eq!(count("SELECT count(*) FROM items_fts WHERE items_fts MATCH 'Book'"), 1);
     }
 
+    /// D-307: the watched folders already there stay as they were (id, category, paused, last
+    /// look); then the same folder can be watched for another category, not twice for one.
+    #[test]
+    fn watched_folders_stay_and_can_be_watched_for_another_category() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let at = MIGRATIONS.iter().position(|m| m.contains("watched_folders_new")).unwrap();
+        for (index, sql) in MIGRATIONS[..at].iter().enumerate() {
+            conn.execute_batch(sql).unwrap();
+            crate::reshape::after(&conn, index as i64 + 1).unwrap();
+        }
+        let id = |key: &str| -> i64 { conn.query_row("SELECT id FROM categories WHERE key = ?1", [key], |r| r.get(0)).unwrap() };
+        conn.execute("INSERT INTO watched_folders (id, path, category_id, enabled, looked_at) VALUES (7, 'C:\\Shots', ?1, 0, '2026-12-01')", [id("pictures")]).unwrap();
+        conn.execute("INSERT INTO watched_folders (id, path, category_id) VALUES (9, 'C:\\Downloads', ?1)", [id("videos")]).unwrap();
+        for (index, sql) in MIGRATIONS[at..].iter().enumerate() {
+            conn.execute_batch(sql).unwrap();
+            crate::reshape::after(&conn, (at + index) as i64 + 1).unwrap();
+        }
+        let rows: Vec<(i64, String, i64, bool, Option<String>)> = conn
+            .prepare("SELECT id, path, category_id, enabled, looked_at FROM watched_folders ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(rows, vec![(7, "C:\\Shots".into(), id("pictures"), false, Some("2026-12-01".into())), (9, "C:\\Downloads".into(), id("videos"), true, None)]);
+        conn.execute("INSERT INTO watched_folders (path, category_id) VALUES ('C:\\Shots', ?1)", [id("videos")]).unwrap();
+        assert!(conn.execute("INSERT INTO watched_folders (path, category_id) VALUES ('C:\\Shots', ?1)", [id("pictures")]).is_err());
+    }
+
     /// D-185: an item's collection moves to the new table (where it can have several), and online
     /// media leaves the collections and playlists it was in.
     #[test]
@@ -250,5 +292,46 @@ mod tests {
         let count = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!(count("SELECT count(*) FROM items WHERE collection_id IS NOT NULL"), 0);
         assert_eq!(count("SELECT count(*) FROM playlist_tracks"), 0, "online media leaves playlists too");
+    }
+
+    /// D-293: the Xbox Game Bar and the emulators leave Game media; what they brought stays with
+    /// its game, as files linked one by one, and the files and folders themselves aren't touched.
+    #[test]
+    fn game_bar_and_emulators_leave_their_files_linked() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for (index, sql) in MIGRATIONS[..46].iter().enumerate() {
+            conn.execute_batch(sql).unwrap();
+            crate::reshape::after(&conn, index as i64 + 1).unwrap();
+        }
+        conn.execute("INSERT INTO arcade_games (id, path, platform, title, sort_title) VALUES (1, '/f.exe', 'pc', 'Fortnite', 'fortnite')", []).unwrap();
+        let videos: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'videos'", [], |r| r.get(0)).unwrap();
+        for (id, path, source, game) in [(1, "C:/cap/a.mp4", "gamebar", Some(1)), (2, "C:/dolphin/b.png", "emulators", Some(1)), (3, "C:/medal/c.mp4", "medal", Some(1)), (4, "C:/medal/d.mp4", "medal", None), (5, "C:/lib/e.mp4", "library", Some(1))] {
+            conn.execute("INSERT INTO items (id, category_id, title, sort_title) VALUES (?1, ?2, 'x', 'x')", rusqlite::params![id, videos]).unwrap();
+            conn.execute("INSERT INTO game_media (path, game_id, item_id, source, kind) VALUES (?1, ?2, ?3, ?4, 'video')", rusqlite::params![path, game, id, source]).unwrap();
+        }
+        for key in ["medal", "gamebar", "steam", "emulators"] {
+            conn.execute("INSERT INTO game_media_sources (key, enabled) VALUES (?1, 1)", [key]).unwrap();
+        }
+        conn.execute("INSERT INTO game_media_source_folders (key, path) VALUES ('emulators', 'C:/dolphin')", []).unwrap();
+
+        conn.execute_batch(MIGRATIONS[46]).unwrap();
+        crate::reshape::after(&conn, 47).unwrap();
+        let rows: Vec<(i64, String, Option<i64>, bool)> = conn
+            .prepare("SELECT item_id, source, game_id, pinned FROM game_media ORDER BY item_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [(1, "added".into(), Some(1), true), (2, "added".into(), Some(1), true), (3, "medal".into(), Some(1), false), (4, "medal".into(), None, false), (5, "library".into(), Some(1), true)],
+            "every file stays with its game; the two sources' as files linked one by one"
+        );
+        let sources: Vec<String> = conn.prepare("SELECT key FROM game_media_sources ORDER BY key").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(sources, ["medal", "steam"]);
+        let table: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'game_media_source_folders'", [], |r| r.get(0)).unwrap();
+        assert_eq!(table, 0);
     }
 }

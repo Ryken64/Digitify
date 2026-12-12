@@ -14,6 +14,8 @@ interface PipSession {
   /** mpv's volume as last reported (D-185): mpv doesn't report it again when the player takes the
    *  session back, so it's handed over with it. */
   volume?: number;
+  /** Whether it's silenced, for the same reason (D-289). */
+  muted?: boolean;
 }
 
 export const pip = createStore<PipSession | null>(null);

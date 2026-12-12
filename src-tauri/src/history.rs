@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult};
 use crate::import::{ImportProgress, ImportRequest as FilesRequest};
@@ -43,7 +43,8 @@ pub struct MemberView {
 pub struct HistoryEntry {
     pub id: i64,
     /// "link", "files", "film" (a movie's or a series' link, D-241), "games" (games that came to
-    /// Arcade), "items" (what was in the Library before History began) or "removed".
+    /// Arcade), "items" (what was in the Library before History began), "removed", or "tool" (a
+    /// download for Digitify itself: LaunchBox's database, a newer yt-dlp, D-277).
     pub kind: String,
     /// "library" or "arcade".
     pub area: String,
@@ -70,6 +71,24 @@ pub struct HistoryEntry {
 fn trim(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM import_history WHERE id NOT IN (SELECT id FROM import_history ORDER BY finished_at DESC, id DESC LIMIT ?1)", [KEEP])?;
     Ok(())
+}
+
+/// A download for Digitify itself (D-277): LaunchBox's Games Database, or yt-dlp updated. Failed
+/// when `error` is given. Nothing is kept when no library is open.
+pub fn record_tool(app: &AppHandle, area: &str, title: &str, detail: Option<&str>, error: Option<&str>) {
+    let Ok(library) = app.state::<AppState>().library() else { return };
+    let state = if error.is_some() { "failed" } else { "done" };
+    let saved = library.db.with(|conn| {
+        conn.execute(
+            "INSERT INTO import_history (kind, area, title, detail, state, error) VALUES ('tool', ?1, ?2, ?3, ?4, ?5)",
+            params![area, title, detail, state, error],
+        )?;
+        trim(conn)?;
+        Ok(())
+    });
+    if saved.is_ok() {
+        let _ = app.emit("import-history", ());
+    }
 }
 
 /// A new entry of the kinds D-246 added. `at` is when it happened (now when None).
@@ -386,6 +405,18 @@ pub async fn history_clear(app: AppHandle, state: State<'_, AppState>, online: S
     Ok(())
 }
 
+/// Takes one entry off the history (D-313); the library isn't touched.
+fn remove(conn: &Connection, id: i64) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM import_history WHERE id = ?1", [id])
+}
+
+#[tauri::command]
+pub async fn history_remove(app: AppHandle, state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    with_library(&state, move |library| library.db.with(|conn| Ok(remove(conn, id).map(|_| ())?))).await?;
+    let _ = app.emit("import-history", ());
+    Ok(())
+}
+
 /// Tries a link entry again: it goes back in the queue, and its row is replaced by the new outcome.
 #[tauri::command]
 pub async fn history_retry(app: AppHandle, state: State<'_, AppState>, online: State<'_, OnlineState>, id: i64) -> AppResult<()> {
@@ -484,6 +515,23 @@ mod tests {
         assert!(rows[0].item_id.is_some() && rows[0].action.as_deref() == Some("earlier"));
         assert!(rows[1].game_id.is_some());
         assert!(rows[3].members.iter().all(|m| m.present));
+    }
+
+    #[test]
+    fn one_entry_comes_off_the_history_and_nothing_else() {
+        let conn = db::memory();
+        conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES ((SELECT id FROM categories WHERE key = 'videos'), 'Clip', 'clip')", []).unwrap();
+        let item = conn.last_insert_rowid();
+        conn.execute("DELETE FROM import_history", []).unwrap();
+        for title in ["One", "Two"] {
+            conn.execute("INSERT INTO import_history (kind, title, state, item_id) VALUES ('files', ?1, 'done', ?2)", params![title, item]).unwrap();
+        }
+        let first = listed(&conn).into_iter().find(|r| r.title == "One").unwrap().id;
+        assert_eq!(remove(&conn, first).unwrap(), 1);
+        assert_eq!(listed(&conn).iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["Two"]);
+        let items: i64 = conn.query_row("SELECT count(*) FROM items", [], |r| r.get(0)).unwrap();
+        assert_eq!(items, 1, "the library isn't touched");
+        assert_eq!(remove(&conn, first).unwrap(), 0, "gone already: nothing");
     }
 
     #[test]

@@ -198,6 +198,8 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   const menuOff = ownSource === "off" || ((ownSource === null || ownSource === "main") && music.source === "off");
   const play = music.enabled && !menuOff && holds.size === 0 && !game?.silenced && !(minimized && music.pauseWhenMinimized);
   useInterfaceSounds(interfaceSounds);
+  // Their volume (D-289).
+  useEffect(() => ambientEngine.setUiVolume(preferences.volumes.interface), [preferences.volumes.interface]);
 
   // What each menu plays (D-174): the main menu its theme or the user's music; Settings and Big
   // Picture their own theme, the main menu's music, or music of their own.

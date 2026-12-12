@@ -111,6 +111,16 @@ button,
     display: none;
   }
 }
+/* The time beside your profile (D-287), in the bar's own words. */
+.appbar-clock {
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: default;
+}
 .brand {
   display: flex;
   align-items: center;
@@ -524,6 +534,15 @@ span.music-play {
 }
 .dialog.wide {
   width: min(720px, calc(100vw - 48px));
+}
+/* Near the window's size (D-302), its inside filling it (D-308). */
+.dialog.wide.large {
+  width: min(1400px, calc(100vw - 64px));
+  height: calc(100vh - 80px);
+}
+.dialog.wide.large > .dialog-body {
+  flex: 1;
+  min-height: 0;
 }
 .dialog-header {
   display: flex;

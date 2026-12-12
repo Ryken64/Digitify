@@ -1,11 +1,14 @@
 import type { CSSProperties } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
+import { GameCover, gameAspect } from "../features/arcade/shared";
 import { Link } from "@tanstack/react-router";
-import { Check, Folder, ListMusic, Mic2 } from "lucide-react";
+import { Check, Folder, Gamepad2, ListMusic, Mic2 } from "lucide-react";
 import { PlaylistQuick } from "../features/music/PlaylistQuick";
 import { CollectionQuick } from "../features/organize/CollectionPage";
 import { useSelectable } from "../lib/selection";
 import type { Collection, ItemCard } from "../lib/api";
-import { CoverMosaic } from "./Collage";
+import { CoverMosaic, MosaicPicture } from "./Collage";
 
 /**
  * A collection shown among a view's items (D-030): first in "All", alone in "Collections", square
@@ -32,7 +35,7 @@ export function collectionCard(collection: Collection, category: string): ItemCa
     online: false,
     source: null,
     discFormat: null,
-    collection: { id: collection.id, covers: collection.covers, itemCount: collection.itemCount, childCount: collection.childCount },
+    collection: { id: collection.id, covers: collection.covers, itemCount: collection.itemCount, childCount: collection.childCount, game: collection.game },
   };
 }
 
@@ -40,15 +43,18 @@ export function collectionCard(collection: Collection, category: string): ItemCa
 const setOf = (item: ItemCard) => item.collection?.set ?? null;
 /** Collections, playlists and artists are square (D-185), as Arcade's collections; collections were horizontal (D-030). */
 const shapeOf = (_item: ItemCard) => ({ shape: "square", aspect: 1 });
-const labelOf = (item: ItemCard) => (setOf(item)?.kind === "playlist" ? "Playlist" : setOf(item)?.kind === "artist" ? "Artist" : "Collection");
+const labelOf = (item: ItemCard) => (setOf(item)?.kind === "playlist" ? "Playlist" : setOf(item)?.kind === "artist" ? "Artist" : item.collection?.game ? "Game" : "Collection");
 
 function Art({ item }: { item: ItemCard }) {
   const c = item.collection!;
   const set = setOf(item);
-  const Icon = set?.kind === "playlist" ? ListMusic : set?.kind === "artist" ? Mic2 : Folder;
+  // A game's own (D-274): its badge says so, its game's cover fills it.
+  const Icon = set?.kind === "playlist" ? ListMusic : set?.kind === "artist" ? Mic2 : c.game ? Gamepad2 : Folder;
   return (
-    <span className={`collection-art${set ? " music-set-art" : ""} screen-${Math.abs(c.id) % 5}`}>
-      {c.covers.length > 0 ? (
+    <span className={`collection-art${set ? " music-set-art" : ""}${c.game ? " game-collection-art" : ""} screen-${Math.abs(c.id) % 5}`}>
+      {c.game && c.covers.length > 0 ? (
+        <GameCollectionCover game={c.game} coverKey={c.covers[0].key} />
+      ) : c.covers.length > 0 ? (
         <CoverMosaic covers={c.covers} />
       ) : (
         <span className="collection-empty">
@@ -57,6 +63,32 @@ function Art({ item }: { item: ItemCard }) {
       )}
       <span className="collection-badge">
         <Icon size={13} strokeWidth={2.6} aria-hidden /> {labelOf(item)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A game's own collection's cover (D-275, D-276): the game's box as Arcade shows it, in its shape and
+ * framed as adjusted there, whole inside the square, over a blur of itself.
+ */
+function GameCollectionCover({ game: id, coverKey }: { game: number; coverKey: string }) {
+  const games = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames, staleTime: 60_000 });
+  const game = games.data?.find((g) => g.id === id);
+  const aspect = game ? gameAspect(game) : null;
+  return (
+    <span className="game-collection-cover" aria-hidden>
+      <span className="game-collection-blur">
+        <MosaicPicture coverKey={coverKey} />
+      </span>
+      <span className="game-collection-whole">
+        {game && aspect ? (
+          <span className="game-collection-box" style={aspect < 1 ? { height: "100%", aspectRatio: aspect } : { width: "100%", aspectRatio: aspect }}>
+            <GameCover game={game} />
+          </span>
+        ) : (
+          <MosaicPicture coverKey={coverKey} />
+        )}
       </span>
     </span>
   );
@@ -99,8 +131,8 @@ export function CollectionCard({ item, width, index }: { item: ItemCard; width?:
 /** A playlist's ⋯, as a song's, and a collection's, as a playlist's (D-185), in every view (D-207). */
 function SetQuick({ item }: { item: ItemCard }) {
   const set = setOf(item);
-  if (set?.kind === "playlist") return <PlaylistQuick id={Number(set.key)} selectId={item.id} />;
-  return set ? null : <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} selectId={item.id} />;
+  if (set?.kind === "playlist") return <PlaylistQuick id={Number(set.key)} />;
+  return set ? null : <CollectionQuick category={item.category} id={item.collection!.id} name={item.title} game={item.collection!.game ?? null} />;
 }
 
 /** A collection as a row of the list view. */

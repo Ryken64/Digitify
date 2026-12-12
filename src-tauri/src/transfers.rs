@@ -120,3 +120,52 @@ mod tests {
         assert!(start.elapsed().as_secs_f64() < 0.1, "no limit, no waiting");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Other work coming in (D-272): downloads that aren't a link's or an import's, such as LaunchBox's
+// database, shown in Downloads & imports' Coming in with how far along they are.
+
+/// One piece of work coming in.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub title: String,
+    /// What it's doing now ("Downloading", "Indexing the games").
+    pub detail: String,
+    /// How far along, 0 to 1, when known.
+    pub fraction: Option<f64>,
+}
+
+static TASKS: Mutex<Vec<Task>> = Mutex::new(Vec::new());
+
+fn tasks_changed(app: &tauri::AppHandle) {
+    let list = TASKS.lock().map(|t| t.clone()).unwrap_or_default();
+    let _ = tauri::Emitter::emit(app, "transfers-tasks", list);
+}
+
+/// Starts or updates a piece of work, and tells the app.
+pub fn task(app: &tauri::AppHandle, id: &str, title: &str, detail: &str, fraction: Option<f64>) {
+    if let Ok(mut tasks) = TASKS.lock() {
+        let entry = Task { id: id.into(), title: title.into(), detail: detail.into(), fraction };
+        match tasks.iter_mut().find(|t| t.id == id) {
+            Some(existing) => *existing = entry,
+            None => tasks.push(entry),
+        }
+    }
+    tasks_changed(app);
+}
+
+/// A piece of work done (or given up).
+pub fn task_done(app: &tauri::AppHandle, id: &str) {
+    if let Ok(mut tasks) = TASKS.lock() {
+        tasks.retain(|t| t.id != id);
+    }
+    tasks_changed(app);
+}
+
+/// The work coming in now, besides links and imports.
+#[tauri::command]
+pub fn transfers_tasks() -> Vec<Task> {
+    TASKS.lock().map(|t| t.clone()).unwrap_or_default()
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { WallpaperAdjustDialog } from "../../components/WallpaperAdjust";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -330,8 +330,17 @@ export function PictureViewerPage() {
   const meta = (data?.metadata ?? {}) as Record<string, unknown>;
   const showBars = shown || driving || info || !data;
 
+  // In a window the bars are docked, the photo between them; full screen they float over it and
+  // hide when the pointer rests (D-288).
+  const docked = !fullscreen && !bigPicture;
+  const barsHidden = !docked && !showBars;
+  const maxZoom = Math.max(MAX_ZOOM, fit);
+  // The zoom slider runs evenly from the default to the most (a step there is the same feel everywhere).
+  const sliderAt = maxZoom > best ? Math.round((Math.log(zoom / best) / Math.log(maxZoom / best)) * 1000) : 0;
+  const facts = data ? pictureFacts(data, meta, natural) : [];
+
   return (
-    <div ref={root} className={`reader picture-viewer${showBars ? "" : " calm"}`} onMouseMove={poke}>
+    <div ref={root} className={`reader picture-viewer${docked ? " docked" : ""}${showBars ? "" : " calm"}${info && data ? " with-info" : ""}`} onMouseMove={poke}>
       <div
         ref={stage}
         className={`pv-stage${panning ? " zoomed" : ""}`}
@@ -372,95 +381,126 @@ export function PictureViewerPage() {
         </button>
       )}
 
-      <header className={`reader-bar top${showBars ? "" : " hidden"}`} data-tauri-drag-region {...barProps}>
-        <button type="button" className="round-btn" aria-label="Close the viewer" title="Close (Esc)" onClick={close}>
-          <ArrowLeft size={18} strokeWidth={2.6} />
-        </button>
+      {/* As Windows' Photos (D-288): what can be done to the photo on the left, its name in the
+          middle, the window's buttons on the right. */}
+      <header className={`reader-bar top${barsHidden ? " hidden" : ""}`} data-tauri-drag-region {...barProps}>
+        <div className="reader-bar-side" data-tauri-drag-region>
+          <button type="button" className="round-btn" aria-label="Close the viewer" title="Close (Esc)" onClick={close}>
+            <ArrowLeft size={18} strokeWidth={2.6} />
+          </button>
+          <button type="button" className={`round-btn${info ? " active" : ""}`} aria-label="Photo info" aria-pressed={info} title="Info (I)" onClick={() => setInfo((v) => !v)}>
+            <Info size={17} />
+          </button>
+          {data && (
+            <button type="button" className="round-btn" aria-label="Details" title="Details" onClick={() => void navigate({ to: "/item/$id", params: { id: String(data.id) } })}>
+              <FileText size={17} />
+            </button>
+          )}
+        </div>
         <div className="reader-title" data-tauri-drag-region>
           <Marquee className="reader-name" text={data?.title ?? ""} />
           <Marquee className="reader-sub" text={[album?.name, position].filter(Boolean).join(" · ")} />
         </div>
-        <span className="pv-spacer" data-tauri-drag-region />
-        {bigPicture && <BpClock />}
-        <button type="button" className={`round-btn${info ? " active" : ""}`} aria-label="Photo info" aria-pressed={info} title="Info (I)" onClick={() => setInfo((v) => !v)}>
-          <Info size={17} />
-        </button>
-        {data && (
-          <button type="button" className="round-btn" aria-label="Details" title="Details" onClick={() => void navigate({ to: "/item/$id", params: { id: String(data.id) } })}>
-            <FileText size={17} />
-          </button>
-        )}
-        {!bigPicture && (
-          <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title="Full screen (F)" onClick={() => void toggleFullscreen()}>
-            {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
-          </button>
-        )}
-        {!fullscreen && !bigPicture && <WindowButtons />}
+        <div className="reader-bar-side end" data-tauri-drag-region>
+          {bigPicture && <BpClock />}
+          {!fullscreen && !bigPicture && <WindowButtons />}
+        </div>
       </header>
 
-      <footer className={`reader-bar bottom pv-bar${showBars ? "" : " hidden"}`} {...barProps}>
-        <button type="button" data-bp-autofocus className={`round-btn${playing ? " active" : ""}`} aria-label={playing ? "Stop the slideshow" : "Start a slideshow"} title="Slideshow (Space)" disabled={ids.length < 2} onClick={() => setPlaying((p) => !p)}>
-          {playing ? <Pause size={17} /> : <Play size={17} />}
-        </button>
-        <select
-          className="pv-speed"
-          aria-label="Seconds per photo"
-          value={preferences.slideshowSeconds}
-          onChange={(event) => update({ slideshowSeconds: Number(event.target.value) })}
-        >
-          {SLIDESHOW_SECONDS.map((s) => (
-            <option key={s} value={s}>{s} s</option>
+      {/* What the photo is and the slideshow on the left, turning, mirroring and the background in the middle (D-313, as the video player's), the view on the right. */}
+      <footer className={`reader-bar bottom pv-bar${barsHidden ? " hidden" : ""}`} {...barProps}>
+        <div className="reader-bar-side">
+          <button type="button" data-bp-autofocus className={`round-btn${playing ? " active" : ""}`} aria-label={playing ? "Stop the slideshow" : "Start a slideshow"} title="Slideshow (Space)" disabled={ids.length < 2} onClick={() => setPlaying((p) => !p)}>
+            {playing ? <Pause size={17} /> : <Play size={17} />}
+          </button>
+          <select
+            className="pv-speed"
+            aria-label="Seconds per photo"
+            title="Seconds per photo"
+            value={preferences.slideshowSeconds}
+            onChange={(event) => update({ slideshowSeconds: Number(event.target.value) })}
+          >
+            {SLIDESHOW_SECONDS.map((s) => (
+              <option key={s} value={s}>{s} s</option>
+            ))}
+          </select>
+          {facts.length > 0 && <span className="pv-divider" />}
+          {facts.map((fact) => (
+            <span key={fact} className="pv-fact">
+              {fact}
+            </span>
           ))}
-        </select>
-        <span className="pv-divider" />
-        <div className="reader-zoom">
-          <button type="button" className="round-btn small" aria-label="Zoom out" disabled={zoom <= best + 0.001} onClick={() => zoomTo(zoom / 1.25)}>
-            <ZoomOut size={16} />
+        </div>
+        <div className="reader-bar-middle">
+          <button type="button" className="round-btn" aria-label="Turn left" title="Turn left (Shift+R)" disabled={!data} onClick={() => turn(-90)}>
+            <RotateCcw size={17} />
+          </button>
+          <button type="button" className="round-btn" aria-label="Turn right" title="Turn right (R)" disabled={!data} onClick={() => turn(90)}>
+            <RotateCw size={17} />
+          </button>
+          <button type="button" className={`round-btn${view.flipH ? " active" : ""}`} aria-label="Mirror left to right" title="Mirror left to right" aria-pressed={view.flipH} disabled={!data} onClick={() => flip("flipH")}>
+            <ArrowLeftRight size={17} />
+          </button>
+          <button type="button" className={`round-btn${view.flipV ? " active" : ""}`} aria-label="Mirror top to bottom" title="Mirror top to bottom" aria-pressed={view.flipV} disabled={!data} onClick={() => flip("flipV")}>
+            <ArrowUpDown size={17} />
+          </button>
+          <span className="pv-divider" />
+          <button
+            type="button"
+            className={`round-btn${data && preferences.homeWallpaper === data.id ? " active" : ""}`}
+            aria-label="Use as Digitify's background"
+            aria-pressed={!!data && preferences.homeWallpaper === data.id}
+            title={data && preferences.homeWallpaper === data.id ? "Stop using as Digitify's background" : "Use as Digitify's background"}
+            disabled={!data}
+            onClick={useAsWallpaper}
+          >
+            <Wallpaper size={17} />
+          </button>
+          {data && preferences.homeWallpaper === data.id && (
+            <button type="button" className="round-btn" aria-label="Adjust background" title="Adjust background" onClick={() => setAdjustingWallpaper(true)}>
+              <Move size={17} />
+            </button>
+          )}
+        </div>
+        <div className="reader-bar-side end">
+          {/* As Windows' viewer (D-194): the whole photo in the window, or one to one. */}
+          <button type="button" className={`round-btn${Math.abs(zoom - fit) < 0.001 ? " active" : ""}`} aria-label="Zoom to fit" title="Zoom to fit (0)" disabled={!base} onClick={zoomToFit}>
+            <Scan size={17} />
+          </button>
+          <button type="button" className={`round-btn pv-actual${Math.abs(zoom - 1) < 0.001 ? " active" : ""}`} aria-label="Actual size" title="Actual size (1)" disabled={!base} onClick={() => actualSize()}>
+            1:1
+          </button>
+          <span className="pv-divider" />
+          <button type="button" className="round-btn" aria-label="Zoom out" title="Zoom out (-)" disabled={zoom <= best + 0.001} onClick={() => zoomTo(zoom / 1.25)}>
+            <ZoomOut size={17} />
+          </button>
+          <input
+            type="range"
+            className="pv-zoom-slider"
+            aria-label="Zoom"
+            aria-valuetext={`${Math.round(zoom * 100)}%`}
+            min={0}
+            max={1000}
+            value={sliderAt}
+            disabled={!base || maxZoom <= best}
+            style={{ "--fill": `${sliderAt / 10}%` } as CSSProperties}
+            onChange={(event) => zoomTo(best * Math.pow(maxZoom / best, Number(event.target.value) / 1000))}
+          />
+          <button type="button" className="round-btn" aria-label="Zoom in" title="Zoom in (+)" disabled={zoom >= maxZoom - 0.001} onClick={() => zoomTo(zoom * 1.25)}>
+            <ZoomIn size={17} />
           </button>
           <span className="reader-zoom-value" title="Against its actual size">
             {Math.round(zoom * 100)}%
           </span>
-          <button type="button" className="round-btn small" aria-label="Zoom in" disabled={zoom >= Math.max(MAX_ZOOM, fit) - 0.001} onClick={() => zoomTo(zoom * 1.25)}>
-            <ZoomIn size={16} />
-          </button>
+          {!bigPicture && (
+            <>
+              <span className="pv-divider" />
+              <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title="Full screen (F)" onClick={() => void toggleFullscreen()}>
+                {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
+              </button>
+            </>
+          )}
         </div>
-        {/* As Windows' viewer (D-194): the whole photo in the window, or one to one. */}
-        <button type="button" className={`round-btn${Math.abs(zoom - fit) < 0.001 ? " active" : ""}`} aria-label="Zoom to fit" title="Zoom to fit (0)" disabled={!base} onClick={zoomToFit}>
-          <Scan size={17} />
-        </button>
-        <button type="button" className={`round-btn pv-actual${Math.abs(zoom - 1) < 0.001 ? " active" : ""}`} aria-label="Actual size" title="Actual size (1)" disabled={!base} onClick={() => actualSize()}>
-          1:1
-        </button>
-        <span className="pv-divider" />
-        <button type="button" className="round-btn" aria-label="Turn left" title="Turn left (Shift+R)" disabled={!data} onClick={() => turn(-90)}>
-          <RotateCcw size={17} />
-        </button>
-        <button type="button" className="round-btn" aria-label="Turn right" title="Turn right (R)" disabled={!data} onClick={() => turn(90)}>
-          <RotateCw size={17} />
-        </button>
-        <button type="button" className={`round-btn${view.flipH ? " active" : ""}`} aria-label="Mirror left to right" aria-pressed={view.flipH} disabled={!data} onClick={() => flip("flipH")}>
-          <ArrowLeftRight size={17} />
-        </button>
-        <button type="button" className={`round-btn${view.flipV ? " active" : ""}`} aria-label="Mirror top to bottom" aria-pressed={view.flipV} disabled={!data} onClick={() => flip("flipV")}>
-          <ArrowUpDown size={17} />
-        </button>
-        <span className="pv-divider" />
-        <button
-          type="button"
-          className={`round-btn${data && preferences.homeWallpaper === data.id ? " active" : ""}`}
-          aria-label="Use as Digitify's background"
-          aria-pressed={!!data && preferences.homeWallpaper === data.id}
-          title={data && preferences.homeWallpaper === data.id ? "Stop using as Digitify's background" : "Use as Digitify's background"}
-          disabled={!data}
-          onClick={useAsWallpaper}
-        >
-          <Wallpaper size={17} />
-        </button>
-        {data && preferences.homeWallpaper === data.id && (
-          <button type="button" className="round-btn" aria-label="Adjust background" title="Adjust background" onClick={() => setAdjustingWallpaper(true)}>
-            <Move size={17} />
-          </button>
-        )}
       </footer>
 
       {adjustingWallpaper && <WallpaperAdjustDialog onClose={() => setAdjustingWallpaper(false)} />}
@@ -506,6 +546,16 @@ function InfoPanel({ item, meta }: { item: ItemDetail; meta: Record<string, unkn
       {file && <p className="pv-path" title={file.path}>{file.path}</p>}
     </aside>
   );
+}
+
+/** The photo in a few words, as Windows' Photos shows them along the bottom (D-288): its kind, its
+ *  size in pixels and on disk. */
+function pictureFacts(item: ItemDetail, meta: Record<string, unknown>, natural: { w: number; h: number } | null): string[] {
+  const file = item.versions.find((v) => v.kind === "digital")?.files[0];
+  const kind = file?.path.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase().replace("JPEG", "JPG") ?? null;
+  const width = Number(meta.width) || natural?.w || null;
+  const height = Number(meta.height) || natural?.h || null;
+  return [kind, width && height ? `${width} × ${height}` : null, file?.size ? formatBytes(file.size) : null].filter((fact): fact is string => !!fact);
 }
 
 function formatBytes(bytes: number): string {

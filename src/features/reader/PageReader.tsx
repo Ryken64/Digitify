@@ -382,6 +382,10 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
   }, [scroll, views, viewIndex, pages, box, settings.fit, zoom, book.versionId, dpr]);
 
   const showBars = chrome || driving || panel !== null;
+  // In a window the bars are docked, the pages between them; full screen they float over them and
+  // hide when the pointer rests (D-288).
+  const docked = !fullscreen && !bigPicture;
+  const barsHidden = !docked && !showBars;
   const chapter = chapterAt(chapters, scroll ? page : view[0]);
   const pagesLabel =
     scroll || view.length === 1 ? `Page ${page + 1} of ${total}` : `Pages ${view[0] + 1}–${view[view.length - 1] + 1} of ${total}`;
@@ -398,7 +402,7 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
   return (
     <div
       ref={root}
-      className={`reader${showBars ? "" : " calm"}`}
+      className={`reader${docked ? " docked" : ""}${showBars ? "" : " calm"}`}
       style={
         {
           ...accentVariables(preferences.accent, "dark"),
@@ -459,14 +463,13 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
 
       <NightFilterLayer />
 
-      <header className={`reader-bar top${showBars ? "" : " hidden"}`} data-tauri-drag-region {...barProps}>
+      {/* As the photo viewer (D-288): back and the chapters on the left, the book's name in the
+          middle, its marks, display and the window's buttons on the right. */}
+      <header className={`reader-bar top${barsHidden ? " hidden" : ""}`} data-tauri-drag-region {...barProps}>
+        <div className="reader-bar-side" data-tauri-drag-region>
         <button type="button" className="round-btn" aria-label="Close the reader" title={`Close${hint("readers.close")}`} onClick={onClose}>
           <ArrowLeft size={18} strokeWidth={2.6} />
         </button>
-        <div className="reader-title" data-tauri-drag-region>
-          <Marquee className="reader-name" text={book.title} />
-          <Marquee className="reader-sub" text={label} />
-        </div>
         <ChaptersMenu
           chapters={chapters}
           page={scroll ? page : view[0]}
@@ -476,6 +479,62 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
           onGo={(target) => go(target)}
           onChange={saveChapters}
         />
+        </div>
+        <div className="reader-title" data-tauri-drag-region>
+          <Marquee className="reader-name" text={book.title} />
+          <Marquee className="reader-sub" text={label} />
+        </div>
+        <div className="reader-bar-side end" data-tauri-drag-region>
+        {bigPicture && <BpClock />}
+        <BookmarksMenu
+          itemId={book.itemId}
+          container={root.current}
+          open={panel === "bookmarks"}
+          onOpenChange={(open) => setPanel(open ? "bookmarks" : null)}
+          here={here}
+          isHere={isHere}
+          describe={describe}
+          onGo={(locator) => "page" in locator && go(locator.page)}
+        />
+        <DisplayPanel
+          settings={settings}
+          onChange={setReader}
+          container={root.current}
+          open={panel === "display"}
+          onOpenChange={(open) => setPanel(open ? "display" : null)}
+        />
+        <NightFilterButton />
+        {!fullscreen && !bigPicture && <WindowButtons />}
+        </div>
+      </header>
+
+      {/* The reading direction on the left, the page in the middle, the view and full screen on the right (D-288). */}
+      <footer className={`reader-bar bottom${barsHidden ? " hidden" : ""}`} {...barProps}>
+        <div className="reader-bar-side">
+        <button type="button" className="btn btn-sm" aria-pressed={rtl} title="Reading direction" onClick={toggleDirection}>
+          <ArrowLeftRight size={15} /> <span className="label">{rtl ? "Right to left" : "Left to right"}</span>
+        </button>
+        </div>
+        <div className="reader-bar-middle grow">
+        <button type="button" className="round-btn" aria-label={rtl ? "Next page" : "Previous page"} onClick={rtl ? next : prev}>
+          <ChevronLeft size={19} strokeWidth={2.6} />
+        </button>
+        <input
+          type="range"
+          className="reader-slider"
+          aria-label="Page"
+          min={1}
+          max={total}
+          value={page + 1}
+          dir={direction}
+          style={{ "--fill": `${sliderFill}%` } as CSSProperties}
+          onChange={(event) => go(Number(event.target.value) - 1)}
+        />
+        <button type="button" className="round-btn" data-bp-autofocus aria-label={rtl ? "Previous page" : "Next page"} onClick={rtl ? prev : next}>
+          <ChevronRight size={19} strokeWidth={2.6} />
+        </button>
+        </div>
+        <div className="reader-bar-side end">
         <div className="segmented" role="group" aria-label="Layout">
           {(
             [
@@ -501,9 +560,6 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-sm" aria-pressed={rtl} title="Reading direction" onClick={toggleDirection}>
-          <ArrowLeftRight size={15} /> <span className="label">{rtl ? "Right to left" : "Left to right"}</span>
-        </button>
         <div className="reader-zoom" role="group" aria-label="Zoom">
           <button type="button" className="icon-btn" aria-label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>
             <ZoomOut size={17} />
@@ -515,51 +571,16 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
             <ZoomIn size={17} />
           </button>
         </div>
-        <span className="appbar-drag" data-tauri-drag-region />
-        {bigPicture && <BpClock />}
-        <BookmarksMenu
-          itemId={book.itemId}
-          container={root.current}
-          open={panel === "bookmarks"}
-          onOpenChange={(open) => setPanel(open ? "bookmarks" : null)}
-          here={here}
-          isHere={isHere}
-          describe={describe}
-          onGo={(locator) => "page" in locator && go(locator.page)}
-        />
-        <DisplayPanel
-          settings={settings}
-          onChange={setReader}
-          container={root.current}
-          open={panel === "display"}
-          onOpenChange={(open) => setPanel(open ? "display" : null)}
-        />
-        <NightFilterButton />
         {/* In Big Picture the whole app is full screen already: no full-screen or window buttons. */}
-        {!bigPicture && <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={`Full screen${hint("readers.fullscreen")}`} onClick={() => void toggleFullscreen()}>
-          {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
-        </button>}
-        {!fullscreen && !bigPicture && <WindowButtons />}
-      </header>
-
-      <footer className={`reader-bar bottom${showBars ? "" : " hidden"}`} {...barProps}>
-        <button type="button" className="round-btn" aria-label={rtl ? "Next page" : "Previous page"} onClick={rtl ? next : prev}>
-          <ChevronLeft size={19} strokeWidth={2.6} />
-        </button>
-        <input
-          type="range"
-          className="reader-slider"
-          aria-label="Page"
-          min={1}
-          max={total}
-          value={page + 1}
-          dir={direction}
-          style={{ "--fill": `${sliderFill}%` } as CSSProperties}
-          onChange={(event) => go(Number(event.target.value) - 1)}
-        />
-        <button type="button" className="round-btn" data-bp-autofocus aria-label={rtl ? "Previous page" : "Next page"} onClick={rtl ? prev : next}>
-          <ChevronRight size={19} strokeWidth={2.6} />
-        </button>
+        {!bigPicture && (
+          <>
+            <span className="pv-divider" />
+            <button type="button" className="round-btn" aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={`Full screen${hint("readers.fullscreen")}`} onClick={() => void toggleFullscreen()}>
+              {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
+            </button>
+          </>
+        )}
+        </div>
       </footer>
       <PlayerHints shown={showBars} hints={hints} />
       {atEnd && nextVolume && onNext && (

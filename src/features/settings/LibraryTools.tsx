@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Archive, Eye, FolderOpen, FolderSearch, RotateCcw, ScanSearch, Trash, TriangleAlert } from "lucide-react";
+import { Archive, FolderOpen, FolderSearch, RotateCcw, ScanSearch, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Link } from "@tanstack/react-router";
 import { usePreferences } from "../../lib/preferences";
 import { api, errorText, type AutoBackupStatus, type BackupInfo, type CopiesReport } from "../../lib/api";
 import { bytes, dateTime } from "../../lib/format";
-import { libraryChanged, useCategories } from "../../lib/queries";
+import { libraryChanged } from "../../lib/queries";
 import { Dialog, Switch } from "../../components/common";
 
 const KIND_LABELS: Record<string, string> = {
@@ -228,7 +228,7 @@ export function BackupsPanel() {
 
   const list = backups.data ?? [];
   return (
-    <section className="panel">
+    <section className="panel" id="backups">
       <h2>Backups and maintenance</h2>
       <div className="setting">
         <div className="setting-text">
@@ -266,7 +266,7 @@ export function BackupsPanel() {
       <div className="setting">
         <div className="setting-text">
           <strong>Library check</strong>
-          <p>Files that can't be found where they were saved, and the same file in more than one item, in one list to review.</p>
+          <p>Files that can't be found where they were saved, and the same thing in the library more than once (the same file, the same picture at another size, the same song in two files), to choose which to keep.</p>
         </div>
         <Link to="/check" className="btn">
           <ScanSearch size={16} /> Check the library
@@ -305,105 +305,5 @@ export function BackupsPanel() {
         <p className="hint">Media files are not touched; only the library's catalog is restored.</p>
       </Dialog>
     </section>
-  );
-}
-
-/** Settings › Library › Watched folders (D-060): what's new in them is imported by itself. */
-export function WatchedFolders() {
-  const queryClient = useQueryClient();
-  const folders = useQuery({ queryKey: ["watched"], queryFn: api.watchedList });
-  const categories = useCategories();
-  const [message, setMessage] = useState<string | null>(null);
-  // The category first, then the folder (D-183): its files are imported right away, so they must
-  // go where they belong from the start.
-  const [choosing, setChoosing] = useState<string | null>(null);
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["watched"] });
-  const add = async (category: string) => {
-    const path = await open({ directory: true, multiple: false, title: "Choose a folder to watch" });
-    if (typeof path !== "string") return;
-    try {
-      await api.watchedAdd(path, category);
-      const name = categories.data?.find((c) => c.key === category)?.name ?? category;
-      setMessage(`Watching it: what it holds that fits ${name} is being imported, and new files will be too.`);
-      setChoosing(null);
-      refresh();
-    } catch (reason) {
-      setMessage(errorText(reason));
-    }
-  };
-  const look = async () => {
-    try {
-      const n = await api.watchedLookNow();
-      setMessage(n === 0 ? "Nothing new in the watched folders." : `Importing ${n} new ${n === 1 ? "file" : "files"}…`);
-    } catch (reason) {
-      setMessage(errorText(reason));
-    }
-  };
-  const list = folders.data ?? [];
-  return (
-    <>
-      <div className="setting">
-        <div className="setting-text">
-          <strong>Watched folders</strong>
-          <p>New files in these folders are imported by themselves into the category you choose (first the category, then the folder), left where they are. Digitify looks every two minutes, and waits for a file that's still being written. Changing a folder's category, or Look now, tries again what was left out.</p>
-          {message && <p style={{ color: "var(--accent-text)" }}>{message}</p>}
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          {choosing == null ? (
-            <button type="button" className="btn" onClick={() => setChoosing(categories.data?.find((c) => !c.isHidden)?.key ?? "videos")}>
-              <Eye size={16} /> Watch a folder…
-            </button>
-          ) : (
-            <>
-              <select className="select" aria-label="Category for the new watched folder" value={choosing} onChange={(e) => setChoosing(e.target.value)}>
-                {categories.data?.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    Into {c.name}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn btn-primary" onClick={() => void add(choosing)}>
-                <Eye size={16} /> Choose the folder…
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setChoosing(null)}>
-                Cancel
-              </button>
-            </>
-          )}
-          {list.length > 0 && (
-            <button type="button" className="btn btn-ghost" onClick={() => void look()}>
-              Look now
-            </button>
-          )}
-        </div>
-      </div>
-      {list.length > 0 && (
-        <ul className="watched-list">
-          {list.map((folder) => (
-            <li key={folder.id}>
-              <span className="path" title={folder.path}>
-                {folder.path}
-                {folder.missing && <span className="muted"> · not connected</span>}
-              </span>
-              <select
-                className="select"
-                aria-label={`Category for ${folder.path}`}
-                value={folder.category}
-                onChange={(e) => void api.watchedSetCategory(folder.id, e.target.value).then(refresh)}
-              >
-                {categories.data?.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="icon-btn" aria-label={`Stop watching ${folder.path}`} title="Stop watching (what was imported stays)" onClick={() => void api.watchedRemove(folder.id).then(refresh)}>
-                <Trash size={15} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }

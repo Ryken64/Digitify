@@ -1,9 +1,24 @@
 import { api } from "./api";
 import type { Handler, QueryParams } from "./api";
 
-/** Where an item opens: photos straight in the image viewer (D-033), everything else on its page. */
-export function itemPath(item: { handler: Handler | string }): "/view/$id" | "/item/$id" {
-  return item.handler === "image" ? "/view/$id" : "/item/$id";
+/** What says where an item opens: its kind, and for a video whether it has a file here to play. */
+interface Opened {
+  handler: Handler | string;
+  category?: string;
+  hasDigital?: boolean;
+  online?: boolean;
+  missing?: boolean;
+}
+
+/**
+ * Where an item opens: photos straight in the image viewer (D-033), and a video of Videos with its
+ * file here straight in the player (D-312), each with Details for its page; everything else, Movies &
+ * Series included, on its page. A video online only, missing or only on a disc opens its page.
+ */
+export function itemPath(item: Opened): "/view/$id" | "/watch/$id" | "/item/$id" {
+  if (item.handler === "image") return "/view/$id";
+  if (item.handler === "video" && item.category === "videos" && item.hasDigital && !item.online && !item.missing) return "/watch/$id";
+  return "/item/$id";
 }
 
 /**

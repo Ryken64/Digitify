@@ -23,6 +23,7 @@ pub mod play;
 #[cfg(windows)]
 mod registry;
 mod retroarch;
+pub mod game_media;
 mod sgdb;
 mod stores;
 
@@ -350,13 +351,13 @@ pub async fn arcade_status(app: AppHandle, state: State<'_, AppState>, arcade: S
                 picked,
                 custom_folders: custom,
                 folders: found
-                    .map(|f| f.folders.into_iter().map(|(path, recursive)| FolderStatus { id: None, exists: path.is_dir(), path: path.display().to_string(), recursive }).collect())
+                    .map(|f| f.folders.into_iter().map(|(path, recursive)| FolderStatus { id: None, exists: path.is_dir(), path: crate::files::native(&path.to_string_lossy()), recursive }).collect())
                     .unwrap_or_default(),
             })
             .collect();
         let folders = user_folders(library)?
             .into_iter()
-            .map(|(id, path, recursive)| FolderStatus { id: Some(id), exists: path.is_dir(), path: path.display().to_string(), recursive })
+            .map(|(id, path, recursive)| FolderStatus { id: Some(id), exists: path.is_dir(), path: crate::files::native(&path.to_string_lossy()), recursive })
             .collect();
         let games = library.db.with(|conn| Ok(conn.query_row("SELECT count(*) FROM arcade_games WHERE missing = 0 AND hidden = 0", [], |row| row.get(0))?))?;
         let hidden = library.db.with(|conn| Ok(conn.query_row("SELECT count(*) FROM arcade_games WHERE hidden = 1 AND missing = 0", [], |row| row.get(0))?))?;
@@ -422,7 +423,7 @@ pub async fn arcade_emulator_folders(state: State<'_, AppState>, emulator: Strin
             tx.execute("DELETE FROM arcade_emulator_folders WHERE emulator = ?1", [emulator.key()])?;
             if let Some(folders) = &folders {
                 for folder in folders {
-                    let path = folder.path.trim();
+                    let path = crate::files::native(&folder.path);
                     if !path.is_empty() {
                         tx.execute(
                             "INSERT OR IGNORE INTO arcade_emulator_folders (emulator, path, recursive) VALUES (?1, ?2, ?3)",
@@ -445,6 +446,7 @@ pub async fn arcade_emulator_folders(state: State<'_, AppState>, emulator: Strin
 
 #[tauri::command]
 pub async fn arcade_folder_add(state: State<'_, AppState>, path: String) -> AppResult<()> {
+    let path = crate::files::native(&path);
     if !Path::new(&path).is_dir() {
         return Err(AppError::msg("That folder doesn't exist."));
     }
@@ -549,6 +551,21 @@ fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: boo
         }
     }
     folders.extend(user_folders(library)?.into_iter().map(|(_, path, recursive)| (path, recursive, Looking::everything())));
+    // Each folder as this system writes it, so its games' paths are too (D-280): Dolphin keeps its
+    // folders with `/`. Games found before under such a folder take their path as written now, so
+    // none comes in twice; RetroArch's (named by its playlists) and the stores' are left.
+    for (folder, _, _) in folders.iter_mut() {
+        *folder = PathBuf::from(crate::files::native(&folder.to_string_lossy()));
+    }
+    if cfg!(windows) {
+        library.db.with(|conn| {
+            conn.execute(
+                "UPDATE OR IGNORE arcade_games SET path = replace(path, '/', '\\') WHERE system IS NULL AND store IS NULL AND substr(path, 2, 1) = ':' AND instr(path, '/') > 0",
+                [],
+            )?;
+            Ok(())
+        })?;
+    }
 
     let mut seen: HashSet<PathBuf> = HashSet::new();
     let mut files: Vec<(PathBuf, Option<Platform>)> = Vec::new();
@@ -700,6 +717,11 @@ fn scan(app: &AppHandle, library: &std::sync::Arc<Library>, download_covers: boo
     }
     let _ = app.emit("import-history", ());
     let _ = app.emit("arcade-changed", ());
+    // Game media looks at once, for the games just found (D-274).
+    let looking = app.clone();
+    std::thread::spawn(move || {
+        let _ = game_media::look(&looking, true);
+    });
     let found = files.len() + retro_games + store_games;
     log::info!("arcade scan: {found} games found ({store_games} from stores), {added} new, {missing} missing, {covers_queued} covers to fetch");
     Ok(ScanReport { found, added, missing, covers_queued })

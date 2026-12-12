@@ -7,7 +7,7 @@ import { useSelection } from "../lib/selection";
  * The ⋯ on a cover (D-185, D-187), for items, playlists and collections alike: its small button, its
  * menu (`children`, the menu's items), and the windows it opens (`dialogs`). None of their clicks
  * reach the cover's link around it; only the button's own click is kept from following that link
- * (a dialog's form still submits). In a library view, `selectId` adds Select at its end (D-209):
+ * (a dialog's form still submits). In a library view, `selectId` adds Select at its end (D-209; an item's only, D-279):
  * selecting starts, with this one ticked. `footer` comes last, below a line of its own: an item's
  * Remove (D-250), away from the rest so it isn't pressed by mistake.
  */
@@ -28,7 +28,7 @@ export function QuickMenu({ label, onOpenChange, dialogs, selectId, footer, chil
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="menu item-quick-menu" align="end" sideOffset={6} onClick={(event) => event.stopPropagation()}>
             {children}
-            {selection && selectId != null && (
+            {selection && selectId != null && selectId > 0 && (
               <>
                 <DropdownMenu.Separator className="menu-separator" />
                 <DropdownMenu.Item

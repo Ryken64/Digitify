@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowUp } from "lucide-react";
 
-/** What scrolls on Home, in the Library and in Arcade: the page, a view's list, Arcade's games. */
+/** What scrolls on Home, in the Library, in Arcade, in Settings and on your profile (D-278): the page, a view's list, Arcade's games. */
 const SCROLLERS = ".app-main > .page, .library-view .view-scroll, .arcade-page";
 /** How far down before the button comes. */
 const SHOW_AFTER = 480;
 
 /**
  * Scroll to top (D-239): a round button at the bottom right that rises into view once Home, a Library
- * view or Arcade has been scrolled well down, and takes it back to the top.
+ * view, Arcade or Settings (D-277) has been scrolled well down, and takes it back to the top.
  */
 export function ScrollTop() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const here = pathname === "/" || pathname.startsWith("/library/") || pathname.startsWith("/arcade");
+  const here = pathname === "/" || pathname.startsWith("/library/") || pathname.startsWith("/arcade") || pathname.startsWith("/settings") || pathname === "/profile";
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
 
   useEffect(() => {

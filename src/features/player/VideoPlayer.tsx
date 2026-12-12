@@ -26,6 +26,7 @@ import {
   Bookmark as BookmarkIcon,
   Trash2,
   FastForward,
+  FileText,
 } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl, errorText, onLinux, type CastDevice, type WatchTarget } from "../../lib/api";
@@ -84,6 +85,12 @@ interface Playback {
   /** mpv is seeking, or waiting for data. */
   seeking: boolean;
   buffering: boolean;
+}
+
+/** Which kept volume a video plays at (D-289): Videos' for a video in Videos, Movies & Series' for
+ *  a film, an episode or a disc's film. */
+function soundKeyOf(target: WatchTarget | null): "video" | "films" {
+  return target?.category === "videos" ? "video" : "films";
 }
 
 const EMPTY: Playback = { time: 0, duration: 0, paused: false, volume: 100, volumeKnown: false, muted: false, speed: 1, ended: false, tracks: [], chapters: [], chapter: -1, seeking: false, buffering: false };
@@ -317,6 +324,12 @@ function VideoPlayer({ source }: { source: Source }) {
   const placeRef = useRef<(() => void) | null>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<WatchTarget | null>(null);
+  // Subtitles are for Movies & Series; a video in Videos has none (D-286).
+  const withSubtitles = target?.category !== "videos";
+  // Its volume (D-289): Videos' for a video in Videos, Movies & Series' for the rest, a disc's film too.
+  const soundKey = soundKeyOf(target);
+  const soundKeyRef = useRef(soundKey);
+  soundKeyRef.current = soundKey;
   const [error, setError] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback>(EMPTY);
   const [menu, setMenu] = useState<"speed" | "audio" | "subs" | "chapters" | "marks" | "cast" | null>(null);
@@ -347,14 +360,18 @@ function VideoPlayer({ source }: { source: Source }) {
     );
   }, [navigate, id]);
   // To the corner (D-053): the video keeps playing small while you browse.
-  const toCorner = useCallback(() => {
-    if (!target || target.itemId === 0) return;
+  const handToCorner = useCallback(() => {
+    if (!target || target.itemId === 0) return false;
     keepRunning.current = true;
     const now = latest.current;
-    pip.set({ target, time: now.time, duration: now.duration, paused: now.paused, volume: now.volumeKnown ? now.volume : undefined });
+    pip.set({ target, time: now.time, duration: now.duration, paused: now.paused, volume: now.volumeKnown ? now.volume : undefined, muted: now.muted });
+    return true;
+  }, [target]);
+  const toCorner = useCallback(() => {
+    if (!target || !handToCorner()) return;
     if (window.history.length > 1) window.history.back();
     else void navigate({ to: "/item/$id", params: { id: String(target.itemId) } });
-  }, [target, navigate]);
+  }, [target, navigate, handToCorner]);
   const playPart = useCallback(
     (partId: number) => void navigate({ to: "/watch/$id", params: { id }, search: { part: partId }, replace: true }),
     [navigate, id],
@@ -383,7 +400,7 @@ function VideoPlayer({ source }: { source: Source }) {
     setReady(false);
     setError(null);
     // Shown at the volume mpv is told to start at, until mpv reports it.
-    setPlayback({ ...EMPTY, volume: preferences.volumes.video });
+    setPlayback({ ...EMPTY, volume: preferences.volumes[source.kind === "disc" ? "films" : "video"] });
     setCountdown(null);
     // A video coming back from the corner (D-053): take over its running session.
     const corner = pip.get();
@@ -392,7 +409,9 @@ function VideoPlayer({ source }: { source: Source }) {
       setTarget(corner.target);
       setResumed(false);
       // mpv won't report its volume again (it hasn't changed): the corner hands it over (D-185).
-      setPlayback({ ...EMPTY, time: corner.time, duration: corner.duration, paused: corner.paused, volume: corner.volume ?? preferences.volumes.video, volumeKnown: corner.volume != null });
+      const key = soundKeyOf(corner.target);
+      // Its silence as kept (D-289): mpv won't report that again either.
+      setPlayback({ ...EMPTY, time: corner.time, duration: corner.duration, paused: corner.paused, volume: corner.volume ?? preferences.volumes[key], volumeKnown: corner.volume != null, muted: corner.muted ?? preferences.mutes[key] });
       setReady(true);
       return () => {
         if (!keepRunning.current) void api.playerClose().catch(() => {});
@@ -400,7 +419,7 @@ function VideoPlayer({ source }: { source: Source }) {
     }
     const opening: Promise<WatchTarget> =
       source.kind === "disc"
-        ? api.discPlay(source.letter, source.title, preferences.volumes.video).then((disc) => ({
+        ? api.discPlay(source.letter, source.title, preferences.volumes.films, preferences.mutes.films).then((disc) => ({
             itemId: 0,
             partId: null,
             title: disc.title,
@@ -411,10 +430,16 @@ function VideoPlayer({ source }: { source: Source }) {
             nextLabel: null,
             network: null,
           }))
-        : api.watchOpen(Number(id), part ?? null, preferences.volumes.video);
+        : api.watchOpen(Number(id), part ?? null, {
+            videos: { volume: preferences.volumes.video, muted: preferences.mutes.video },
+            films: { volume: preferences.volumes.films, muted: preferences.mutes.films },
+          });
     opening.then(
       (opened) => {
         if (cancelled) return;
+        const key = soundKeyOf(opened);
+        // mpv started at this one's volume, silenced if it's kept so (D-289).
+        setPlayback((now) => ({ ...now, volume: now.volumeKnown ? now.volume : preferences.volumes[key], muted: preferences.mutes[key] }));
         setTarget(opened);
         setResumed(opened.start > 0);
       },
@@ -570,6 +595,13 @@ function VideoPlayer({ source }: { source: Source }) {
   const canCorner = !!target && target.itemId !== 0 && !fullscreen && !bigPicture;
   const backCorners = preferences.videoBackToCorner && canCorner && !playback.ended;
   const back = () => (backCorners ? toCorner() : close());
+  // Details (D-312): as Back, the video keeps playing in a corner when Back does (D-313); its page's
+  // Back brings it full again.
+  const toDetails = () => {
+    if (!target) return;
+    if (backCorners) handToCorner();
+    void navigate({ to: "/item/$id", params: { id: String(target.itemId) } });
+  };
   const buttons = useButtonNames();
   const hints = usePlayerHints(driving, [
     { keys: [buttons.x], label: "Play / pause" },
@@ -594,11 +626,14 @@ function VideoPlayer({ source }: { source: Source }) {
   // A change still waiting when the player closes (Back, or to the corner, within the wait) is
   // saved then, not dropped.
   const pendingVolume = useRef<number | null>(null);
-  const saveVolume = useCallback((volume: number) => update((current) => ({ volumes: { ...current.volumes, video: volume } })), [update]);
+  const saveVolume = useCallback(
+    (volume: number) => update((current) => ({ volumes: { ...current.volumes, [soundKeyRef.current]: volume } })),
+    [update],
+  );
   useEffect(() => {
     if (!target || !playback.volumeKnown) return;
     const volume = Math.round(Math.min(100, playback.volume));
-    if (volume === preferences.volumes.video) {
+    if (volume === preferences.volumes[soundKey]) {
       pendingVolume.current = null;
       return;
     }
@@ -609,6 +644,11 @@ function VideoPlayer({ source }: { source: Source }) {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [playback.volume, playback.volumeKnown, target]);
+  // Mute is kept too (D-289): the next video of its kind starts silenced, or not.
+  useEffect(() => {
+    if (!target || playback.muted === preferences.mutes[soundKey]) return;
+    update((current) => ({ mutes: { ...current.mutes, [soundKey]: playback.muted } }));
+  }, [playback.muted, target]);
   useEffect(
     () => () => {
       if (pendingVolume.current != null) saveVolume(pendingVolume.current);
@@ -646,7 +686,7 @@ function VideoPlayer({ source }: { source: Source }) {
           command(["cycle", "mute"]);
           break;
         case "video.subtitles":
-          command(["cycle", "sub"]);
+          if (withSubtitles) command(["cycle", "sub"]);
           break;
         case "video.fullscreen":
           void toggleFullscreen();
@@ -679,6 +719,10 @@ function VideoPlayer({ source }: { source: Source }) {
   // On Linux the video window covers the page where it is: at 2× the bars stay, so the 2× tag in
   // the top bar shows (D-185).
   const showBars = shown || driving || playback.paused || menu !== null || !target || countdown !== null || (fast && onLinux);
+  // In a window the bars are docked, the picture between them; full screen they float over it and
+  // hide while it plays (D-288).
+  const docked = !fullscreen && !bigPicture;
+  const barsHidden = !docked && !showBars;
   // What the Linux video window keeps clear of (see `place`), read when it's placed again.
   latestLayout.current = { shown: showBars, menu: menu !== null, ready: ready && !leaving };
   useEffect(() => {
@@ -773,7 +817,7 @@ function VideoPlayer({ source }: { source: Source }) {
   return (
     <div
       ref={root}
-      className={`reader watch${showBars ? "" : " calm"}${target ? "" : " loading"}`}
+      className={`reader watch${docked ? " docked" : ""}${showBars ? "" : " calm"}${target ? "" : " loading"}`}
       style={accentVariables(preferences.accent, "dark") as CSSProperties}
       onMouseMove={poke}
     >
@@ -814,36 +858,64 @@ function VideoPlayer({ source }: { source: Source }) {
         </div>
       )}
 
-      <header className={`reader-bar top${showBars ? "" : " hidden"}`} data-tauri-drag-region {...barProps}>
-        <button
-          type="button"
-          className="round-btn"
-          aria-label={backCorners ? "Back, the video keeps playing in a corner" : "Close the player"}
-          title={backCorners ? `Back: keeps playing in a corner while you browse${hint("video.close")}` : `Close${hint("video.close")}`}
-          onClick={back}
-        >
-          <ArrowLeft size={18} strokeWidth={2.6} />
-        </button>
-        {canCorner && !preferences.videoBackToCorner && (
-          <button type="button" className="round-btn" aria-label="Keep watching in a corner" title="Keep watching in a corner while you browse" onClick={toCorner}>
-            <PictureInPicture2 size={18} strokeWidth={2.4} />
+      {/* As the photo viewer (D-288): back on the left, the name in the middle, the window's buttons on the right. */}
+      <header className={`reader-bar top${barsHidden ? " hidden" : ""}`} data-tauri-drag-region {...barProps}>
+        <div className="reader-bar-side" data-tauri-drag-region>
+          <button
+            type="button"
+            className="round-btn"
+            aria-label={backCorners ? "Back, the video keeps playing in a corner" : "Close the player"}
+            title={backCorners ? `Back: keeps playing in a corner while you browse${hint("video.close")}` : `Close${hint("video.close")}`}
+            onClick={back}
+          >
+            <ArrowLeft size={18} strokeWidth={2.6} />
           </button>
-        )}
+          {canCorner && !preferences.videoBackToCorner && (
+            <button type="button" className="round-btn" aria-label="Keep watching in a corner" title="Keep watching in a corner while you browse" onClick={toCorner}>
+              <PictureInPicture2 size={18} strokeWidth={2.4} />
+            </button>
+          )}
+          {/* A video of Videos opens here first (D-312): its page is a press away, as a photo's in the viewer. */}
+          {target?.category === "videos" && target.itemId !== 0 && !bigPicture && (
+            <button type="button" className="round-btn" aria-label="Details" title={backCorners ? "Details: the video keeps playing in a corner" : "Details"} onClick={toDetails}>
+              <FileText size={17} />
+            </button>
+          )}
+        </div>
         <div className="reader-title" data-tauri-drag-region>
           <Marquee className="reader-name" text={target?.title ?? "Opening…"} />
           {target?.episode && <Marquee className="reader-sub" text={target.episode} />}
         </div>
-        <span className="appbar-drag" data-tauri-drag-region />
-        {bigPicture && <BpClock />}
-        {!fullscreen && <WindowButtons />}
+        <div className="reader-bar-side end" data-tauri-drag-region>
+          {bigPicture && <BpClock />}
+          {!fullscreen && <WindowButtons />}
+        </div>
       </header>
 
       {target && (
-        <footer className={`reader-bar bottom watch-bar${showBars ? "" : " hidden"}`} {...barProps}>
+        <footer className={`reader-bar bottom watch-bar${barsHidden ? " hidden" : ""}`} {...barProps}>
           <div className="watch-seek">
             <SeekBar time={playback.time} duration={duration} marks={playback.chapters} timeClassName="watch-time" onSeek={seek} />
           </div>
+          {/* The sound on the left, play in the middle, the rest on the right (D-288). */}
           <div className="watch-controls">
+            <div className="reader-bar-side">
+              <button type="button" className="round-btn" aria-label={playback.muted ? "Unmute" : "Mute"} title={playback.muted ? "Unmute" : "Mute"} onClick={() => command(["cycle", "mute"])}>
+                {playback.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              </button>
+              <input
+                type="range"
+                className="watch-volume"
+                aria-label="Volume"
+                min={0}
+                max={100}
+                value={Math.min(100, playback.volume)}
+                style={{ "--fill": `${Math.min(100, playback.volume)}%` } as CSSProperties}
+                onChange={(event) => command(["set_property", "volume", Number(event.target.value)])}
+              />
+              <span className="watch-time watch-volume-value">{Math.round(Math.min(100, playback.volume))}%</span>
+            </div>
+            <div className="reader-bar-middle">
             {stepping && (
               <button type="button" className="round-btn" aria-label={target.previous || !listPrevious ? "Previous episode" : "Previous video"} disabled={!hasPrevious} onClick={goPrevious}>
                 <SkipBack size={17} />
@@ -864,21 +936,8 @@ function VideoPlayer({ source }: { source: Source }) {
                 <SkipForward size={17} />
               </button>
             )}
-            <button type="button" className="round-btn" aria-label={playback.muted ? "Unmute" : "Mute"} onClick={() => command(["cycle", "mute"])}>
-              {playback.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-            </button>
-            <input
-              type="range"
-              className="watch-volume"
-              aria-label="Volume"
-              min={0}
-              max={100}
-              value={Math.min(100, playback.volume)}
-              style={{ "--fill": `${Math.min(100, playback.volume)}%` } as CSSProperties}
-              onChange={(event) => command(["set_property", "volume", Number(event.target.value)])}
-            />
-            <span className="watch-time watch-volume-value">{Math.round(Math.min(100, playback.volume))}%</span>
-            <span className="appbar-drag" />
+            </div>
+            <div className="reader-bar-side end">
             {playback.chapters.length > 1 && (
               <Menu label="Chapters" icon={<ListVideo size={17} />} open={menu === "chapters"} onOpenChange={(o) => setMenu(o ? "chapters" : null)} container={root.current}>
                 {playback.chapters.map((chapter, index) => (
@@ -894,6 +953,8 @@ function VideoPlayer({ source }: { source: Source }) {
               </Menu>
             )}
             <SleepTimerButton className="round-btn" endLabel="End of this episode" />
+            {/* Movies & Series only: Videos' player has none (D-286). */}
+            {withSubtitles && (
             <Menu label="Subtitles" icon={<Captions size={17} />} open={menu === "subs"} onOpenChange={(o) => setMenu(o ? "subs" : null)} container={root.current}>
               <Choice selected={!subs.some((t) => t.selected)} onSelect={() => choose(command(["set_property", "sid", "no"]))}>
                 Off
@@ -907,6 +968,7 @@ function VideoPlayer({ source }: { source: Source }) {
                 Load a subtitle file…
               </button>
             </Menu>
+            )}
             {audio.length > 1 && (
               <Menu label="Audio" icon={<AudioLines size={17} />} open={menu === "audio"} onOpenChange={(o) => setMenu(o ? "audio" : null)} container={root.current}>
                 {audio.map((track, index) => (
@@ -943,6 +1005,7 @@ function VideoPlayer({ source }: { source: Source }) {
                 {fullscreen ? <Shrink size={17} /> : <Expand size={17} />}
               </button>
             )}
+            </div>
           </div>
         </footer>
       )}

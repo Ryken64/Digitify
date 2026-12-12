@@ -105,6 +105,498 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-313 · Details keeps the video playing; the image viewer's buttons as the player's; one History entry removed
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that Details in the player follow Back's setting and keep the video playing, that the image viewer's top-left and bottom-middle buttons swap places to match the video player, and that History's entries be removed one at a time)
+- **Decision:**
+  - **Details keeps the video playing.** With **Back keeps the video playing** on (Settings › Library › Watching), Details in the player (D-312) hands the video to the corner, as Back does, and opens its page. Back from the page brings the player full again, where it was. With the setting off, Details stops the video, as before. Its tooltip says which.
+  - **The image viewer's buttons where the player's are:**
+    - **Info** and **Details** are now beside Back, at the top left, as the player's Details.
+    - Turn left and right, the two mirrors and **Digitify's background** (with Adjust background) are now at the bottom, in the middle, where the player's controls are.
+    - Their keys are unchanged.
+  - **One History entry removed.** Each entry in Downloads & Imports' History has a × at its end that takes only that entry off the history. The library isn't touched, as with Clear history. What was there before History began is listed once (D-246), so a removed entry doesn't come back.
+- **Why:** the player and the viewer read the same way; a history that's mostly right is kept without one entry.
+
+### D-312 · A video opens in the player first, with Details for its page
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that videos of Videos, not Movies & Series, open the player first, with a button for the video's page, as Pictures' photos do)
+- **Decision:**
+  - **Videos opens the player.** A video of Videos opens straight in the player from the Library, Home and the search: every view (Grid, Shelf, List, Detailed, Carousel) and Featured.
+  - **Details in the player.** The player's top bar has **Details** (the same icon as the image viewer's) beside Back, for a video of Videos only: it opens the video's page, and Back from there comes back to the player. It isn't in Big Picture, where a video is opened from its page.
+  - **What still opens its page:**
+    - a movie or a series (Movies & Series);
+    - a video online only (it plays in its service's player);
+    - a video whose file is missing;
+    - a video on a disc only.
+  - **Unchanged:** previous and next in the player follow the view it was opened from, as before. The page keeps its Play, and the menu on a cover its own.
+- **Why:** a clip is for watching; its page is for its details, as a photo's.
+
+### D-311 · A Medal clip is called by its title in Medal
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked whether a clip's title in Medal could come into Digitify, then approved the proposal)
+- **Decision:**
+  - **Where the title comes from.** Medal keeps the title given to a clip in its own database (`%APPDATA%\Medal\medal-<account>.db`, table `contents`), in a binary field: `title` first, else `contentTitle`. Medal doesn't rename the file, so its name ("MedalTVFortnite2026…") doesn't carry it. "Untitled" is Medal's word for none.
+  - **Read without touching Medal.** Each database is read from a copy, with its journal (`-wal`, where a title just given sits until Medal writes it into the database), in Digitify's temporary folder, deleted after. Medal's own files are only read. It's read again only when a database or its journal changed size or time.
+  - **Which clips take it.** At each look, a Medal clip still called as Digitify named it ("Fortnite · 2026-12-04 14:40", or the title Medal gave it last) takes its title in Medal. Changed in Medal later, it's changed here too. One renamed in Digitify keeps its name: the title last put is kept (`game_media.titled`, migration 0051), and a title that differs from it is yours. One with no title in Medal keeps its game and date. One that was already in the Library before (given to a game, D-294) keeps its own. The search finds a clip by its new title.
+  - **When the format can't be read.** The format is Medal's own, not documented. If a Medal update changes it, no title is found and names stay as they are; nothing else changes.
+- **Why:** the title given in Medal is how the owner knows a clip; the file's name says only its game and date.
+- **Alternatives considered:**
+  - Opening Medal's database read-only in place, as for its clip folder. Rejected: it skips the journal, so a title given lately would show only later.
+  - Renaming the files. Rejected: Medal's files are never changed.
+
+### D-310 · A cleanup after a code review: Medal looked up once, dead code gone, one copy of each helper
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for a code quality review, then approved its first two cleanup batches)
+- **Decision:**
+  - **Medal and Steam looked up once.** Whether Medal's and Steam's folders are there (D-304) is found once per request and shared by the sources, Linked and a game's folders. Before, Medal's settings were read again for each of them, at least twice every 10 seconds while Configuration › Game media was open.
+  - **Dead code removed:**
+    - `watched_set_category` and its `watchedSetCategory` call: unused since D-307.
+    - A test helper nothing used: `game_media_sql`.
+    - The old Screenshots source's name: the source went in migration 0049.
+    - 14 style classes from Configuration's and Settings' layouts before their redesigns, about 140 lines.
+    - `export` on 15 names used only in their own file.
+  - **One copy of each helper.** The helpers below lived in two or three files; each now lives in one place, with its small differences kept where they mattered:
+    - in the UI, `plural` and `folderOf`;
+    - in the core, the name comparison `norm`, `clean_name`, `is_image`, `base64`, `percent_decode`, the disc tables' `be16`/`be32` and `xml_text` (Steam's titles and paths still trimmed).
+    - Pasted pictures now decode their name like the rest, so a name with "&" keeps it.
+  - **Smaller tidying:**
+    - The heading count pill is one style rule, not four.
+    - Arcade's collections hook is `useArcadeCollections`, apart from the Library's `useCollections`.
+  - **Kept on purpose:**
+    - `dev_write_sample_discs` (the drive tests' hook, D-208);
+    - `windows-core` (needed by `#[implement]`);
+    - every migration;
+    - each platform's own code;
+    - the two `utf16` readers and the two `title_from_name`, which differ on purpose.
+- **Why:** less to read and keep in step, and no needless work while Game media is open. Nothing visible changes: no option, screen or setting was removed.
+
+### D-309 · Linked and Not matched larger no longer closes Configuration
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported that using Linked and Not matched larger sometimes closed it and Configuration, as if something else had been clicked)
+- **Decision:** Configuration closes when a control outside it is used, and remembers whether the last press was inside it so that a dialog it opened counts as its own. A press on a dialog's dimmed backdrop (closing the game list of Link over the larger window) counted as outside: the next button pressed in the larger window then closed Configuration. A dialog's backdrop now counts as part of the dialog. Reproduced before the fix (Configuration closed) and gone after it (still open, the game list opened again).
+- **Why:** a window opened from Configuration is Configuration's, wherever in it you click.
+
+### D-308 · Library watched folders and History larger
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for a button like Linked and Not matched's to see Library watched folders, and another for Downloads' History, in a larger window)
+- **Decision:** an expand button at the right of Library watched folders' and of History's heading in Downloads & Imports opens that list in a window near the window's size (as D-302), filling it and scrolling: every folder with its category, files, last look, Watching, its switch and Stop watching; History with its filters, days, Retry and the rest. The lists are the very ones of the panels, not a copy.
+- **Why:** both lists are cramped beside the rest of the page.
+
+### D-307 · A Library watched folder keeps its category; the same folder can be watched for another
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that a watched folder's category no longer be changeable, and that watching the same folder for something else be a separate entry, added on its own)
+- **Decision:**
+  - In Library watched folders a folder's category is shown, no longer a choice to change. Its tooltip and the panel's text say how to watch it for another category: add it again with Watch a folder (or a category's Add a folder).
+  - The same folder can be watched once per category, each its own entry with its own switch, files, last look and Stop watching (migration 0050 rebuilds the table with one entry per folder and category; every folder already watched stays as it was, its id, category, paused or not and last look). Adding it again for a category it's already watched for only turns it back on.
+  - Each entry counts its own files (those of its category), is looked at on its own, and tries again on its own what it skipped; a file already in the Library from one entry isn't brought in again by the other.
+  - The command that changed a folder's category stays in the core, no longer used by the app.
+- **Why:** a folder's files came in for one category; changing it later left them there and sent only new ones elsewhere. A separate entry says plainly what goes where.
+
+### D-306 · A game's clips and screenshots newest first, and its details one size
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that a game's clips and screenshots in its details go from newest to oldest, left to right, by when they were made, and that switching between Screenshots and Clips not change the details' size, full or empty)
+- **Decision:**
+  - Newest first by when each file was made: its creation date or, when earlier, its last change (a copied file gets a new creation date but keeps its last change). A file not there now goes last. The same order in the viewer's previous and next.
+  - The row keeps one height whichever tab, empty, a few or many with its scroll bar: an empty tab says so in a dashed box of the row's height. The details keep their size (766 px at 1920 × 1032 for a game with 3 screenshots and 76 clips, and for one with none and 2).
+- **Why:** the latest clip is the one looked for; the details jumping in size as you switch tabs was distracting.
+
+### D-305 · Linked's description, short
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that what Linked says be shorter and summarized, so it doesn't show so much)
+- **Decision:** Configuration › Game media › Linked now says: "What each game has, from every source. Unlink takes it off the game; your files stay where they are." (it was four lines on names, folders, files linked one by one and where each goes back). The details stay where they're needed: in each Unlink's tooltip and in a game's Folders & files.
+- **Why:** the card has more room for its list, and the rest is said where it's used.
+
+### D-304 · Watching on Medal and Steam too
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked, when offered, that Medal and Steam show the Watching indicator too)
+- **Decision:** Medal and Steam, as automatic watched folders, show the same Watching or Not connected as Game media watched folders (D-302) and Library watched folders: beside their name in Configuration › Game media while on (nothing while off: not watching at all), on each of their names in Linked, and on their entries in a game's Folders & files. Not connected when none of the source's folders is there (a drive unplugged, moved or renamed); an entry in Folders & files also when none of its own folders is. Their files stay linked meanwhile.
+- **Why:** they're watched folders like the others, so they say whether they're watching the same way.
+
+### D-303 · 0.16.0's release notes, organized and plainer
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that this version's notes be better organized, up to date with its changes and less technical)
+- **Decision:** What's new for 0.16.0 is rewritten: grouped by where it happens (Arcade, Library, the viewers, music and sound, around Digitify), the two overlapping Game media notes made into three short ones (your clips and screenshots, setting Game media up, a game's folders & files), each note a few plain sentences on what you'll notice, and Fixed in plain words. Every change of the version is still there, and today's (Library watched folders, Watching, the larger Linked and Not matched) are in.
+- **Why:** the notes had grown long and technical as the version grew.
+
+### D-302 · Watching on Game media watched folders, and Linked and Not matched larger
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for the Watching indicator of Library watched folders on Game media watched folders, and a button in Configuration › Game media opening Linked and Not matched in a larger window)
+- **Decision:**
+  - **Watching:** each Game media watched folder shows the same indicator as a Library watched folder: a green dot and Watching, or Not connected (in amber, with a grey dot) when its folder isn't there (a drive unplugged, moved or renamed). It shows in Linked (in its card and in the larger window) and in a game's Folders & files. Game media watched folders can't be paused, so there's no Paused.
+  - **Larger:** an expand button at the right of Linked's heading opens Linked and Not matched side by side in a window near the window's size (up to 1400 px wide), each scrolling on its own, with every action they have in their cards (Unlink, Manage…, Link). The lists are the very ones in the cards, not a copy.
+  - Medal's and Steam's names have no indicator (asked for Game media watched folders only).
+- **Why:** a watched folder says whether it's watching, wherever it is; a long Linked list reads better in a bigger window.
+
+### D-301 · Watched folders by name: Library watched folders, Game media watched folders, and Medal's and Steam's automatic ones
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that a game's Folders & files show its folders and its files each in a box of its own, that Game media's folders be called watched folders like the Library's, Medal and Steam as automatic watched folders built in, Other folders renamed Game media watched folders, and the Library's renamed Library watched folders)
+- **Decision:**
+  - **Library watched folders:** Downloads & Imports' Watched folders (D-060, D-285) is now Library watched folders, there, in Add a folder's Watch folder, and in the manual.
+  - **Game media watched folders:** Game media's Other folders (D-282) are now Game media watched folders: in Configuration › Game media (with Add…), in Linked, and on each file ("Game media watched folder").
+  - **Medal's and Steam's** folders are automatic watched folders: Where they come from says they're watched by themselves, and a game's Folders & files marks each "Medal · automatic watched folder".
+  - **A game's Folders & files:** Watched folders (its Game media watched folders and its Medal and Steam names, each with every folder of its own) and Files, each in a box of its own; Add another folder… is Add a watched folder….
+  - Only the words change: nothing about how they work, and Where they come from still fits with no scroll (D-299).
+- **Why:** both kinds of folder do the same thing, watching for new files, so they share a name; each says whose it is.
+
+### D-300 · Medal or Steam off and on starts afresh; a Medal name's folders in one place; no files left stuck
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that a Medal name's folders show together, that turning Medal or Steam off and on link again every file it can, as the first time it was set up, with no "Linked by you" left from them, and that the old screenshots stuck under a source that can't be unlinked be fixed)
+- **Decision:**
+  - **A name's folders together:** a game's Folders & files shows one entry for each Medal or Steam name, with every folder its files are in (Medal's Clips, Screenshots and Edits of it), each with its own button to open it, one count and one Unlink. Other folders stay one each.
+  - **Off and on, afresh:** switching Medal or Steam off forgets the names of its files unlinked by hand, and (Medal) the names linked by hand from Not matched. On again, its files are matched as the first time: what matches a game by itself is linked again; what doesn't waits in Not matched. Favorites, collections and the rest still come back with each file (D-298).
+  - **No residues:** Linked no longer lists a name with none of its files in (such as one linked by hand while its source is off). Linking a name from Not matched to the game it matches by itself only takes away its Unlink: it shows as matched, not "Linked by you".
+  - **No files stuck:** the screenshots D-269 brought in before Game media (source "Screenshots", for example from the Xbox Game Bar's Captures folder) weren't Medal's, Steam's or a folder's, nor linked one by one, so they had neither Unlink nor Move. Migration 0049 makes them files linked one by one, like the Xbox Game Bar's and the emulators' (D-293): each can be unlinked (back into the Library as any picture) or moved. Their files stay where they are.
+- **Why:** each file shows where it comes from and can always be managed, and a source switched off and on behaves the same every time.
+
+### D-299 · Game media's Where they come from fits without a scroll of its own
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked that the card with Medal's and Steam's switches show everything without its small scroll)
+- **Decision:** Where they come from (Arcade › Configuration › Game media) sets its rows a little closer: 10 px between its parts (was 12), and 10 px above and below each source and above Other folders (was 14). On a full-height 1920 × 1080 window, Medal, Steam and Other folders all fit with no scroll; it still scrolls on a smaller window or with more folders. Only this card changes.
+- **Why:** a scroll for the last few pixels was unnecessary.
+
+### D-298 · A game's clips and screenshots go with where they came from; Medal or Steam off takes theirs out of the Library
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked that Steam, Medal and Other folders files go with their integration or folder, with no single unlink or move; that only files added from the Library or from files be linked, unlinked and moved one by one; that Steam or Medal off take their files off, and on bring them back with no duplicates; and that the originals are never touched. Chose that Steam's, Medal's and Other folders' files are in the Library only while they have their game, and that files moved or unlinked by hand from them go back to their origin)
+- **Decision:**
+  - **By where it came from, not by what shows:**
+
+    | Source | Goes with | One by one |
+    |---|---|---|
+    | Steam, Medal | Their integration (and the name it was saved under) | No |
+    | Other folders | Their folder | No |
+    | Added from files, or from the Library | Itself | Link, Unlink, Move |
+
+    The core refuses to move or unlink a Steam, Medal or Other folders file by itself, saying what to do instead; a game's Folders & files and its clips' ⋯ show Move and Unlink only on those added one by one, and the rest say what they go with. Add › From files… leaves out a file Medal, Steam or a folder already brings.
+  - **In the Library only with their game:** a Steam, Medal or Other folders file is a game clip or screenshot while it has its game. Medal or Steam switched off, its name or Other folder unlinked, or its game gone from Arcade, it leaves the Library and its game at once (Pictures, Videos, Arcade, Linked, the game's details), never becoming a plain picture or video. Its file is never moved, renamed, changed or deleted.
+  - **Back as it was:** each one leaving is remembered by its path (`away`, migration 0048), with its favorite, rating, notes, details and your collections. Switched on again, its name linked again or its folder added again, the next look brings it back with all of that, as one item, never a second. A file renamed or moved while away is found by its fingerprint and comes back so too; one deleted while away is forgotten; one in a folder or drive that's not there just waits.
+  - **Yours before Game media:** a file that was already in your Library before Game media found it stays there, as it was, when its game goes; given to a game from the Library then, it's linked one by one from there on.
+  - **Already moved or unlinked by hand:** migration 0048 gives those from Steam, Medal or Other folders back to where they came from: the next look links them to their game again (or, Medal or Steam being off, takes them out).
+  - **Kept:** Linked's Unlink for a name or folder, Not matched, linking a name to a game, and Files linked one by one (added from files or from the Library), with Unlink and Move.
+- **Why:** each file follows where it really comes from, so nothing is linked twice, nothing is lost, and switching a source off and on leaves everything as it was.
+
+### D-297 · A game's clips and screenshots are selected in its own collection too
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked that a game's clips and screenshots be selectable inside that game's collection, with only Favorite, Not favorite and Add to collection and the note, and not in the general views; and that right-click's Select follow the same rule)
+- **Decision:** in a game's own collection (Pictures or Videos › Collections › the game), as in Game Screenshots and Game Clips (D-295), its clips and screenshots can be selected, one by one, with Shift, Select all or Ctrl+A; the bar offers only Favorite, Not favorite and Add to collection…, with the note. In the general views and any other collection they still can't. A clip's or screenshot's ⋯ (and right-click, which opens it, D-197) offers Select only where it can be selected; other pictures and videos keep it everywhere.
+- **Why:** the game's collection is where its files are looked at together.
+
+### D-296 · A cover pointed at or selected while its view comes in stops coming in, and the view's fade with it
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked for the cause of the cut hover or selection frame right after changing category or screen to be found and fixed, not hidden by changing the frame's thickness, color or size)
+- **Decision:**
+  - **The cause:** the frame (the ring of a cover pointed at or selected, and its lift) was drawn while the cover and the whole view were still coming in: each cover rising and fading into place (up to about a second, row after row, D-030) inside a view that itself fades up (300 ms). Drawn inside something still moving and fading, the part of the window redrawn when the ring changed, or when the entrance ended, was worked out from where the cover rests, not from where its lifted, slightly larger ring was. So the ring could show cut while pointed at, and thin strips of it stayed above and beside the cover once it was gone (the owner's screenshots: lines a few pixels above and beside a cover, at its lifted size). D-277's layer of its own for each frame (kept) and D-278's lift at once couldn't change that, since that layer stayed inside the moving cover and view. D-276's resting mouse stays.
+  - **The fix:** a cover pointed at, pressed or focused while its view comes in is shown at once in its place and in full, and the view's fade-up ends with it; the other covers keep coming in. It stays so for the rest of that view (marked `data-arrived`), so pointing away doesn't start its entrance again. A view's fade-up plays only while it comes in (it played whenever the view was drawn anew). The same for Grid, Shelf, List, Detailed and Carousel, and for Arcade's games.
+  - **Selecting:** a view doesn't come in while selecting; Select ends its entrance at once, and it doesn't start again when selecting ends, so a selected cover's ring is never drawn inside one either.
+  - **From the first frame:** a new view is marked as coming in from its very first frame (it was set just after it was drawn).
+  - **Unchanged:** the ring's thickness, color and size, and the entrance itself wherever nothing is pointed at.
+- **Why:** the owner had asked for this before and still saw it; the frame has to be whole with no delay, in every view and with fast changes.
+
+### D-295 · Games' clips and screenshots in the Library: Favorite and collections only, and never removed while linked
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked that game media can't be mass-edited in the general views, that Game Screenshots and Game Clips allow only Favorite, Not favorite and Add to collection, and that a linked one can't be deleted from the Library)
+- **Decision:**
+  - **General views** (All, Favorites, a collection, Everything): while selecting, a game's linked clip or screenshot rests faded and can't be ticked; a Shift-click range, Select all (and its count) and Ctrl+A leave it out.
+  - **Game Screenshots and Game Clips** (Pictures' and Videos' tabs): they can be selected; the bar offers only Favorite, Not favorite and Add to collection…, with the note "To unlink screenshots or clips, move them to another game, or return them to your Library, manage them through Arcade > Configuration > Game Media." Add to collection only adds (no "Out of every collection"), here and from one's ⋯ or its page, and they keep their game's collection. The core refuses anything else for them (the year, a cover, removing, …), whatever asks.
+  - **Removing:** linked to its game, a clip or screenshot can't be removed from Digitify. Its page's Remove says whose it is and where to unlink it, with only Close; the core refuses it too, and among others it removes none ("2 of these are games' clips or screenshots, linked to their games, so nothing was removed."). Unlinked, it's back in the Library and removed like any other.
+  - **Three things kept apart:** unlinking (off its game, back in the Library, D-294), removing from Digitify (out of the library, the file left), and deleting the file, which Digitify never does to a game's clips and screenshots (D-009).
+- **Why:** a game's media is managed in Arcade; a mass edit in the Library mustn't break its links or touch the originals.
+
+### D-294 · Each game file linked on its own: Unlink and Move for any of them, a game's Folders & files, no Bring back
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked to manage folders and single files per game, to unlink or move any file, keep the associations in step, drop Bring back, and never delete the originals)
+- **Decision:**
+  - **A file's game set by hand stays:** added one by one, given from the Library, moved to another game, or unlinked, a clip or screenshot keeps that (`pinned`, migration 0047); a look leaves it as it is, and unlinking its name or its folder doesn't take it.
+  - **A game's Folders & files** (on its details, and Manage… in Configuration › Game media's Linked): the folders it reads, each with Unlink, and every clip and screenshot with where it came from, Move to another game… and Unlink; the files linked one by one together. A clip's or screenshot's ⋯ on the game's details offers the same two.
+  - **Unlink** takes a file off its game, back into Pictures or Videos as any other, with its favorites and collections; the file stays where it is. Unlinking a folder stops reading it, and what came from it leaves the game, except the files set by hand.
+  - **Bring back goes:** an unlinked file is simply in the Library again; Move or a game's Add › From Pictures… / From Videos… gives it to a game.
+  - **Linked** in Configuration lists the files linked one by one per game ("Added by hand, from the Library or moved").
+- **Why:** each file can be put right on its own, and nothing done here ever deletes or moves an original.
+
+### D-293 · Game media reads Medal, Steam and Other folders; the Xbox Game Bar and the emulators go
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked to remove the Xbox Game Bar and Emulators as game media sources, keeping only Steam, Medal and Other folders, without losing what they had brought in)
+- **Decision:**
+  - **Sources:** Medal, Steam, and each game's Other folders. The Xbox Game Bar and the emulators' screenshot folders are no longer read, nor shown in Configuration › Game media.
+  - **Nothing lost:** migration 0047 keeps what those two brought in with its game, as files linked one by one, with their favorites, collections and the rest; their settings, and folders added to the emulators by hand, go. Their files are never touched.
+  - Emulators themselves (their programs, game folders, playlists and RetroArch's thumbnails) stay as they were in Arcade's Configuration.
+- **Why:** the owner wants game media from Steam, Medal and folders of their own only.
+
+### D-292 · A song's .lrc added, replaced or removed in Edit details; one beside a song copied into the library comes along
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked for a way to add, replace and remove a song's .lrc after it's in the library, from Edit details, showing whether it has one and avoiding wrong matches)
+- **Decision:**
+  - **Where:** an album's or a single's **Edit details** has **Lyrics**, one row per song: its title, where its lyrics come from now (a .lrc added in Digitify, a .lrc beside the song, its tags, or none; timed or words only, and how many lines), and **Add .lrc…**, or **Replace…** and **Remove** for one added here. A song's own **Edit track** (its ⋯ in Music) has the same row. Changes apply at once, as Appearance's.
+  - **Kept in the library:** the .lrc picked is read and its words kept in the library (table `track_lyrics`, with the file's name to show), so they stay if the file moves or goes; the .lrc file itself is never written to or deleted (D-009). Lyrics added in Digitify come first, then a .lrc beside the song, then its tags (D-267). Remove takes off only Digitify's; the song's own show again.
+  - **No wrong matches:** lyrics go with songs only (a track, never a chapter or an episode), each to its own song. Only a .lrc with words in it is taken (UTF-8 or UTF-16, at most 1 MB). One whose `[ti:]` names another song, or whose timed words run more than 15 s past the song's end, is asked about first: "It's written for "X" by Y, not "Z". Use it anyway?"
+  - **When a song comes in:** copied into the library (Copy), the .lrc beside it comes along as its added lyrics, since the copy has none beside it. Referenced songs keep reading the one beside them.
+- **Why:** the owner wants to give a song its lyrics without removing it and adding it again, and to see, change and take them off.
+
+### D-291 · Every volume at 70% the first time; Reset All to Default
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked for 70% for every player and sound the first time, and a Reset All to Default button in Settings › Sound › Volume)
+- **Decision:**
+  - **70% the first time:** each sound with no volume kept yet starts at 70%: menu music, library music, Videos, Movies & Series, game clips, interface sounds, the online player and an audio CD. A volume already kept stays as it is (Movies & Series still starts at Videos' when it has none of its own, D-289); nothing is put back by itself at a start.
+  - **Reset All to Default**, at the right of Volume's title: every sound back at 70% and none muted (the interface sounds switched back on), kept for next time. What's playing follows at once: the library music, the menu music, the interface sounds, a video in the corner, a clip, the online player, a CD. Greyed out while everything is already at 70%.
+  - **A video in the corner** follows Settings' Videos or Movies & Series volume and mute when they change, as the library music already did.
+- **Why:** the owner wants one even level to start from, and a way back to it.
+
+### D-290 · A game media folder moved or renamed keeps its items; a file found in a new place takes its item along
+- **Date:** 2026-12-11 · **Approved by:** project owner (asked whether a moved or renamed folder's items should be kept: "Yes, keep them")
+- **Decision:**
+  - **Deleted means deleted from its folder:** a clip or screenshot is taken off at a look only when its file is gone but its folder is still there (D-281 took it off whenever its drive was there). A folder moved or renamed, or a drive unplugged, keeps its items, which show as missing in the Library until found.
+  - **The same file found in a new place** (its folder moved or renamed, or the file renamed) is the item it was: its file's path moves to the new place, with its title, favorites, collections, ratings and watched state, rather than a second item coming in beside a missing one.
+  - **Look now** says so: "N files found in a new place".
+- **Why:** with D-281, renaming a folder of clips deleted their items and brought them in again as new ones, losing what the owner had done with them.
+
+### D-289 · Settings › Sound: a volume and a mute for each sound, kept
+- **Date:** 2026-12-11 · **Approved by:** project owner (the proposal, as it was: Videos and Movies & Series apart, the clips' volume kept, the online player and an audio CD each with their own, no master volume)
+- **Decision:**
+  - **Volume**, a new first section of Settings › Sound, has a row for each sound: its icon, its name and what it covers, a mute button, a slider and its percent ("Muted" when silenced). Moving a slider unmutes it. Each is kept between sessions, and each player's own volume and mute change its row too:
+    - **Menu music:** the menus' music (`music.volume`, `music.muted`), moved here from the Menu music section's "Everywhere"; the music capsule keeps its own slider.
+    - **Library music:** the bar player's and Now playing's volume (`volumes.music`), now with its mute kept too. While a song plays, the row sets the player itself; a player left with nothing to play starts again at the row's volume.
+    - **Videos:** Videos' player, game clips opened from the Library included.
+    - **Movies & Series:** its own now (it shared Videos' until now, and starts at that volume): Movies & Series' player and a disc's film. The core picks which one by the item's category, so a video never starts at the other's volume for a moment.
+    - **Game clips:** Arcade's clip viewer (D-286), 50% to begin with.
+    - **Interface sounds:** their volume; 100% is how loud they always were. Muting them is the Interface sounds switch.
+    - **Online player:** a link Digitify plays itself; a site's own player (YouTube, Spotify and the like) keeps its own volume. 100% to begin with, as before.
+    - **Audio CD:** a CD's tracks played in Discs before they're ripped. 100% to begin with, as before.
+  - **mpv starts silenced** when its sound is muted (`--mute=yes`), for videos, discs and library music alike, so nothing is heard for a moment first.
+  - **Menu music** keeps its section: the on/off switch, Main menu, Settings, Big Picture, Pause while reading and Pause when minimized. **Interface sounds** keeps its switch in a section of its own. **Playback** (Crossfade) and **Now playing** are as they were. No master volume.
+  - A cast's volume stays the TV's own; animated covers stay silent.
+- **Why:** the owner wants every volume in one place while each player keeps its own slider; Videos and Movies & Series are listened to differently; the clips' level should stay as set.
+
+### D-288 · The viewers in the style of Windows 11's Photos: bars beside the picture in a window, over it in full screen
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request, with Windows 11 Photos as the reference)
+- **Decision:**
+  - **One look for every viewer** (pictures and GIFs, Videos' and Movies & Series' players, ebooks, comics and PDFs): a thin bar at the top and one at the bottom, the whole width, flat buttons.
+    - **Top:** what acts on it at the left, its name centered (a picture's album and place under it), the clock and the window's buttons at the right.
+    - **Bottom:** facts or playback at the left, the main controls in the middle, the view, zoom and Full screen at the right.
+  - **In a window** the bars are solid and the picture, video or page sits between them, never under them; they stay while idle. The video's own window is placed between the bars too.
+  - **In full screen** the bars are translucent over the picture and hide after a few idle seconds, coming back with the mouse, a key or a touch.
+  - **Every function stays**, only placed anew; Full screen is at the bottom right in each, and the ebook's and pages' layout controls moved to the bottom bar. Videos' player has play in the middle, its volume at the left.
+  - **New in the picture viewer:** its format, size in pixels and file size at the bottom left; a zoom slider between Zoom out and Zoom in; Info as a panel at the side in a window, the picture narrowing to leave it room.
+  - **Big Picture** keeps its own bars.
+  - **Not added:** what Photos has and Digitify doesn't (Edit, Delete, Print, Share, Open with, a strip of thumbnails, Favorite).
+- **Why:** the owner found the controls covering the picture in a window and taking too much room; the viewers looked different from one another.
+
+### D-287 · A clock in the top bar
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:** the time, in this computer's own format, at the left of the profile button in the top bar (the music player a little further left). It changes on the minute, and pointing at it shows the date. Big Picture's clocks change on the minute too (they looked every 15 seconds, so could be up to 15 seconds late).
+- **Why:** the owner wants the time at hand, as in Big Picture.
+
+### D-286 · Arcade's clip viewer shows clips and screenshots whole, with a timeline and a volume; no subtitles in Videos' player
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **A game's clips and screenshots are shown whole** at their own shape, wide or tall, fitted to the room (they were cut).
+  - **Under a clip:** play and pause, the time, a timeline to go to any point, its length, mute and a volume slider with its percent. The volume starts at 50%, changes at once and stays as set from clip to clip (and between sessions, D-289). A click on the clip or Space plays and pauses it.
+  - **Videos' player has no Subtitles** (button, menu and shortcut); Movies & Series' and a disc's film keep theirs.
+- **Why:** the owner's clips and screenshots were cropped; a clip needed its own controls; subtitles belong to films and series.
+
+### D-285 · Watched folders: chosen when adding a folder, managed in Downloads & Imports
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **Add a folder** in any category asks first: a **Regular folder** (its files come in now) or a **Watch folder** (its files come in now and whenever new ones arrive).
+  - **Downloads & Imports › Watched folders** lists each with its category (changeable), how many files, when it was last looked at, a switch to pause and resume it, and Remove; Add there too. They're no longer in Settings or the Library's tools.
+  - **Every folder already watched stays watched** (migration 0045 only adds a paused flag, off, and the last look).
+- **Why:** the owner wants a watched folder to be a kind of folder added like any other, and one place to manage them.
+
+### D-284 · Library's and Arcade's headings fold their part away
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:** each part's line in the Library (Grid, List and Detailed alike) and each heading over games in Arcade has a chevron that folds its part away and shows it again, as Arcade's list groups did. A folded part takes no room. Filters, search and sorting work as before. What's folded lasts while Digitify is open, by view and tab (chosen here, not asked).
+- **Why:** the owner wants to hide a part for a while and bring it back.
+
+### D-283 · Pictures' and Videos' tabs for the games' screenshots and clips; every part's line shown
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **Pictures:** All, Digital, Game Screenshots. **Videos:** All, Digital, Game Clips, Online. A game's media comes after Digital and before what plays online or from a server; Digital no longer counts it.
+  - **A part's line shows** whenever the view has parts, even with one part or one item (all of Books under Digital).
+- **Why:** the owner wants the games' media found in its own tab, in the same order everywhere, and lines that don't vanish for a small part.
+
+### D-282 · A game's Other folders, and every folder its media is in
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **"Folders of a game's own" is Other folders**, with clearer words: a folder picked for one game, from any app or none, whose clips and screenshots are all that game's.
+  - **A game's Folders** list every folder its clips and screenshots are in: its Other folders first, then each folder Game media found them in (Medal's, the Game Bar's, Steam's, an emulator's), with where it comes from and how many clips and screenshots, each to open.
+- **Why:** the owner found the old name confusing and only saw the folders added by hand.
+
+### D-281 · Game media: each source alike, files detected, Look now as it was, sources off to begin with, deleted originals taken off
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **Emulators** are laid out as Steam and the Game Bar are: centered, no dividing line, the same switch, words, counts and folders, and folders of their own can be added (migration 0044).
+  - **Each source shows** its clips, screenshots and **files detected** (every file in its folders, linked to a game or not); the overview shows the totals.
+  - **Counts and lists follow at once** when a source is turned on or off, a folder is added, changed or removed, Look now runs, new files arrive, or files are linked or unlinked.
+  - **Look now says what happened:** what came in, what went back to its game, what was deleted, new names, files still waiting in Not matched, files still being saved, and the files detected. "Nothing new" only when nothing was found.
+  - **Every source starts off in a new library**, to set up from scratch; a library that had them keeps them as they were (reshape, version 44).
+  - **A file deleted where it was** is taken off the library and its game at the next look (only when its folder is still there, since D-290).
+  - Turning a source off or removing its folder keeps what already came in, with its game (chosen here: nothing is taken away by a switch).
+- **Why:** the owner saw Emulators off-center and unlike the others, counts out of step, and "Nothing new" after a look that found files.
+
+### D-280 · Folders open where they're set; Windows paths written as Windows writes them
+- **Date:** 2026-12-11 · **Approved by:** project owner (v0.16.0's request)
+- **Decision:**
+  - **A folder's icon opens that folder:** File Explorer is given the path exactly as written, quoted only when it has a space; a folder that isn't there says so. It opened Documents for a path ending in `\` or written with `/` (Medal's).
+  - **Paths are shown and kept as the system writes them:** on Windows `/` becomes `\`, and no separator is left at the end but a drive's own (`C:\`). Dolphin's game folders, kept by Dolphin with `/`, show and are matched as `D:\…`; folders already saved heal by themselves. Spaces and other characters are kept.
+- **Why:** the owner's Medal folder opened Documents and Dolphin's folders showed mixed slashes.
+
+### D-279 · Game media's Linked lists every name and folder; unlinking takes only its own files; an unlinked name can be linked again; no Select on collections and playlists
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **Each clip and screenshot keeps the name it was matched by** (a Medal folder's, a capture's; migration 0043, filled in as they're seen again). Unlinking a name takes off its game only the files matched by that name; before, unlinking a name took every Medal, Game Bar and emulator file off its game.
+  - **A file in the library whose game went** (its name unlinked, its game removed) is matched again on each look, rather than being left out for good: the files the old unlink took off come back to their game by themselves. One taken off Digitify stays off.
+  - **An unlinked name** matches nothing, not even a game's own name, and waits in Not matched until it's linked again (linking it lifts that).
+  - **Linked** lists every name and folder whose files are a game's, matched by itself or linked by hand, from Medal, the Game Bar, Steam, the emulators or a game's own folder, with its sources, how many files and its game; each has Unlink. A game's own folder shows there with its folder icon; unlinking it stops reading it and takes what came from it off the game (its files stay in the library), in the game's Folders too.
+  - **Linked first, then Not matched**, both always shown, sharing the column evenly and at least 190 px tall, each scrolling on its own; Not matched lists every name (no Show all).
+  - **Collections' and playlists' ⋯** no longer offer Select (D-278: only items are selected).
+- **Why:** linking a name by mistake and unlinking it took the owner's Medal clips off their game, and they couldn't be brought back; the owner wants to see and undo every link, from any source.
+
+### D-278 · A cover lifts at once as a view comes in; Mark as watched for movies and series only; no selecting collections or playlists; a game's Screenshots and Clips in the categories' order; Scroll to top on the profile; Settings in Configuration; 0.15.2's notes regrouped
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **D-277's hold on a cover's lift goes:** a cover pointed at while its row comes in lifts at once, as anywhere. Each cover's frame stays on its own layer (D-277), which alone keeps the lift's ring and shadow whole while the row moves.
+  - **Mark as watched** (a cover's ⋯) is offered for movies and series only, never a video of Videos (as its page and the selection bar already did).
+  - **Selecting in the Library picks items only:** collections and playlists among them rest faded and can't be ticked, a Shift-click range leaves them out, Select all and Ctrl+A take the items only, and Select isn't offered where only collections or playlists show.
+  - **A game's details:** its Screenshots and Clips tabs, and Add's From Pictures… and From Videos…, follow Pictures' and Videos' order among the Library's categories (Screenshots first now). With none, it says only "No screenshots of it yet." or "No clips of it yet."
+  - **Scroll to top** on your profile too.
+  - **Configuration** in Arcade has a **Settings** button at the right of its tabs, opening Settings › Arcade (not shown in Settings itself).
+  - **0.15.2's What's new** regrouped: one entry per feature (game clips and screenshots, crossfade, lyrics, the bar's player, paste pictures, duplicates, Downloads & imports), the fixes short.
+- **Why:** the owner didn't like the hover waiting for the view; marking a clip watched means nothing; acting on collections in bulk by mistake is risky; the game's order should match the Library's; the profile is long; Configuration lacked a way to Arcade's other settings; the notes had grown piece by piece.
+
+### D-277 · No cut frame on a cover pointed at while it arrives; Configuration one size with its cards scrolling; Open in to the game's collection; Videos before Music; History of Digitify's own downloads; Scroll to top in Settings; Big Picture last in the bar
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **A cover pointed at while its row comes in** keeps its resting look (no lift, no ring) until the row has arrived (about a second), then lifts. Each cover's frame is also drawn apart from its row (its own layer). Lifting inside a row still moving painted the ring and shadow past the row's picture: they showed cut, and thin lines stayed beside the cover once it settled.
+  - **Configuration is one size** in every tab (in Arcade at most 640 px, about half the window; in Settings 660 px); D-276's height animation goes, only the tab's fade stays. What doesn't fit of a tab scrolls inside the box. In **Folders & covers** and **Game media** each card scrolls on its own under its head, its foot (Add a folder…, Find missing covers) staying. Game media's **Folders of a game's own** is part of Where they come from, under a line. The tabs wrap rather than scroll sideways, so the chosen one's shadow isn't cut.
+  - **Open in Videos / Open in Pictures**, in a game's viewer, opens the game's collection in that category (its own page if it's in none).
+  - **The categories' order:** Pictures, Videos, Music, Movies & Series, Books. Migration 0042 moves Videos before Music only in a library still in the old default order; an order the owner arranged stays.
+  - **History keeps Digitify's own downloads** (a new kind, *tool*): LaunchBox's Games Database (with how many games it indexed, or why it failed) and each newer yt-dlp downloaded (from which version to which, or why it failed; already the newest adds nothing). They show under All, Library or Arcade, and Downloads.
+  - **Scroll to top** in Settings, as on Home, the Library and Arcade.
+  - **The bar's buttons** on the right: your profile, Settings, then Big Picture.
+- **Why:** the owner saw covers' frames cut and lines left when pointing quickly at a view that had just opened; tabs of different heights moved everything under the mouse; Open in went to a single file instead of the game's; Videos is used more than Music; LaunchBox's database and yt-dlp's updates came in without a trace; Settings is long; Big Picture belongs at the end.
+
+### D-276 · Game collections in their game's box; no lit cover under a resting mouse; Configuration's tabs in cards with folders that open, changing smoothly; Library check on one screen; a game's media from the Library
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **A game's collection** in Videos and Pictures shows the game's box as Arcade does: its shape (its console's, or Steam's), its cover framed as adjusted there, whole inside the square over a blur of itself.
+  - **A view that comes in under a resting mouse** (opening a collection, a category or a filter with a click) doesn't light up the cover under it until the mouse moves. That cover used to lift and ring while still coming in, leaving its frame half drawn.
+  - **Configuration's tabs as Game media's cards:**
+    - **Folders & covers:** a card of Game folders, with Look for games at its top, each folder in its field, and Add a folder… with what Look for games does; and a card of Covers, its three options as rows apart, with Find missing covers at its foot.
+    - **A launcher's options** (Steam's) and **an emulator's program and folders** open in a panel of their own under the row: small headings (Play time; Program, chosen by you or found by itself; Game folders, from its settings or set here, or Playlists); the program and each folder in a field with its buttons; options as rows.
+  - **A folder's icon opens it** in File Explorer (the file manager on Linux), in Game media, Emulators (a program's folder, a playlist's), Folders & covers and a game's Folders. The core opens only a folder that's there.
+  - **Changing tab:** Configuration's box grows or shrinks smoothly to the new tab's height (320 ms) and the tab fades and rises in, as Configuration itself opens. With animations off, at once.
+  - **Library check on one screen**, as Downloads & imports: Missing files and Duplicates side by side, their heads staying, each list scrolling on its own; a window too small scrolls as a page.
+  - **A game's media from the Library:** a game's Add has From files…, From Videos… and From Pictures…. These list the library's videos or pictures that no game has, newest first, found by name; several are ticked at once. Each becomes one of the game's clips or screenshots, kept where it is and in its category. Those added from the Library or by hand have **Take off this game** in their ⋯ (they stay in Videos or Pictures).
+- **Why:** the box art was cut to a square; a cover lit up on its own on arrival and left marks; the drop-downs and Folders & covers didn't match Game media; a folder shown couldn't be opened; Configuration jumped between tabs; Library check scrolled away from its heads; and media already in the library couldn't be given to a game.
+
+### D-275 · Game media laid out in cards; game collections' covers whole; arrows and a viewer for a game's clips and screenshots; Game Clips and Game Screenshots at the end of Videos and Pictures
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **Configuration › Game media** scrolls inside Configuration's box as the other tabs do; Show all used to run out of the box. It's laid out in cards:
+    - on the left, **Where they come from**: Look now at its top, the clips and screenshots counted, then each source on a row of its own, its folder in a field under its words with Change…;
+    - on the right, **Not matched to a game** (with its count, each name over its source and how many files, Link at its end, Show all and Show fewer), **Linked** (when there are some) and **Folders of a game's own** (Add… at its top);
+    - one column in a narrow window.
+  - **A game's collection** in Videos and Pictures shows its game's cover whole, over a blur of itself, never cut to the square.
+  - **On a game's details:**
+    - The row of clips or screenshots has round arrows at its ends, each only while there's more that way, moving a screenful at a time; the wheel and its bar still work.
+    - A clip or screenshot opens in a viewer over the details, not in the library's player. It shows its title, the game, which one of how many and where it came from, with previous and next (and the arrow keys).
+    - **Open in Videos** (or **Open in Pictures**) opens it in the library's player or viewer.
+    - Clips play straight from their file. The core serves only the clips Game media brought in. One the web view can't play says so and offers Play it in Videos.
+  - **Videos and Pictures:** the games' clips and screenshots come last, below their own line, **Game Clips** and **Game Screenshots**, after Digital and Online, under All or Digital. A search, a hand-arranged order and Online keep theirs. A game's own collection holds only them, so it has no lines.
+- **Why:** the tab was cut off with many names and looked crowded; collections cut their game's box art; reaching a clip meant leaving the game; and in Videos and Pictures a pile of game clips buried one's own videos and photos.
+
+### D-274 · Game media: clips and screenshots from Medal, the Game Bar, Steam, emulators and a game's own folders, in a locked collection per game
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for Medal's clips by game in collections named after the games, with their covers, that can't be edited or deleted and go when empty; the game's details showing them; Medal's folder changeable and folders of a game's own, working without Medal. Chose, of the options offered: every source kept, each with a switch, in a Configuration tab of its own, Game media; coming in live, as they're saved; a name matching no game left out until linked)
+- **Decision:**
+  - **Replaces D-269.** Its albums (Screenshots › game) go; their pictures stay and join their games' collections (migration 41, which also keeps what D-269 remembered).
+  - **Sources, each switched on or off in Arcade › Configuration › Game media:**
+    - **Medal.** Its clip folder, as Medal sets it in its own settings (read only), or chosen there. `Clips/<game>` and `Screenshots/<game>` are matched by their folder; `Edits` by the game in their names ("MedalTVFortnite2026…-trim-…"). Its reels, thumbnails and databases aren't clips. Shown as not on this computer when Medal isn't installed; a folder can still be chosen.
+    - **The Xbox Game Bar.** Videos › Captures (Windows), or a folder chosen there: its clips and screenshots.
+    - **Steam's screenshots**, by app id, for its games in Arcade.
+    - **The emulators' screenshot folders**, as D-269 found them, after Arcade looks for games.
+    - **Folders of a game's own**, added from the game's details or there: whatever is in them is that game's, whatever it's called, with no app needed.
+  - **Live:** the folders are looked at every 8 seconds; a file still being written (changed in the last 6 seconds) waits. Look now looks at once.
+  - **Its game:** in this order:
+    1. a game's own folder;
+    2. a link made in Configuration;
+    3. as D-269 matched, now also without "and" and "the" (Medal's "Bread  Fred" is "Bread and Fred").
+    A name matching no game is left out and listed under **Not matched to a game** (most files first, 8 then Show all), to link to a game; Unlink takes its files out of the game's collection.
+  - **Kept where they are:** clips into Videos, screenshots into Pictures, as Keep in place does. Each is titled by its game and when it was saved ("Fortnite · 2026-09-25 10:26", "(edit)" for Medal's edits) when its name says so. Each one is remembered, so one taken off Digitify stays off until brought back.
+  - **A collection per game,** in Videos and in Pictures: named after the game and shown with its cover, with a Game badge, after the category's own collections. Digitify keeps them:
+    - they can't be renamed, moved, deleted or filled or emptied by hand; the core refuses, and they're left out of the pickers;
+    - their bar and ⋯ offer Open in Arcade instead;
+    - one with nothing left in it goes;
+    - they follow the game's name and cover.
+  - **On the game's details:** Clips and Screenshots tabs with their counts, in one row that scrolls sideways. Each one opens (a clip in the player, a screenshot in the viewer); its ⋯ shows where it came from and offers Move to another game… and Remove from Digitify (the file stays). Alongside are Folders (the game's own, to add or stop reading), Add… (files picked by hand, for this game) and Bring back N (those taken off).
+  - The `arcade.screenshots` preference and D-269's switch are gone.
+- **Why:** clips and screenshots are kept by game in every app that makes them, but scattered across their folders; in Digitify they're by game in Videos and Pictures and on the game's details. Collections Digitify keeps can't drift from what's on disk, and a game's own folder needs no app at all.
+
+### D-273 · Crossfade with no gap, and the players dissolving from one song into the next
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked that the crossfade's cut not be heard and that the players show the change between two songs; chose, of the ideas offered, a blend with a crossfader)
+- **Decision:**
+  - **No gap.** The ending song's second player (D-266) now loads paused and says when it's ready. It then starts where the song is by then, and only after that does the queue's player move on. The song was silent while the second player started; the two now overlap from the first moment. If the second player doesn't start within 1.5 s, the song just plays to its end.
+  - **What the players show, over exactly the crossfade's seconds:**
+    - **Now playing:** the ending song's cover, blurred cover behind and name lie over the next one's and dissolve into them, softening and growing slightly as they go. The kicker reads Crossfading. Beside it, a DJ's crossfader slides from the ending song's name to "Mixing into <next song>", in the line the kicker already has, so nothing moves.
+    - **The bar's player:** the cover and the song and artist dissolve the same way, and a thin line along its bottom fills.
+  - **When it's over or cancelled** (Next, a seek, Stop), the core says so and it's gone at once. With animations off, the next song shows at once and the crossfader stays still; reduced, fades only.
+- **Why:** with a crossfade on, the change between songs was a moment of silence and a jump in the players; it now sounds and looks like one song flowing into the next.
+
+### D-272 · Downloads & imports: Backups and Check for updates, and LaunchBox's database coming in
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for these two buttons and for LaunchBox's download to show there)
+- **Decision:**
+  - **Two buttons** beside Speed limit in Downloads & imports' header. **Backups** opens Settings › Library scrolled to Backups and maintenance; Settings takes a `section` to scroll to. **Check for updates** opens Settings › About.
+  - **LaunchBox's database** downloading (Settings › Arcade › Covers from LaunchBox Games Database) shows in Coming in, and counts in the bar at the bottom. It shows how much has come in (MB of MB, with its bar), then Indexing its games, and goes when done. Its bytes count in the download speed and keep to the speed limit, as other direct downloads do.
+  - Work other than links and imports can show there the same way (`transfers-tasks`).
+- **Why:** backups and updates are what one looks for on that page; a 110 MB download that showed nowhere but its own button looked stuck.
+
+### D-271 · A game's details on one screen; only its inside scrolls, under an X that stays
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Wider and shorter:** up to 1180 px wide, its cover at most 250 px tall, tighter spacing.
+  - **Its facts in a row of four:** Played and Last played, then the review and the keywords side by side across two columns each (two columns in a narrow window).
+  - **Clips and screenshots** (D-274) in one row that scrolls sideways.
+  - On an ordinary screen it all shows at once. In a window too short, only its inside scrolls, and the X stays in the corner, as Settings' Back does.
+- **Why:** reaching Remove or a game's screenshots took a scroll, and the X scrolled away with the rest.
+
+### D-270 · Now playing's Queue and Lyrics always the full height
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for it)
+- **Decision:** The box beside the player is the page's full height in every state: an empty queue, a few songs, a full one, Lyrics, no lyrics. Only its list scrolls. In a window too short for it all, it's 420 px.
+- **Why:** it grew and shrank as songs came and went and between its tabs, moving the eye each time.
+
+### D-269 · Game screenshots into Pictures by themselves, an album per game, and on the game's page
+- **Date:** 2026-12-09 · **Approved by:** project owner (chose this from the ideas offered; chose, of the options offered, automatic and kept in place, with a switch in Arcade › Configuration › Folders & covers to turn it off)
+- **Decision:**
+  - **What comes in:** the screenshots Steam keeps (`userdata/<account>/760/remote/<app id>/screenshots`, for its games in Arcade), the Xbox Game Bar's (Videos › Captures, Windows), and those of the emulators whose screenshot folder is known: Dolphin (`ScreenShots`, a folder per game's ID), RetroArch (`screenshot_directory`), DuckStation (`screenshots`), PCSX2 (`snaps`) and PPSSPP (`PSP/SCREENSHOT`). Pictures only (PNG, JPEG, BMP, WebP); the Game Bar's clips stay out.
+  - **When:** each time Arcade looks for games (Look for games, Refresh, a store's games changing), after the scan and away from it, so the scan doesn't wait; Pictures and the games' pages update when they're in. On by default; **Game screenshots in Pictures** in Arcade › Configuration › Folders & covers turns it off.
+  - **Kept where they are:** each is added as Add files with Keep in place does (D-009), into Pictures, in the album Screenshots › the game's name (made when missing, D-033). One already in the library (the same file) isn't added twice. Each one seen is remembered (migration 40), so one taken off Digitify isn't added again.
+  - **Its game:** Steam's by the app id; the others by what they were saved under: the folder (Dolphin's game ID), else the name without its date, time or number ("Halo Infinite 2024-01-05 14-22-10", "Fortnite 12_19_2025 11_00_37 PM (1)", RetroArch's "Zelda-240105-142210", PPSSPP's "ULUS10041_00000"), matched to a game's ID, its name or its file's name, else to the start of the screenshot's name. A screenshot of no game in Arcade goes to an album with the name it was saved under.
+  - **On the game's page:** a game's page in Arcade (D-199) shows its screenshots in a row under its details, newest first; one opens in the image viewer.
+- **Why:** screenshots of games pile up in folders nobody opens; in Pictures they're with the rest of the photos, by game, and a game's page shows what was played.
+- **Replaced by D-274** before release: game media, with Medal and clips, in a collection per game.
+
+### D-268 · Duplicates: the same file, the same picture, the same song, to keep one
+- **Date:** 2026-12-09 · **Approved by:** project owner (chose this from the ideas offered; chose, of the options offered, identical and similar, and that the ones let go leave Digitify with their files kept)
+- **Decision:**
+  - **Where:** Library check (Settings › Library › Check the library, D-057). Its Duplicates, which listed items with the same file content, now groups three kinds: **Same file** (the same content, any category), **Same picture** (the same picture at another size or in another format, by how it looks) and **Same song** (two files of one song: the same title and artist, their lengths within two seconds).
+  - **How pictures are compared:** each picture's thumbnail as a 64-bit difference hash (a 9×8 grey copy, each spot brighter or not than the next), its shape (width ÷ height, within 6 %) and its average color (each of red, green and blue within 20): pictures within 6 bits look the same. The color keeps two flat pictures of different colors apart, which have the same hash. Remembered for the session. Over 40,000 pictures, only identical ones are looked for.
+  - **Only items of one file** are compared, so letting one go never takes others with it (a comic's pages, a series' episodes).
+  - **Keeping one:** each group lists its items with their cover, category, size (pixels, length, artist), file size, path, and whether it's a copy in the library's folder or missing; the one suggested to keep is a file that's there, with the most pixels, then the largest. **Keep the one chosen, remove N others** takes the others off Digitify as Remove does (D-246's History records them): their files stay where they are; a copy Digitify made in its own folder goes to the Recycle Bin.
+- **Why:** the same photo saved twice, a smaller copy of it, or a song in two formats took room and showed twice; Library check only found byte-for-byte copies, and choosing which to keep meant opening each one.
+
+### D-267 · Lyrics in Now playing, from a .lrc beside the song or its tags, following the song
+- **Date:** 2026-12-09 · **Approved by:** project owner (chose this from the ideas offered)
+- **Decision:**
+  - **Queue or Lyrics:** Now playing's panel beside the player (D-260) has two tabs, Queue and Lyrics.
+  - **Where they come from:** a `.lrc` file beside the song with its name (any case: Breeze.mp3 and Breeze.lrc), else the song's own tags (lyrics, or unsynced lyrics). Read only (D-009), nothing looked up online.
+  - **Timed lyrics** (LRC's `[mm:ss.xx]`, several on a line repeating it, `[offset:]` applied, word times dropped): the line being sung lit and kept in the middle, the ones sung dimmed; a click on a line plays from there. **Plain lyrics** show as text. With none, the tab says how to add them.
+- **Why:** songs' words, where the song plays, from files people already have.
+
+### D-266 · Crossfade between songs (Settings › Sound)
+- **Date:** 2026-12-09 · **Approved by:** project owner (chose this from the ideas offered; chose, of the options offered, a real crossfade, the two songs sounding together)
+- **Decision:**
+  - **The setting:** Settings › Sound › Playback › **Crossfade**: Off (as before), or 2, 3, 4, 5, 6, 8, 10 or 12 seconds. Songs already follow each other without a gap (D-020).
+  - **How:** with that many seconds of a song left, the queue's player (D-020) goes on to the next song at once, rising from silence, while a second, short-lived mpv plays the rest of the ending song from where it was, falling silent, at the same volume and mute. Both by equal-power curves (the ending song by cos, the next by sin), so the two together keep the level. The queue, the controls and the media keys stay with the queue's player throughout.
+  - **The fades** use mpv's `volume-gain`, apart from the volume Digitify shows and remembers (D-185), so the volume slider doesn't move and a change to it mid-fade still applies. An mpv without it (older than 0.38) starts the next song at full volume while the ending one still falls.
+  - **Not faded:** a song on repeat, the queue's last song without Repeat, a song shorter than twice the crossfade plus two seconds, a paused one; a skip, a pause, a seek or Stop during a crossfade ends it at once (the ending song stops, the next at full volume). A crossfade isn't started twice for one switch.
+- **Why:** the end of one song and the start of the next blended, as music players do, rather than one stopping and the next starting.
+
+### D-265 · A Sound settings button on Now playing
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for it)
+- **Decision:** Now playing's controls, after the sleep timer (D-061), have a gear button, **Sound settings**, that opens Settings › Sound, where the crossfade (D-266) and Now playing's own setting (D-258) are.
+- **Why:** the player's settings one click from the player.
+
+### D-264 · Pictures pasted, or dragged from a web page, into Pictures; the original fetched from its address
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for Paste with several at once; chose, of the options offered, to fetch the original so a GIF stays animated, Ctrl+V in Pictures, and dragging from the browser)
+- **Decision:**
+  - **Paste pictures:** a pictures category's Add (D-125) has **Paste pictures…**: a window where each Ctrl+V adds what was copied to a list (tiles with GIF tags, where it came from, and a button to take one out), as many times as you like; **Add** copies them into the category, as Add files does with Copy into the library (D-125), and they show in Downloads & Imports. A browser's Copy image (a still copy and the picture's address in its HTML) is one picture; files copied in File Explorer are each one, by their own names; a copied address of a picture is that picture; text is told apart ("That wasn't a picture").
+  - **The original, fetched:** a browser puts only a still copy on the clipboard (a GIF's first frame). So when the copy came with a web address, Digitify fetches the original from it, once, when Add is pressed (D-028's agent: timeouts, a size cap of 100 MB), and keeps it if it really is a picture (by its first bytes: GIF, PNG, JPEG, WebP, BMP, TIFF): a GIF stays animated, a photo keeps its full size. Offline, or when the address gives no picture, the copy from the clipboard is kept. Only `http(s)` addresses are fetched. Named after the address's file, else the copied file's, else "Pasted picture" and the time; each is written to a folder of its own in the cache (cleared after a day) and imported from there.
+  - **Ctrl+V in Pictures:** with a pictures category open, Ctrl+V opens Paste pictures with what was copied, without going through Add. A paste into a field (the search) or while a window is open is left alone; in other categories it does nothing.
+  - **Dragged from a web page:** a picture dragged from a browser onto a pictures category opens Paste pictures with it (or joins the list when it's open), fetched from its address as a pasted one. On Windows the webview's drop target (wry's) takes only files, so it's wrapped: a drag carrying files still goes to it unchanged (D-228); a page's picture (HTML with its `<img>`, a dragged file's contents, or a link to a picture) is read by the wrapper, taken only while a pictures category is open (`pictures_drop_ready`), and handed to the page. On Linux a browser gives a dragged picture as its address, which the drop event already carries; dropped on Pictures it's taken the same way, elsewhere it's refused with a note.
+- **Why:** pictures found on the web came in only by saving them to a file first; a pasted GIF that stopped moving would not be the GIF that was copied.
+
+### D-263 · The title bar's player as cover, shuffle, previous, play, next, repeat, mute and volume, with no Stop; Play on an empty Now playing shuffles the library; an empty category's Add is the header's
+- **Date:** 2026-12-09 · **Approved by:** project owner (asked for each)
+- **Decision:**
+  - **The bar's player:** in order, the cover with the song and its artists (a click opens Now playing, D-078), Shuffle (new; lit while on, as Now playing's), Previous, Play or Pause, Next, Repeat, Mute and the volume with its %. The held Stop and clear (D-257) leaves the bar; Now playing's queue keeps its Stop and clear. One button in and one out, so the player stays one size (D-262): 660 px in a wide window.
+  - **Play on an empty Now playing:** with nothing in the queue ("Pick something to play"), Play is no longer greyed out while the library has songs: it plays every song of the library from a random one, the queue shuffled (Shuffle on, so turning it off puts the library's order back). With no songs in the library it stays greyed out.
+  - **An empty category's Add:** "No … in your library yet." offers the header's own Add button and menu (D-232: files, a folder, from images, a link and the rest, as the category allows) rather than Add a folder and Add files of its own, so there is one button to learn. The empty "Nothing here yet." of a view without a category gets the same Add, with every category's choices.
+- **Why:** the owner's order for the player, with shuffle at hand and nothing to clear the queue by mistake beside Next; Play that does something from an empty page; one Add everywhere, so nobody wonders which to press.
+
 ### D-262 · Menu music from the library named as the library names it; the title bar's player one size whatever plays
 - **Date:** 2026-12-08 · **Approved by:** project owner (asked for both)
 - **Decision:**
@@ -150,7 +642,7 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - **Long names in the queue:** in Now playing's queue a song's name too long for its row slides to show the rest (D-150's way): the one playing always, the others while pointed at, ending in "…" until then.
   - **Not changed:** the background preview's fade missing a strip at its bottom didn't happen in the throwaway library (a bright picture, 100 %, 125 % and 150 % scaling, zoomed or not: the fade covers the whole frame); it waits for a picture of when it happens.
 
-### D-257 · Stop and clear on a button of its own, held; covers sharp at every size and under the pointer; Arcade's covers in place from the start
+### D-257 · Stop and clear on a button of its own, held (the bar's Stop removed in D-263); covers sharp at every size and under the pointer; Arcade's covers in place from the start
 - **Date:** 2026-12-08 · **Approved by:** project owner (asked for each: the hold on a button of its own, so a stray click never clears the queue)
 - **Decision:**
   - **Stop, held:** the title bar's player (D-256) has a Stop button (a square) after Next: order is the cover and song, previous, play or pause, next, stop, repeat, mute and the volume. Only holding it for 1.1 s, with the mouse or with Enter or Space, stops the music and clears the queue; a red ring fills around the button itself as it's held, as around the X (D-085), and letting go sooner does nothing. The capsule no longer has a hold: a click anywhere on it that isn't a control opens Now playing.

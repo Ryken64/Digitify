@@ -26,6 +26,14 @@ use crate::db::now;
 /// dialogs offer the same (`PICTURE_FILES` in the UI).
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
+/// Whether a file's name (or an archive entry's) ends in a picture's extension (D-310: one for all).
+pub(crate) fn is_image(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+}
+
 const SAMPLE: u64 = 64 * 1024;
 
 /// Fast content fingerprint for duplicate detection: BLAKE3 over the size plus 64 KB samples from
@@ -182,6 +190,7 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 
 /// Opens File Explorer with `path` selected (on Linux, the file manager on its folder).
 pub fn reveal(path: &Path) -> AppResult<()> {
+    let path = &PathBuf::from(native(&path.to_string_lossy()));
     if !path.exists() {
         return Err(AppError::msg(format!("{} no longer exists", path.display())));
     }
@@ -199,6 +208,72 @@ pub fn reveal(path: &Path) -> AppResult<()> {
             .spawn()
             .map(|_| ())
             .map_err(|e| AppError::msg(format!("could not open the file manager: {e}")))
+    }
+}
+
+/// A path as this system writes it (D-280): on Windows `/` turned to `\\` (Dolphin and others keep
+/// their folders with `/`), and on both no separator at its end but a drive's or the root's own
+/// (`C:\\`, `/`). File Explorer opened Documents for a folder ending in `\\` or written with `/`.
+pub fn native(path: &str) -> String {
+    let path = path.trim();
+    #[cfg(windows)]
+    let mut text = path.replace('/', "\\");
+    #[cfg(not(windows))]
+    let mut text = path.to_string();
+    let separator = std::path::MAIN_SEPARATOR;
+    let root = |t: &str| t.len() <= 1 || (cfg!(windows) && ((t.len() <= 3 && t.as_bytes().get(1) == Some(&b':')) || t == "\\\\"));
+    while text.ends_with(separator) && !root(&text) {
+        text.pop();
+    }
+    text
+}
+
+/// Opens a folder itself in File Explorer (on Linux, the file manager), as a folder's icon in
+/// Configuration does (D-276). Only a folder that's there.
+#[tauri::command]
+pub fn folder_open(path: String) -> AppResult<()> {
+    let shown = native(&path);
+    let path = PathBuf::from(&shown);
+    if !path.is_dir() {
+        return Err(AppError::msg(format!("{shown} isn't there")));
+    }
+    // As written, quoted only with a space in it: File Explorer reads its line its own way, and
+    // opens Documents for a path it can't read (D-280).
+    #[cfg(windows)]
+    return Command::new("explorer")
+        .raw_arg(if shown.contains(' ') { format!("\"{shown}\"") } else { shown.clone() })
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| AppError::msg(format!("could not open File Explorer: {e}")));
+    #[cfg(not(windows))]
+    crate::tools::host_command("xdg-open")
+        .arg(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| AppError::msg(format!("could not open the file manager: {e}")))
+}
+
+#[cfg(test)]
+mod native_tests {
+    #[test]
+    #[cfg(windows)]
+    fn paths_as_windows_writes_them() {
+        use super::native;
+        assert_eq!(native("C:\\Users\\me\\Videos\\Clips\\Medal Clips\\"), "C:\\Users\\me\\Videos\\Clips\\Medal Clips");
+        assert_eq!(native("D:/External Games/Dolphin (ROMs)/Gamecube/ROMs"), "D:\\External Games\\Dolphin (ROMs)\\Gamecube\\ROMs");
+        assert_eq!(native("D:/Games//"), "D:\\Games");
+        assert_eq!(native("C:\\"), "C:\\");
+        assert_eq!(native("C:/"), "C:\\");
+        assert_eq!(native(" E:\\Ñandú & Co\\ "), "E:\\Ñandú & Co");
+        assert_eq!(native("\\\\server\\share\\"), "\\\\server\\share");
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn paths_as_linux_writes_them() {
+        use super::native;
+        assert_eq!(native("/home/me/Games/"), "/home/me/Games");
+        assert_eq!(native("/"), "/");
     }
 }
 

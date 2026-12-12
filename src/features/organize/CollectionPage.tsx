@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { ArrowLeft, FolderOpen, ListPlus, Pencil, Trash } from "lucide-react";
+import { ArrowLeft, FolderOpen, Gamepad2, ListPlus, Pencil, Trash } from "lucide-react";
 import { api, type Category } from "../../lib/api";
 import { libraryChanged, useCategories, useCollections } from "../../lib/queries";
 import { PickerDialog } from "../../components/PickerDialog";
@@ -67,15 +67,24 @@ export function CollectionBar({ category, id }: { category: Category; id: number
         <ArrowLeft size={15} /> All collections
       </button>
       <strong className="track-lead">{info?.name ?? " "}</strong>
-      <button type="button" className="btn btn-sm" disabled={!info} onClick={() => actions.open("add")}>
-        <ListPlus size={15} /> Add media
-      </button>
-      <button type="button" className="btn btn-sm" disabled={!info} onClick={() => actions.open("rename")}>
-        <Pencil size={14} /> Rename
-      </button>
-      <button type="button" className="btn btn-sm btn-ghost" disabled={!info} onClick={() => actions.open("delete")}>
-        <Trash size={14} /> Delete
-      </button>
+      {info?.game != null ? (
+        // A game's own (D-274): Digitify keeps it; its clips and screenshots change from the game.
+        <button type="button" className="btn btn-sm" title="Its clips and screenshots are kept from the game's details in Arcade" onClick={() => void navigate({ to: "/arcade", search: { game: info.game! } })}>
+          <Gamepad2 size={15} /> Open in Arcade
+        </button>
+      ) : (
+        <>
+          <button type="button" className="btn btn-sm" disabled={!info} onClick={() => actions.open("add")}>
+            <ListPlus size={15} /> Add media
+          </button>
+          <button type="button" className="btn btn-sm" disabled={!info} onClick={() => actions.open("rename")}>
+            <Pencil size={14} /> Rename
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" disabled={!info} onClick={() => actions.open("delete")}>
+            <Trash size={14} /> Delete
+          </button>
+        </>
+      )}
       <span className="hint">{info ? `${count.toLocaleString()} ${count === 1 ? "item" : "items"}` : ""}</span>
       {actions.dialogs}
     </div>
@@ -85,7 +94,7 @@ export function CollectionBar({ category, id }: { category: Category; id: number
 /**
  * A collection's ⋯ on its card (D-185), as a playlist's: open it, Add media, Rename and Delete.
  */
-export function CollectionQuick({ category: key, id, name, selectId }: { category: string; id: number; name: string; selectId?: number }) {
+export function CollectionQuick({ category: key, id, name, selectId, game }: { category: string; id: number; name: string; selectId?: number; game?: number | null }) {
   const navigate = useNavigate();
   const category = useCategories().data?.find((c) => c.key === key);
   const actions = useCollectionActions(category, id, name);
@@ -95,6 +104,13 @@ export function CollectionQuick({ category: key, id, name, selectId }: { categor
       <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/library/$scope", params: { scope: key }, search: { tab: "collections", collection: id } })}>
         <FolderOpen size={16} /> Open
       </DropdownMenu.Item>
+      {game != null ? (
+        // A game's own (D-274): Digitify keeps it as the game's clips and screenshots come and go.
+        <DropdownMenu.Item className="menu-item" onSelect={() => void navigate({ to: "/arcade", search: { game } })}>
+          <Gamepad2 size={16} /> Open in Arcade
+        </DropdownMenu.Item>
+      ) : (
+        <>
       <DropdownMenu.Item className="menu-item" onSelect={() => actions.open("add")}>
         <ListPlus size={16} /> Add media…
       </DropdownMenu.Item>
@@ -105,6 +121,8 @@ export function CollectionQuick({ category: key, id, name, selectId }: { categor
       <DropdownMenu.Item className="menu-item danger" onSelect={() => actions.open("delete")}>
         <Trash size={16} /> Delete…
       </DropdownMenu.Item>
+        </>
+      )}
     </QuickMenu>
   );
 }

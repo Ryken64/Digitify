@@ -7,6 +7,7 @@ import { BadgeCheck, Info, Tag, ChevronDown, Clock, FolderOpen, Heart, ImagePlus
 import { api, errorText, type ArcadeEmulator, type ArcadeGame } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { useGameCover } from "./GameCoverMenu";
+import { GamePanelMedia } from "./GameMedia";
 import { CollectionMenu } from "./Collections";
 import { chooseGameIcon } from "./GameMenu";
 import { GameIcon, ICONS_KEY } from "./GameList";
@@ -157,6 +158,8 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
         <button type="button" className="round-btn arcade-panel-close" aria-label="Close" onClick={onClose}>
           <X size={17} />
         </button>
+        {/* Only this part scrolls, when a short window can't hold it all; the X stays (D-271). */}
+        <div className="arcade-panel-scroll">
         {/* Its cover, its name and Play over its own cover, blurred (D-199). */}
         <div className="arcade-panel-hero">
           <div className="arcade-panel-backdrop" aria-hidden>
@@ -280,6 +283,8 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
               </dd>
             </div>
           </dl>
+          {/* Its clips and screenshots (D-274). */}
+          <GamePanelMedia game={game} onClose={onClose} />
           <div className="arcade-panel-actions">
             {/* One menu for its cover (D-121): covers found to choose from, a picture of yours, or its own back. */}
             <DropdownMenu.Root>
@@ -336,6 +341,7 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
             </button>
           </div>
           {(error ?? cover.error) && <p className="notice danger">{error ?? cover.error}</p>}
+        </div>
         </div>
       </section>
     </div>,

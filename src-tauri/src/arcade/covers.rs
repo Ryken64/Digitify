@@ -271,7 +271,35 @@ pub fn arcade_launchbox_status(app: AppHandle) -> Option<artsources::LaunchBoxSt
 #[tauri::command]
 pub async fn arcade_launchbox_download(app: AppHandle) -> AppResult<artsources::LaunchBoxStatus> {
     let cache = art_cache(&app).ok_or_else(|| AppError::msg("Digitify's settings folder isn't available."))?;
-    crate::library::blocking(move || artsources::download(&cache)).await
+    // Shown in Downloads & imports while it comes in (D-272).
+    const TASK: &str = "launchbox";
+    const TITLE: &str = "LaunchBox Games Database";
+    crate::transfers::task(&app, TASK, TITLE, "Starting", None);
+    let shown = app.clone();
+    let result = crate::library::blocking(move || {
+        let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        artsources::download(&cache, |progress| match progress {
+            artsources::Progress::Downloading(read, total) => {
+                if last.elapsed() >= std::time::Duration::from_millis(250) {
+                    last = std::time::Instant::now();
+                    let detail = match total {
+                        Some(total) => format!("Downloading · {} of {} MB", read / 1_000_000, total / 1_000_000),
+                        None => format!("Downloading · {} MB", read / 1_000_000),
+                    };
+                    crate::transfers::task(&shown, TASK, TITLE, &detail, total.map(|t| read as f64 / t.max(1) as f64));
+                }
+            }
+            artsources::Progress::Indexing => crate::transfers::task(&shown, TASK, TITLE, "Indexing its games", None),
+        })
+    })
+    .await;
+    crate::transfers::task_done(&app, TASK);
+    // In History too (D-277).
+    match &result {
+        Ok(status) => crate::history::record_tool(&app, "arcade", TITLE, Some(&format!("{} games indexed", status.games)), None),
+        Err(error) => crate::history::record_tool(&app, "arcade", TITLE, None, Some(&error.to_string())),
+    }
+    result
 }
 
 /// Removes LaunchBox's index from this computer (D-131).

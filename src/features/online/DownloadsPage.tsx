@@ -11,6 +11,7 @@ import {
   Clapperboard,
   Cloud,
   Download,
+  DatabaseBackup,
   Eye,
   Folder,
   FolderInput,
@@ -19,11 +20,12 @@ import {
   HardDrive,
   LibraryBig,
   LoaderCircle,
+  Maximize2,
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
-  Settings,
   Trash2,
   TriangleAlert,
   Usb,
@@ -38,6 +40,9 @@ import { rate, refreshSpeed, SPEED_WINDOW, useDisks, useIncoming, useSpeed, type
 import { BackButton } from "../../components/BackButton";
 import { AddMenu } from "../../components/AddMenu";
 import { addProgramGame } from "../arcade/shared";
+import { OpenFolderButton } from "../arcade/SetupParts";
+import { Dialog, Switch } from "../../components/common";
+import { watchFolder } from "./WatchFolder";
 import { JobIcon, jobText } from "./ImportUrl";
 
 /**
@@ -98,6 +103,13 @@ export function DownloadsPage() {
             </button>
           )}
           <SpeedLimit />
+          {/* Settings' backups, and updates, from here (D-272). */}
+          <button type="button" className="btn" title="Settings › Library › Backups and maintenance" onClick={() => void navigate({ to: "/settings", search: { tab: "library", section: "backups" } })}>
+            <DatabaseBackup size={16} aria-hidden /> Backups
+          </button>
+          <button type="button" className="btn" title="Settings › About" onClick={() => void navigate({ to: "/settings", search: { tab: "about" } })}>
+            <RefreshCw size={16} aria-hidden /> Check for updates
+          </button>
           <AddMenu
             align="end"
             onAddGame={() =>
@@ -399,6 +411,21 @@ function NowPanel({ paused, onAct }: { paused: boolean; onAct: (run: () => Promi
               </button>
             </li>
           ))}
+          {incoming.tasks.map((task) => (
+            <li key={`task-${task.id}`} className="downloads-job working">
+              <span className="downloads-job-art files" aria-hidden>
+                <Gamepad2 size={20} />
+              </span>
+              <span className="downloads-job-text">
+                <strong>{task.title}</strong>
+                <small>{task.detail}</small>
+                {task.fraction != null && <Progress fraction={task.fraction} />}
+              </span>
+              <span className="downloads-job-state">
+                <LoaderCircle size={15} className="spin" aria-hidden />
+              </span>
+            </li>
+          ))}
           {[...working, ...waiting].map((job) => (
             <JobRow key={job.id} job={job} paused={paused} onCancel={() => onAct(() => api.onlineCancel(job.id))} />
           ))}
@@ -443,59 +470,133 @@ function JobRow({ job, paused, onCancel }: { job: OnlineJob; paused: boolean; on
 // ---------------------------------------------------------------------------------------------
 // Watched folders
 
-/** The watched folders (D-060), as they are now: connected or not, and Look now. */
+/**
+ * The watched folders (D-060), managed here since D-285 (no longer in Settings): each with its
+ * category, how many of its files are in, when it was last looked at, whether it's watched or
+ * paused and connected; watch another, Look now, or stop watching one (what came from it stays).
+ */
 function WatchedPanel() {
+  const queryClient = useQueryClient();
   const folders = useQuery({ queryKey: ["watched"], queryFn: api.watchedList, refetchInterval: 30_000 });
   const categories = useCategories();
   const [note, setNote] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
+  // The list larger, in a window of its own (D-308).
+  const [larger, setLarger] = useState(false);
   const list = folders.data ?? [];
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["watched"] });
+  const act = async (action: () => Promise<unknown>, done?: string) => {
+    try {
+      await action();
+      if (done) setNote(done);
+    } catch (reason) {
+      setNote(errorText(reason));
+    } finally {
+      refresh();
+    }
+  };
   const look = async () => {
     setLooking(true);
     try {
       const n = await api.watchedLookNow();
-      setNote(n === 0 ? "Nothing new in the watched folders." : `Importing ${plural(n, "new file")}…`);
-      void folders.refetch();
+      setNote(n === 0 ? "Nothing new in the Library watched folders." : `Importing ${plural(n, "new file")}…`);
     } catch (reason) {
       setNote(errorText(reason));
     } finally {
       setLooking(false);
+      refresh();
     }
   };
+  const watchInto = (key: string) => {
+    const name = categories.data?.find((c) => c.key === key)?.name ?? key;
+    void act(async () => {
+      const path = await watchFolder(key, `Choose a folder to watch for ${name}`);
+      if (path) setNote(`Watching ${path}: what it holds that fits ${name} is coming in, and so will each new file.`);
+    });
+  };
+  const categoryName = (key: string) => categories.data?.find((c) => c.key === key)?.name ?? key;
+  // The list, in the panel and larger in its own window (D-308).
+  const folderList = (inLarger: boolean) => (
+    <>
+        {list.length === 0 ? (
+          <p className="muted">{folders.isPending ? "Loading…" : "No folder is watched yet."}</p>
+        ) : (
+          <ul className={`downloads-folders downloads-scroll${inLarger ? " larger" : ""}`}>
+            {list.map((folder) => {
+              const state = folder.missing ? "Not connected" : folder.enabled ? "Watching" : "Paused";
+              return (
+                <li key={folder.id} className={folder.missing ? "missing" : folder.enabled ? undefined : "paused"}>
+                  <OpenFolderButton path={folder.path} missing={folder.missing} />
+                  <span className="downloads-folder-text">
+                    <span className="downloads-folder-path" title={folder.path}>
+                      {folder.path}
+                    </span>
+                    <small className="muted">
+                      {plural(folder.files, "file")} from it in {categoryName(folder.category)}
+                      {folder.lookedAt ? ` · looked at ${when(folder.lookedAt)}` : " · not looked at yet"}
+                    </small>
+                  </span>
+                  {/* Its category stays (D-307): for another, the folder is watched again with Watch a folder. */}
+                  <span className="downloads-folder-category" title={`Its new files go to ${categoryName(folder.category)}. To watch this folder for another category too, add it again with Watch a folder.`}>
+                    {categoryName(folder.category)}
+                  </span>
+                  <span className={`downloads-folder-state${folder.missing || !folder.enabled ? " off" : ""}`}>
+                    <i aria-hidden /> {state}
+                  </span>
+                  <Switch checked={folder.enabled} label={folder.enabled ? `Pause watching ${folder.path}` : `Watch ${folder.path} again`} onChange={(on) => void act(() => api.watchedSetEnabled(folder.id, on))} />
+                  <button type="button" className="icon-btn" aria-label={`Stop watching ${folder.path}`} title="Stop watching (what came from it stays)" onClick={() => void act(() => api.watchedRemove(folder.id), "No longer watched; what came from it stays.")}>
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </>
+  );
   return (
-    <section className="panel downloads-watched" aria-label="Watched folders">
+    <section className="panel downloads-watched" aria-label="Library watched folders">
       <header className="downloads-panel-head">
-        <h2>Watched folders</h2>
+        <h2>
+          Library watched folders{list.length > 0 && <span className="count">{list.length}</span>}
+        </h2>
         <span className="downloads-panel-actions">
-          {list.length > 0 && (
+          {list.some((f) => f.enabled) && (
             <button type="button" className="btn btn-ghost" disabled={looking} onClick={() => void look()}>
-              {looking ? <LoaderCircle size={15} className="spin" aria-hidden /> : <Eye size={15} aria-hidden />} Look now
+              {looking ? <LoaderCircle size={15} className="spin" aria-hidden /> : <RefreshCw size={15} aria-hidden />} Look now
             </button>
           )}
-          <Link to="/settings" search={{ tab: "library" }} className="btn btn-ghost">
-            <Settings size={15} aria-hidden /> {list.length ? "Manage" : "Watch a folder"}
-          </Link>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="btn">
+                <Eye size={15} aria-hidden /> Watch a folder <ChevronDown size={14} aria-hidden />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="menu" align="end" sideOffset={6}>
+                {(categories.data ?? [])
+                  .filter((c) => !c.isHidden)
+                  .map((c) => (
+                    <DropdownMenu.Item key={c.key} className="menu-item" onSelect={() => watchInto(c.key)}>
+                      <Folder size={15} aria-hidden /> Into {c.name}…
+                    </DropdownMenu.Item>
+                  ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          <button type="button" className="icon-btn" aria-label="Library watched folders, larger" title="Library watched folders, larger" onClick={() => setLarger(true)}>
+            <Maximize2 size={15} />
+          </button>
         </span>
       </header>
+      <p className="muted downloads-watched-text">
+        A watched folder's new files come in by themselves, left where they are, into its category. Digitify looks every two minutes and waits for a file still being written; Look now tries again what was left out. A folder keeps its category: to watch it for another too, add it again with Watch a folder. A folder can also be watched from a category's Add a folder.
+      </p>
       {note && <p className="downloads-note">{note}</p>}
-      {list.length === 0 ? (
-        <p className="muted">{folders.isPending ? "Loading…" : "No folder is watched. A watched folder's new files come in by themselves, left where they are."}</p>
-      ) : (
-        <ul className="downloads-folders downloads-scroll">
-          {list.map((folder) => (
-            <li key={folder.id} className={folder.missing ? "missing" : undefined}>
-              <Folder size={17} aria-hidden />
-              <span className="downloads-folder-path" title={folder.path}>
-                {folder.path}
-              </span>
-              <span className="downloads-chip quiet">{categories.data?.find((c) => c.key === folder.category)?.name ?? folder.category}</span>
-              <span className={`downloads-folder-state${folder.missing ? " off" : ""}`}>
-                <i aria-hidden /> {folder.missing ? "Not connected" : "Connected"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {folderList(false)}
+      <Dialog open={larger} onOpenChange={setLarger} large title="Library watched folders" description="Every folder watched for the Library, with its category, files and last look.">
+        <div className="downloads-larger">{folderList(true)}</div>
+      </Dialog>
     </section>
   );
 }
@@ -540,6 +641,9 @@ function summary(entry: HistoryEntry): string {
     }
     case "items":
       return [entry.detail, count > 1 ? `${count} items added` : "Added"].filter(Boolean).join(" · ");
+    // A download for Digitify itself (D-277): LaunchBox's database, a newer yt-dlp.
+    case "tool":
+      return entry.state === "failed" ? (entry.error ?? "Failed") : ["Downloaded", entry.detail].filter(Boolean).join(" · ");
     case "removed": {
       const outcome = entry.action === "gone" ? "No longer installed or found" : entry.action === "forgot" ? "Taken off Arcade" : "Removed from Digitify";
       return [entry.detail, outcome].filter(Boolean).join(" · ");
@@ -556,6 +660,7 @@ function StateIcon({ entry }: { entry: HistoryEntry }) {
   if (entry.kind === "removed") return <Trash2 size={16} aria-hidden />;
   switch (entry.state) {
     case "done":
+      if (entry.kind === "tool") return <Download size={16} color="var(--success)" aria-hidden />;
       if (entry.area === "arcade") return <Gamepad2 size={16} color="var(--success)" aria-hidden />;
       if (entry.kind === "film") return <Clapperboard size={16} color="var(--success)" aria-hidden />;
       if (entry.kind === "items") return <LibraryBig size={16} color="var(--success)" aria-hidden />;
@@ -584,7 +689,7 @@ function shown(entry: HistoryEntry, filter: HistoryFilter): boolean {
     case "arcade":
       return entry.area === filter;
     case "downloads":
-      return entry.kind === "link" && entry.action === "download";
+      return (entry.kind === "link" && entry.action === "download") || entry.kind === "tool";
     case "failed":
       return entry.state === "failed" || entry.state === "cancelled";
     default:
@@ -655,6 +760,10 @@ function HistoryRow({ entry, onAct }: { entry: HistoryEntry; onAct: (run: () => 
             <ChevronDown size={16} />
           </button>
         )}
+        {/* One entry off the history (D-313); the library isn't touched. */}
+        <button type="button" className="icon-btn history-remove" aria-label={`Remove ${entry.title} from the history`} title="Remove from the history (your library isn't touched)" onClick={() => onAct(() => api.historyRemove(entry.id))}>
+          <X size={15} />
+        </button>
       </div>
       {group && open && (
         <ul className="history-members">
@@ -683,6 +792,8 @@ function HistoryPanel({ onAct }: { onAct: (run: () => Promise<unknown>) => void 
   const queryClient = useQueryClient();
   const history = useQuery({ queryKey: ["import-history"], queryFn: api.historyList });
   const [filter, setFilter] = useState<HistoryFilter>("");
+  // The history larger, in a window of its own (D-308).
+  const [larger, setLarger] = useState(false);
   useEffect(() => {
     const refresh = () => void queryClient.invalidateQueries({ queryKey: ["import-history"] });
     const stops = [listen("online-queue", refresh), listen("import-progress", refresh), listen("import-history", refresh), listen("arcade-changed", refresh)];
@@ -700,41 +811,54 @@ function HistoryPanel({ onAct }: { onAct: (run: () => Promise<unknown>) => void 
     }
     return out;
   }, [rows, filter]);
+  const historyList = (
+    <>
+        {rows.length > 0 && (
+          <div className="segmented history-filters" role="group" aria-label="Show">
+            {HISTORY_FILTERS.map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {rows.length === 0 ? (
+          <p className="muted">{history.isPending ? "Loading…" : "Nothing yet. What you add to the Library and Arcade shows here."}</p>
+        ) : days.length === 0 ? (
+          <p className="muted">Nothing here.</p>
+        ) : (
+          <ul className="online-jobs imports-history downloads-scroll">
+            {days.map(({ day, entries }) => (
+              <li key={day} className="history-day">
+                <h3 className="eyebrow">{day}</h3>
+                <ul>
+                  {entries.map((entry) => (
+                    <HistoryRow key={entry.id} entry={entry} onAct={onAct} />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+    </>
+  );
   return (
     <section className="panel downloads-history" aria-label="History">
       <header className="downloads-panel-head">
         <h2>History</h2>
-        <button type="button" className="btn btn-ghost" disabled={rows.length === 0} onClick={() => onAct(api.historyClear)} title="Clearing the history doesn't touch your library">
-          Clear history
-        </button>
+        <span className="downloads-panel-actions">
+          <button type="button" className="btn btn-ghost" disabled={rows.length === 0} onClick={() => onAct(api.historyClear)} title="Clearing the history doesn't touch your library">
+            Clear history
+          </button>
+          <button type="button" className="icon-btn" aria-label="History, larger" title="History, larger" onClick={() => setLarger(true)}>
+            <Maximize2 size={15} />
+          </button>
+        </span>
       </header>
-      {rows.length > 0 && (
-        <div className="segmented history-filters" role="group" aria-label="Show">
-          {HISTORY_FILTERS.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {rows.length === 0 ? (
-        <p className="muted">{history.isPending ? "Loading…" : "Nothing yet. What you add to the Library and Arcade shows here."}</p>
-      ) : days.length === 0 ? (
-        <p className="muted">Nothing here.</p>
-      ) : (
-        <ul className="online-jobs imports-history downloads-scroll">
-          {days.map(({ day, entries }) => (
-            <li key={day} className="history-day">
-              <h3 className="eyebrow">{day}</h3>
-              <ul>
-                {entries.map((entry) => (
-                  <HistoryRow key={entry.id} entry={entry} onAct={onAct} />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
+      {historyList}
+      <Dialog open={larger} onOpenChange={setLarger} large title="History" description="Everything added to the Library and Arcade, or taken out, by day.">
+        <div className="downloads-larger downloads-history">{historyList}</div>
+      </Dialog>
     </section>
   );
 }

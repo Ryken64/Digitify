@@ -261,6 +261,7 @@ export function Dialog({
   title,
   description,
   wide,
+  large,
   children,
   footer,
 }: {
@@ -269,6 +270,8 @@ export function Dialog({
   title: string;
   description?: ReactNode;
   wide?: boolean;
+  /** Larger still, near the window's size (D-302): Game media's Linked and Not matched side by side. */
+  large?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -276,7 +279,7 @@ export function Dialog({
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="dialog-overlay" />
-        <RadixDialog.Content className={wide ? "dialog wide" : "dialog"} aria-describedby={undefined}>
+        <RadixDialog.Content className={large ? "dialog wide large" : wide ? "dialog wide" : "dialog"} aria-describedby={undefined}>
           <div className="dialog-header">
             <div>
               <RadixDialog.Title className="dialog-title">{title}</RadixDialog.Title>
@@ -301,5 +304,17 @@ export function Field({ label, children, hint }: { label: string; children: Reac
       {children}
       {hint && <small className="hint">{hint}</small>}
     </label>
+  );
+}
+
+/** A field holding buttons of its own (a list with actions), laid out as Field but not a label,
+ *  whose clicks would go to its first button. */
+export function FieldGroup({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span>{label}</span>
+      {children}
+      {hint && <small className="hint">{hint}</small>}
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import { usePreferences } from "../../lib/preferences";
 import { BpCollectionCard } from "../bigpicture/BpCollectionCard";
 import { coverViewOf } from "../../components/common";
 import { arcadeTag } from "./Collections";
-import { allCollections, belongsTo, defaultCollection, gamesOf, isCompleted, isFavorites, useCollections } from "./Collections";
+import { allCollections, belongsTo, defaultCollection, gamesOf, isCompleted, isFavorites, useArcadeCollections } from "./Collections";
 import { LogoMark } from "./logos";
 import { consoleKey, consoleOf, GameBadge, GameMarks, FILTER_LABELS, GameCover, gameAspect, playTime, useArcade, useArcadeFilters, useLaunch, useShownGames } from "./shared";
 
@@ -20,7 +20,7 @@ import { consoleKey, consoleOf, GameBadge, GameMarks, FILTER_LABELS, GameCover, 
  */
 export function ArcadeScreen({ scope }: { scope?: string }) {
   const { status, games, starting } = useArcade();
-  const collections = useCollections();
+  const collections = useArcadeCollections();
   const inCollections = scope === "collections" || !!scope?.startsWith("collection:");
   const openId = scope?.startsWith("collection:") ? Number(scope.slice("collection:".length)) : null;
   const open = openId != null ? (defaultCollection(openId) ?? collections.data?.find((c) => c.id === openId)) : undefined;

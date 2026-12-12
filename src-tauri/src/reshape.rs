@@ -65,6 +65,26 @@ pub fn after(conn: &Connection, version: i64) -> AppResult<()> {
         )?;
         crate::history::backfill(conn)?;
     }
+    if version == 42 {
+        d277(conn)?;
+        // D-277: History's downloads for Digitify itself.
+        widen_check(
+            conn,
+            "import_history",
+            "CHECK (kind IN ('link', 'files', 'film', 'games', 'items', 'removed'))",
+            "CHECK (kind IN ('link', 'files', 'film', 'games', 'items', 'removed', 'tool'))",
+        )?;
+    }
+    if version == 44 {
+        // D-281: Game media's sources start off; a library that already had games or their media
+        // keeps each source as it was (on, unless switched off).
+        let used: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM arcade_games) OR EXISTS (SELECT 1 FROM game_media)", [], |row| row.get(0))?;
+        if used {
+            for (key, _) in crate::arcade::game_media::SOURCES {
+                conn.execute("INSERT OR IGNORE INTO game_media_sources (key, enabled) VALUES (?1, 1)", [key])?;
+            }
+        }
+    }
     if version == 15 {
         // D-039: category names back and custom field values out of search.
         let items: Vec<i64> = conn.prepare("SELECT id FROM items")?.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
@@ -252,6 +272,26 @@ fn one_item_per_file(conn: &Connection) -> AppResult<()> {
             )?;
         }
         reindex(conn, copy)?;
+    }
+    Ok(())
+}
+
+/// D-277: Videos comes right after Pictures, before Music. Only a library still in the old
+/// default order (Pictures, Music, Videos, Movies & Series, Books) changes; an order the owner
+/// arranged stays as it is. Custom categories keep their places among them.
+fn d277(conn: &Connection) -> AppResult<()> {
+    let order: String = conn.query_row(
+        "SELECT coalesce(group_concat(key, ','), '') FROM (SELECT key FROM categories WHERE is_builtin = 1 ORDER BY sort_order, id)",
+        [],
+        |row| row.get(0),
+    )?;
+    if order == "pictures,music,videos,video,books" {
+        // Music and Videos may share a place (the first one decided by its id), so every place is
+        // spread out first, leaving room between them.
+        conn.execute("UPDATE categories SET sort_order = sort_order * 2", [])?;
+        let music: i64 = conn.query_row("SELECT sort_order FROM categories WHERE key = 'music'", [], |row| row.get(0))?;
+        conn.execute("UPDATE categories SET sort_order = ?1 WHERE key = 'videos'", [music])?;
+        conn.execute("UPDATE categories SET sort_order = ?1 WHERE key = 'music'", [music + 1])?;
     }
     Ok(())
 }
@@ -523,7 +563,24 @@ mod tests {
     fn the_new_category_order() {
         let conn = crate::db::memory();
         let keys: Vec<String> = conn.prepare("SELECT key FROM categories ORDER BY sort_order").unwrap().query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
-        assert_eq!(keys, ["pictures", "music", "videos", "video", "books"], "comics and manga are kinds in Books (D-183)");
+        assert_eq!(keys, ["pictures", "videos", "music", "video", "books"], "comics and manga are kinds in Books (D-183); Videos before Music (D-277)");
+    }
+
+    #[test]
+    fn history_keeps_downloads_for_digitify_itself() {
+        let conn = crate::db::memory();
+        conn.execute("INSERT INTO import_history (kind, area, title, detail, state) VALUES ('tool', 'arcade', 'LaunchBox Games Database', '120 games indexed', 'done')", []).unwrap();
+        assert!(conn.execute("INSERT INTO import_history (kind, title, state) VALUES ('nonsense', 'x', 'done')", []).is_err());
+    }
+
+    #[test]
+    fn an_arranged_category_order_is_kept() {
+        let conn = crate::db::memory();
+        // An owner who put Books first: running the step again changes nothing.
+        conn.execute("UPDATE categories SET sort_order = 0 WHERE key = 'books'", []).unwrap();
+        super::d277(&conn).unwrap();
+        let keys: Vec<String> = conn.prepare("SELECT key FROM categories ORDER BY sort_order").unwrap().query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(keys, ["books", "pictures", "videos", "music", "video"]);
     }
 
     #[test]

@@ -89,7 +89,7 @@ export function CoverMarks({ item }: { item: ItemCard }) {
 export const MediaCard = memo(function MediaCard({ item, width, index, transitionId }: { item: ItemCard; width?: number; index?: number; transitionId?: number }) {
   const band = caseBand(item);
   const subtitle = [item.subtitle, item.year].filter(Boolean).join(" · ");
-  const { selecting, checked, props } = useSelectable(item.id, index);
+  const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   const { shape, aspect } = useCoverShape()(item);
   return (
     <Link to={itemPath(item)} params={{ id: String(item.id) }} className="card" style={width ? { width } : undefined} data-blip {...props}>

@@ -5,6 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Category, type FilmsChoice, type ImportMode, type ImportProgress } from "./api";
 import { useCategories } from "./queries";
+import { PICTURES_DROPPED, droppedAddresses } from "../features/pictures/PastePictures";
 
 /**
  * Files dragged over the window (D-228): they can go only into the Library category open, and only
@@ -121,8 +122,24 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
         (): DropState => ({ state: "refused", category, refused: paths.map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? p) }),
       );
     };
+    // A picture dragged from a browser comes as its web address on Linux (D-264): Pictures takes it.
+    const web = (paths: string[]) => paths.length > 0 && paths.every((path) => /^https?:\/\//i.test(path));
+    let fromBrowser = false;
     const unlisten = getCurrentWebview().onDragDropEvent((event) => {
       const { type } = event.payload;
+      if (type === "enter" && web(event.payload.paths)) {
+        fromBrowser = true;
+        return;
+      }
+      if (fromBrowser) {
+        if (type === "drop" && here.current?.handler === "image") {
+          window.dispatchEvent(new CustomEvent(PICTURES_DROPPED, { detail: droppedAddresses(event.payload.paths) }));
+        } else if (type === "drop") {
+          setDropError("Pictures from a web page can be dropped on Pictures.");
+        }
+        if (type === "drop" || type === "leave") fromBrowser = false;
+        return;
+      }
       if (type === "enter") {
         setDropError(null);
         const paths = event.payload.paths;

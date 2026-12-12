@@ -1348,6 +1348,38 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* Settings › Sound's volumes (D-289): an icon, what it is, then mute, the slider and its percent. */
+.volume-row {
+  justify-content: flex-start;
+  gap: 16px;
+}
+.volume-row .setting-text {
+  flex: 1;
+}
+.volume-row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--accent-text);
+  box-shadow: var(--inset-shadow);
+}
+.volume-row.muted .volume-row-icon {
+  color: var(--muted);
+}
+.volume-row-control input[type="range"] {
+  width: 200px;
+}
+.volume-row-control output {
+  min-width: 52px;
+}
+.volume-row.muted .volume-row-control output {
+  color: var(--muted);
+  font-weight: 700;
+}
 .swatches {
   display: flex;
   align-items: center;
@@ -1622,6 +1654,15 @@
 }
 .bulk-error {
   flex-basis: 100%;
+}
+/* A game's clips and screenshots selected (D-295): where to unlink or move them, said quietly. */
+.bulk-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* ---------------------------------------------------------------- category editor */
@@ -1933,4 +1974,59 @@
   .controller-test-side {
     grid-column: 1 / -1;
   }
+}
+
+/* Lyrics in Edit details (D-292): each song, where its lyrics come from, and its .lrc buttons. */
+.lyrics-editor {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lyrics-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 7px 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.lyrics-editor-row > svg {
+  flex: 0 0 auto;
+  color: var(--accent-bright);
+}
+.lyrics-editor-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lyrics-editor-text strong,
+.lyrics-editor-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyrics-editor-text strong {
+  font-weight: 800;
+}
+.lyrics-editor-doubt {
+  margin-top: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lyrics-editor-doubt-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.lyrics-editor + .dialog-error,
+.lyrics-editor li > .dialog-error {
+  margin-top: 6px;
 }

@@ -31,7 +31,8 @@
   gap: 3px;
   background: var(--raised);
 }
-.collection-art:has(.cover-mosaic)::after {
+.collection-art:has(.cover-mosaic)::after,
+.collection-art:has(.game-collection-cover)::after {
   display: none;
 }
 .collection-empty {
@@ -85,7 +86,7 @@
   width: 10px;
   height: 10px;
 }
-.list-row .thumb .collection-art:not(:has(.cover-mosaic)) .collection-badge {
+.list-row .thumb .collection-art:not(:has(.cover-mosaic, .game-collection-cover)) .collection-badge {
   display: none;
 }
 .list-row .thumb .collection-empty svg {

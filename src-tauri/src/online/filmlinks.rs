@@ -25,7 +25,7 @@ use url::Url;
 use crate::error::{AppError, AppResult};
 use crate::library::{blocking, category_id, reindex, sort_key};
 use crate::db::now;
-use crate::tools::percent_decode;
+use crate::tools::{base64, percent_decode};
 use crate::{artwork, AppState, Library};
 
 /// The most a page is read (a series page with hundreds of episodes stays well under it).
@@ -642,23 +642,6 @@ pub struct FilmLink {
     pub episodes: Vec<LinkEpisode>,
     /// The item it already is in the library.
     pub existing: Option<i64>,
-}
-
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-fn base64(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
-        for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
-            if i <= chunk.len() {
-                out.push(ALPHABET[((n >> shift) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
 }
 
 /// A picture from the server or the service, up to 10 MB.

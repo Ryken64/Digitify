@@ -107,8 +107,11 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings",
-    // `tab`: one of Settings' tabs (D-121); General without it.
-    validateSearch: (search: Record<string, unknown>): { tab?: string } => (typeof search.tab === "string" ? { tab: search.tab } : {}),
+    // `tab`: one of Settings' tabs (D-121); General without it. `section`: a part of it to scroll to (D-272).
+    validateSearch: (search: Record<string, unknown>): { tab?: string; section?: string } => ({
+      ...(typeof search.tab === "string" ? { tab: search.tab } : {}),
+      ...(typeof search.section === "string" ? { section: search.section } : {}),
+    }),
     component: SettingsPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/now-playing", component: NowPlayingPage }),

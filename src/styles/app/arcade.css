@@ -366,36 +366,6 @@
   box-shadow: var(--raise-sm);
   animation: fade-in 200ms var(--ease);
 }
-.arcade-emulator-path {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 700;
-  font-size: 12.5px;
-}
-.arcade-emulator-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-}
-.arcade-setup-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-}
-.arcade-setup-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-.arcade-setup-block h3 {
-  font-size: 15px;
-  font-weight: 900;
-}
-.arcade-setup-block .muted {
-  font-size: 13px;
-}
 .arcade-folders {
   display: flex;
   flex-direction: column;
@@ -432,18 +402,6 @@
 .arcade-folders li .icon-btn {
   margin-left: auto;
 }
-.arcade-switch-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-weight: 700;
-}
-.arcade-switch-row small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-weight: 600;
-}
 /* A game's details (D-199): a window in the middle, as a game's page in Epic Games' library: its
    cover, name and Play over its own cover blurred, and what's known of it under them. */
 .arcade-panel-scrim {
@@ -457,13 +415,15 @@
   backdrop-filter: blur(3px);
   animation: fade-in 160ms var(--ease);
 }
+/* Wide enough that it all shows at once (D-271); in a short window only its inside scrolls, under
+   the X, which stays. */
 .arcade-panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(980px, 100%);
+  width: min(1180px, 100%);
   max-height: 100%;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--panel);
@@ -481,7 +441,14 @@
   position: absolute;
   top: 14px;
   right: 14px;
-  z-index: 2;
+  z-index: 3;
+}
+.arcade-panel-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 .arcade-panel-hero {
   position: relative;
@@ -489,7 +456,7 @@
   display: flex;
   align-items: flex-end;
   gap: 28px;
-  padding: 30px 32px 26px;
+  padding: 24px 32px 20px;
   overflow: hidden;
   isolation: isolate;
   color: #ffffff;
@@ -517,10 +484,10 @@
   z-index: -1;
   background: linear-gradient(180deg, rgba(8, 10, 14, 0.12) 0%, rgba(8, 10, 14, 0.5) 65%, rgba(8, 10, 14, 0.72) 100%);
 }
-/* The cover whole (D-156), never taller than 320 px: narrower rather than cut. */
+/* The cover whole (D-156), never taller than 250 px: narrower rather than cut. */
 .arcade-panel-art {
   flex: none;
-  width: min(230px, calc(320px * var(--aspect, 0.667)));
+  width: min(220px, calc(250px * var(--aspect, 0.667)));
   overflow: hidden;
   border-radius: 14px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
@@ -556,8 +523,8 @@
 .arcade-panel-body {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 22px 32px 26px;
+  gap: 16px;
+  padding: 18px 32px 20px;
 }
 /* A note under Play (Minecraft: Java Edition, D-155). */
 .arcade-panel-note {
@@ -587,14 +554,23 @@
   height: 48px;
   font-size: 17px;
 }
+/* The short facts in a row; the review and the keywords side by side under them. */
 .arcade-panel-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 16px 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 28px;
   margin: 0;
 }
 .arcade-panel-facts > .wide {
-  grid-column: 1 / -1;
+  grid-column: span 2;
+}
+.arcade-panel-facts .review-note {
+  min-height: 56px;
+}
+@media (max-width: 900px) {
+  .arcade-panel-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .arcade-panel-facts dt {
   display: flex;
@@ -754,7 +730,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 .arcade-panel-remove {
@@ -876,21 +852,6 @@
 .arcade-rename .input {
   flex: 1;
   min-width: 0;
-}
-.arcade-emulator-program {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.arcade-emulator-program .arcade-emulator-path {
-  flex: 1;
-  min-width: 0;
-}
-.arcade-emulator-label {
-  margin-top: 2px;
-  font-size: 12.5px;
-  font-weight: 800;
 }
 .arcade-folders li .icon-btn + .icon-btn {
   margin-left: 0;
@@ -1067,15 +1028,6 @@
 .arcade-views-arrow.right {
   right: 2px;
 }
-/* D-108: covers for every game without one. */
-.arcade-missing-covers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 10px 0 4px;
-  font-size: 13px;
-}
 /* D-106, D-107: the cartridge consoles' and itch.io's badges. */
 .arcade-badge[data-store="itch"] {
   background: rgba(250, 92, 92, 0.92);
@@ -1184,21 +1136,6 @@
 .launcher-name .marquee {
   font-size: 12px;
 }
-.launcher-option {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.launcher-option > span {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  gap: 2px;
-}
-.launcher-option > :last-child {
-  flex: none;
-}
 .arcade-emulator-consoles {
   flex: 1 1 auto;
   min-width: 0;
@@ -1215,11 +1152,6 @@
   gap: 8px;
   padding: 4px 14px 14px 38px;
   font-size: 13px;
-}
-.arcade-emulator-details .arcade-emulator-program {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 /* Emulators & folders › Consoles as cards by maker, like Launchers and Emulators (D-177). */
 .arcade-console-cards > li {
@@ -1472,16 +1404,6 @@
   min-width: 0;
 }
 
-/* D-146: Look for games sits with the folders it looks in. */
-.arcade-scan-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.arcade-scan-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
 .arcade-head-busy {
   display: inline-flex;
   align-items: center;
@@ -2072,4 +1994,1122 @@
 /* Its options' or folders' arrow (D-240), round beside Open, in the text's colour. */
 .launcher-drop {
   color: var(--text);
+}
+
+/* A game's clips and screenshots on its details (D-274): one row that scrolls sideways. */
+.game-media {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.game-media-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.game-media-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.game-media-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.game-media-empty {
+  margin: 0;
+  font-size: 13px;
+}
+/* The row's room, the same for clips and screenshots, empty or full (D-306): a tile (150 px wide,
+   16:9), the gap under it and the bar when it scrolls. */
+.game-media-body {
+  flex: none;
+  height: calc(150px * 9 / 16 + 20px);
+  min-width: 0;
+}
+.game-media-body > .game-media-empty {
+  display: flex;
+  align-items: center;
+  height: calc(150px * 9 / 16 + 6px);
+  padding: 0 14px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.game-media-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 6px;
+  overflow-x: auto;
+  list-style: none;
+}
+.game-media-strip li {
+  position: relative;
+  flex: none;
+  width: 150px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.game-media-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.game-media-open > *,
+.game-media-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.game-media-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.game-media-strip .game-media-kind {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  width: 22px !important;
+  height: 22px !important;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.game-media-more {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+.game-media-strip li:hover .game-media-more,
+.game-media-more:focus-visible,
+.game-media-more[data-state="open"] {
+  opacity: 1;
+}
+/* Picking a game: by name, with its cover. */
+.game-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.game-picker button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.game-picker button:hover,
+.game-picker button:focus-visible {
+  background: var(--field);
+}
+.game-picker-art {
+  flex: none;
+  width: 28px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface);
+}
+.game-picker-art > *,
+.game-picker-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Configuration › Game media (D-274, laid out in D-275): the sources on the left; what's not matched,
+   what's linked and the games' own folders on the right, each in a card of its own with its title,
+   a line on what it is and its button at its top; rows apart, separated by a thin line. */
+.setup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+@media (max-width: 1000px) {
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.setup-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.setup-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.setup-card-head > div {
+  min-width: 0;
+}
+.setup-card-head > .btn {
+  flex: none;
+}
+.setup-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+/* A heading's count pill, in Configuration's cards and Game media (D-310: one rule). */
+.setup-card h3 .count,
+.setup-subsection-head h4 .count,
+.game-media-larger h4 .count,
+.game-files h4 .count {
+  padding: 1px 8px;
+  border-radius: var(--pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.setup-card-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.game-media-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 13px;
+}
+.game-media-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.game-media-stats svg {
+  color: var(--accent-text);
+}
+.setup-options,
+.setup-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Its own rows only: a folder's row inside one has no line of its own (D-281). */
+.setup-options > li {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.setup-options > li:last-child {
+  padding-bottom: 0;
+}
+/* Game media's Where they come from (D-299): a little closer together, so Medal, Steam and Other
+   folders all fit in it with no scroll of its own on a full-height window. */
+.game-media-setup > .setup-grid > .setup-card > .setup-card-body {
+  gap: 10px;
+}
+.game-media-setup .setup-options > li {
+  gap: 8px;
+  padding-block: 10px;
+}
+.game-media-setup .setup-options > li:last-child {
+  padding-bottom: 0;
+}
+.game-media-setup .setup-subsection {
+  padding-top: 10px;
+}
+.setup-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  cursor: pointer;
+}
+.setup-option-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.setup-option-text b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.setup-option-text small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.setup-options > li.off .setup-option-text,
+.setup-options > li.off .setup-field {
+  opacity: 0.55;
+}
+/* A source's folder, in a field of its own under its words. */
+.setup-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+/* Under an option, it lines up with the option's words. */
+.setup-options > li > .setup-field {
+  margin-left: 58px;
+}
+.setup-field.quiet {
+  padding-block: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.setup-field > svg {
+  flex: none;
+  color: var(--muted);
+}
+.setup-field-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Its folder icon opens it in File Explorer (D-276). */
+.setup-field-open {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 -4px -6px;
+  color: var(--accent-text);
+}
+.setup-field-icon {
+  flex: none;
+  color: var(--muted);
+}
+.setup-field.missing .setup-field-path {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.setup-field.missing em {
+  flex: none;
+  color: var(--warn, #f5a524);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 800;
+}
+.setup-fields {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 0 58px;
+  padding: 0;
+  list-style: none;
+}
+.setup-fields .setup-field {
+  margin-left: 0;
+}
+.setup-fields .setup-none {
+  font-size: 12.5px;
+}
+.setup-field > em {
+  flex: none;
+  font-size: 11.5px;
+}
+.setup-field .btn {
+  flex: none;
+}
+.setup-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.setup-list li:last-child {
+  padding-bottom: 0;
+}
+.setup-list-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.setup-list-name,
+.setup-list-text small {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.setup-list-name {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.setup-list-text small {
+  font-size: 12px;
+}
+.setup-list li .btn,
+.setup-list li .icon-btn {
+  flex: none;
+}
+.game-media-more-names {
+  align-self: center;
+}
+.setup-none {
+  margin: 0;
+  font-size: 13px;
+}
+/* A game's collection in Pictures and Videos (D-275): its game's cover whole, over a blur of itself. */
+.game-collection-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--raised);
+}
+.game-collection-cover .game-collection-blur {
+  position: absolute;
+  inset: -12%;
+  filter: blur(18px) saturate(1.2) brightness(0.6);
+}
+.game-collection-cover .game-collection-blur img,
+.game-collection-cover .game-collection-whole > img {
+  width: 100%;
+  height: 100%;
+}
+.game-collection-cover .game-collection-blur img {
+  object-fit: cover;
+}
+.game-collection-cover .game-collection-whole {
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+}
+.game-collection-cover .game-collection-whole > img {
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+.list-row .thumb .game-collection-cover .game-collection-whole {
+  inset: 2px;
+}
+/* The row of clips or screenshots: round arrows at its ends while there's more that way (D-275). */
+.game-media-row {
+  position: relative;
+  min-width: 0;
+}
+.game-media-arrow {
+  position: absolute;
+  top: calc(50% - 3px);
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+  color: var(--text);
+  transform: translateY(-50%);
+}
+.game-media-arrow:active {
+  transform: translateY(calc(-50% + 1px));
+}
+.game-media-arrow.left {
+  left: -10px;
+}
+.game-media-arrow.right {
+  right: -10px;
+}
+/* A clip or screenshot opened from a game's details (D-275): a viewer over the details. */
+.media-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(4, 8, 14, 0.78);
+  backdrop-filter: blur(6px);
+  animation: fade-in 160ms var(--ease);
+}
+.media-viewer {
+  position: fixed;
+  inset: 4vh 4vw;
+  z-index: 201;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--raise-lg, 0 24px 60px rgba(0, 0, 0, 0.5));
+  animation: fade-in 180ms var(--ease);
+}
+.media-viewer:focus {
+  outline: none;
+}
+.media-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+.media-viewer-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.media-viewer-title h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.media-viewer-title small {
+  font-size: 12.5px;
+}
+.media-viewer-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}
+/* Whole, at its own proportions, wide or tall, never cut (D-286): it fills the room it has, as big
+   as fits, and the rest stays black. */
+.media-viewer-stage > img,
+.clip-player-frame > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Over a clip, the arrows stand in the middle of the picture, above its controls. */
+.media-viewer-stage:has(.clip-player) .media-viewer-step {
+  top: calc(50% - 27px);
+}
+.clip-player {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.clip-player-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.clip-player-frame > video {
+  cursor: pointer;
+}
+/* Its controls below it, not over it (D-286). */
+.clip-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.clip-controls .round-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.clip-play {
+  background: var(--accent-bright);
+  border-color: transparent;
+  color: #fff;
+}
+.clip-time {
+  flex: none;
+  min-width: 38px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: center;
+}
+.clip-timeline {
+  flex: 1;
+  min-width: 80px;
+}
+.clip-volume {
+  flex: none;
+  width: 96px;
+}
+.clip-volume-value {
+  min-width: 36px;
+}
+.media-viewer-step {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(10, 14, 20, 0.6);
+  color: #fff;
+  transform: translateY(-50%);
+}
+.media-viewer-step:active {
+  transform: translateY(calc(-50% + 1px));
+}
+.media-viewer-step:disabled {
+  opacity: 0.25;
+  cursor: default;
+  box-shadow: none;
+}
+.media-viewer-step.left {
+  left: 14px;
+}
+.media-viewer-step.right {
+  right: 14px;
+}
+.media-viewer-cant {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: #dfe6ee;
+}
+.media-viewer-cant p {
+  margin: 0;
+}
+/* The game's box in its own shape, framed as in Arcade (D-276), whole inside the square. */
+.game-collection-cover .game-collection-box {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.game-collection-cover .game-collection-box > img,
+.game-collection-cover .game-collection-box > span {
+  width: 100%;
+  height: 100%;
+}
+.game-collection-cover .game-collection-box .arcade-cover-img:not(.arcade-cover-back, .cover-view) {
+  object-fit: cover;
+  filter: none;
+}
+/* A launcher's or an emulator's drop-down laid out as Game media's cards (D-276): small headings,
+   its program and folders in fields with their buttons, options as rows apart. */
+.arcade-emulator-details.setup-details {
+  gap: 10px;
+  margin: 0 12px 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+.setup-eyebrow {
+  margin: 4px 0 -2px;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.setup-eyebrow .muted {
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.setup-details .setup-eyebrow:first-child {
+  margin-top: 0;
+}
+.setup-fields.flat {
+  margin-left: 0;
+}
+.setup-field .btn,
+.setup-field .icon-btn {
+  flex: none;
+}
+.setup-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.setup-card-foot > .muted {
+  flex: 1;
+  min-width: 200px;
+}
+.setup-details .setup-options > li:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+.setup-option-action {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.setup-option-action .setup-option-text {
+  padding-left: 58px;
+}
+.setup-option-action .btn {
+  flex: none;
+}
+/* Changing Configuration's tab (D-276): the tab comes in with a short fade and rise, as
+   Configuration itself opens; the box keeps its size (D-277). */
+.arcade-setup-pane {
+  animation: setup-tab-in 300ms var(--ease) both;
+}
+@keyframes setup-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+:root[data-motion="off"] .arcade-setup-pane {
+  animation: none;
+}
+/* Add from Videos or Pictures (D-276): the library's own, ticked several at a time. */
+.library-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: min(56vh, 520px);
+  margin: 12px 0 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+.library-picker button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.library-picker-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color 140ms var(--ease);
+}
+.library-picker-art > *:not(.library-picker-tick),
+.library-picker-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.library-picker button:hover .library-picker-art,
+.library-picker button:focus-visible .library-picker-art {
+  outline-color: var(--line-strong, var(--line));
+}
+.library-picker button[aria-pressed="true"] .library-picker-art {
+  outline: 3px solid var(--accent);
+}
+.library-picker-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.library-picker-title {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A long path is cut short inside its field, never past its card. */
+.setup-fields > li {
+  min-width: 0;
+}
+
+/* Every Configuration tab the same size (D-277): the box keeps one height in Arcade and in
+   Settings, its tabs at its top; what doesn't fit of a tab scrolls inside it. Folders & covers and
+   Game media fill it, each card scrolling on its own under its head, its foot staying. */
+.arcade-setup {
+  display: flex;
+  flex-direction: column;
+  height: min(72vh, 660px);
+}
+.arcade-chrome .arcade-setup {
+  max-height: none;
+  height: min(56vh, 640px);
+}
+.arcade-setup-tabs {
+  flex: none;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.arcade-setup > .notice {
+  flex: none;
+}
+.arcade-setup .arcade-setup-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: -6px -10px;
+  padding: 6px 10px;
+}
+.arcade-setup .arcade-setup-pane.fill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.arcade-setup-pane.fill > .setup-grid {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.arcade-setup-pane.fill .setup-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.arcade-setup-pane.fill .setup-card {
+  min-height: 0;
+}
+.arcade-setup-pane.fill .setup-side > .setup-card {
+  flex: 0 1 auto;
+}
+.setup-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.arcade-setup-pane.fill .setup-card-body {
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: -4px -8px;
+  padding: 4px 8px;
+}
+.setup-card-body:empty {
+  display: none;
+}
+/* A part of a card under a thin line: Game media's folders of a game's own. */
+.setup-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.setup-subsection-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.setup-subsection-head > div {
+  min-width: 0;
+}
+.setup-subsection-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+}
+.setup-subsection-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+/* Configuration's tabs, and Settings at the right (D-278). */
+.arcade-setup-top {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.arcade-setup-settings {
+  flex: none;
+}
+/* Game media's Linked and Not matched (D-279): both always there, sharing the column's height
+   evenly and never thinner than a few rows, each scrolling on its own. */
+.arcade-setup-pane.fill .game-media-side > .setup-card {
+  flex: 1 1 0;
+  min-height: 190px;
+}
+.game-media-side .setup-list-text small b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* A Game media source's counts under its words (D-281). */
+.game-media-source-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.game-media-source-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.game-media-source-counts svg {
+  color: var(--accent-text);
+}
+.game-media-note {
+  flex-basis: 100%;
+}
+/* A game's folder: its path, and under it where it comes from and what's in it (D-282). */
+.arcade-folders .arcade-folder-text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+.arcade-folders .arcade-folder-text small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Each of a name's folders on a line of its own, its icon opening it (D-300). */
+.arcade-folders .game-files-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+}
+.arcade-folders .game-files-path > .icon-btn {
+  margin-left: -6px;
+}
+.arcade-folders li + li {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.arcade-folders li .icon-btn + .icon-btn {
+  margin-left: 0;
+}
+/* A game's Folders & files (D-294): its folders, then every file, those linked one by one first. */
+.game-files {
+  display: grid;
+  gap: 18px;
+}
+.game-files section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+/* Linked and Not matched larger (D-302): side by side, each scrolling on its own, filling the window. */
+.game-media-larger {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+}
+.game-media-larger section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+.game-media-larger h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 900;
+}
+.game-media-larger-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.game-media-setup .downloads-folder-state,
+.game-files .downloads-folder-state {
+  flex: none;
+}
+/* Medal's and Steam's own state beside their name (D-304). */
+.game-media-setup .setup-option-text b .downloads-folder-state {
+  margin-left: 10px;
+  vertical-align: 1px;
+}
+/* Watched folders and Files, each in a box of its own (D-301). */
+.game-files .game-files-box {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+.game-files h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+}
+.game-files h4 small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+}
+.game-files section > .btn {
+  justify-self: start;
+}
+.game-files-list {
+  display: grid;
+  gap: 6px;
+  max-height: min(42vh, 380px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.game-files-list h5 {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.game-files-kind {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.setup-list-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+/* Add a folder: a regular folder or a watched one (D-285). */
+.folder-kind {
+  display: grid;
+  gap: 10px;
+}
+.folder-kind-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.folder-kind-option:hover,
+.folder-kind-option:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.folder-kind-option > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+.folder-kind-option span {
+  display: grid;
+  gap: 4px;
+}
+.folder-kind-option b {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.folder-kind-option small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.folder-kind-done {
+  margin: 0;
+  line-height: 1.5;
+  word-break: break-word;
 }

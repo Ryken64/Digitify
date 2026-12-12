@@ -643,3 +643,62 @@ a.history-member-title:hover {
   font-size: 11.5px;
   font-weight: 700;
 }
+/* Watched folders, managed here (D-285): its words, and each folder with its count, category,
+   state, switch and remove. */
+.downloads-watched-text {
+  margin: -4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.downloads-folder-text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.downloads-folder-text small {
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Its category, kept (D-307): a label, no longer a choice. */
+.downloads-folder-category {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* Library watched folders and History larger (D-308): the list fills the window and scrolls. */
+.downloads-larger {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.downloads-larger .downloads-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-right: 0 !important;
+  overflow-y: auto;
+}
+.downloads-larger .imports-history {
+  max-height: none;
+}
+.downloads-folders li.paused .downloads-folder-text {
+  opacity: 0.6;
+}
+.downloads-folders li + li {
+  border-top: 1px solid var(--line);
+}
+.downloads-panel-head h2 .count {
+  margin-left: 8px;
+}

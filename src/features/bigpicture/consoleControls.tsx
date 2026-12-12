@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { timeOfDay, useMinute } from "../../lib/clock";
 import { moveFocus, useBigPicture } from "../../lib/bigpicture";
 import { controllerKind, onControllerChange, pressShortcut, usePad, type PadAction, buttonNames } from "../../lib/gamepad";
 import { usePreferences } from "../../lib/preferences";
@@ -207,10 +208,5 @@ export function usePlayerHints(driving: boolean, extra: Hint[]): Hint[] {
 
 /** The time of day, as in Big Picture's top bar. */
 export function BpClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return <span className="bp-clock">{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>;
+  return <span className="bp-clock">{timeOfDay(useMinute())}</span>;
 }

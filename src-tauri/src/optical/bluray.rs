@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use super::{be16, be32};
+
 /// Blu-ray clock ticks per second.
 const TICKS: f64 = 45_000.0;
 
@@ -31,14 +33,6 @@ pub fn protection(root: &Path) -> Option<&'static str> {
     } else {
         None
     }
-}
-
-fn be16(b: &[u8], at: usize) -> Option<usize> {
-    Some(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?) as usize)
-}
-
-fn be32(b: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
 /// Audio and subtitle languages from a play item's stream number table.
@@ -73,8 +67,8 @@ pub fn playlist(path: &Path, stream_dir: &Path) -> Option<BlurayTitle> {
     if !b.starts_with(b"MPLS") {
         return None;
     }
-    let list = be32(&b, 8)? as usize;
-    let marks = be32(&b, 12)? as usize;
+    let list = be32(&b, 8)?;
+    let marks = be32(&b, 12)?;
     let items = be16(&b, list + 6)?;
     let mut at = list + 10;
     let mut clips = Vec::new();

@@ -21,7 +21,7 @@ import { FILTER_LABELS, filledFilters, GameCover, inFilter } from "./shared";
 
 export const COLLECTIONS_KEY = ["arcade-collections"];
 
-export function useCollections() {
+export function useArcadeCollections() {
   return useQuery({ queryKey: COLLECTIONS_KEY, queryFn: api.arcadeCollections });
 }
 
@@ -106,7 +106,7 @@ const countGames = (n: number) => plural(n, "game");
 type Editing = { collection?: ArcadeCollection; dynamic: boolean; games?: number[] };
 
 export function CollectionsBoard({ games, onOpen }: { games: ArcadeGame[] | undefined; onOpen: (id: number) => void }) {
-  const collections = useCollections();
+  const collections = useArcadeCollections();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<ArcadeCollection | null>(null);
   const list = allCollections(collections.data);
@@ -510,7 +510,7 @@ export function CollectionEditor({ editing, games, onClose, onSaved }: { editing
  */
 export function CollectionMenu({ ids, games, onNotice, children, side = "bottom" }: { ids: number[]; games: ArcadeGame[] | undefined; onNotice?: (text: string) => void; children: ReactNode; side?: "top" | "bottom" }) {
   const queryClient = useQueryClient();
-  const collections = useCollections();
+  const collections = useArcadeCollections();
   const [creating, setCreating] = useState(false);
   const mine = (collections.data ?? []).filter((c) => !c.dynamic);
   const single = ids.length === 1;

@@ -6,7 +6,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { api, onLinux, type ArcadeGame } from "../../lib/api";
 import { useGameCover } from "./GameCoverMenu";
-import { CollectionEditor, COLLECTIONS_KEY, useCollections } from "./Collections";
+import { CollectionEditor, COLLECTIONS_KEY, useArcadeCollections } from "./Collections";
 
 /**
  * A game's cover in Arcade and Home (D-185): a Play bar along its bottom and a small ⋯ button at
@@ -65,7 +65,7 @@ export function GameMenu({
   const select = useContext(ArcadeSelect);
   // In Arcade its panel opens over the list; elsewhere (Home) Arcade opens on it.
   const details = onDetails ?? (() => void navigate({ to: "/arcade", search: { game: game.id } }));
-  const collections = useCollections();
+  const collections = useArcadeCollections();
   const [creating, setCreating] = useState(false);
   const mine = (collections.data ?? []).filter((c) => !c.dynamic);
   const refresh = async () => {

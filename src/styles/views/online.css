@@ -348,3 +348,106 @@
 .online-key-fields .input {
   width: 100%;
 }
+
+/* Paste pictures (D-264): the list of what was pasted, Ctrl+V for more. */
+.paste-zone {
+  display: grid;
+  min-height: 220px;
+  padding: 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.paste-zone.filled {
+  border-style: solid;
+}
+.paste-hint {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+.paste-hint p {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 16px;
+}
+.paste-hint .muted {
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.paste-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.paste-list li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.paste-list img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.paste-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.paste-from {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.78);
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.paste-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  background: rgba(10, 14, 22, 0.78);
+  color: #fff;
+}
+.paste-list .paste-more {
+  align-content: center;
+  gap: 6px;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}

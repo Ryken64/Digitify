@@ -25,23 +25,48 @@ pub struct WatchedFolder {
     pub category: String,
     /// The folder isn't there right now (a drive unplugged).
     pub missing: bool,
+    /// Looked at every two minutes (else paused, D-285).
+    pub enabled: bool,
+    /// When it was last looked at.
+    pub looked_at: Option<String>,
+    /// How many files in the library are from it.
+    pub files: i64,
 }
 
-/// Files already handed to the importer this session (path, size, modified), so a file the
+/// Files already handed to the importer this session (path, category, size, modified), so a file the
 /// importer skipped (a duplicate, an unsupported kind) isn't read again every two minutes.
-static TRIED: Mutex<Option<HashSet<(String, u64, u64)>>> = Mutex::new(None);
+static TRIED: Mutex<Option<HashSet<(String, String, u64, u64)>>> = Mutex::new(None);
 
 #[tauri::command]
 pub async fn watched_list(state: State<'_, AppState>) -> AppResult<Vec<WatchedFolder>> {
     with_library(&state, |library| {
         library.db.with(|conn| {
-            let rows = conn
-                .prepare("SELECT w.id, w.path, c.key FROM watched_folders w JOIN categories c ON c.id = w.category_id ORDER BY w.path")?
-                .query_map([], |row| {
-                    let path: String = row.get(1)?;
-                    Ok(WatchedFolder { id: row.get(0)?, missing: !Path::new(&path).is_dir(), path, category: row.get(2)? })
-                })?
+            let folders: Vec<(i64, String, String, bool, Option<String>)> = conn
+                .prepare("SELECT w.id, w.path, c.key, w.enabled, w.looked_at FROM watched_folders w JOIN categories c ON c.id = w.category_id ORDER BY w.path, c.sort_order, c.id")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))?
                 .collect::<Result<_, _>>()?;
+            // Its files: those inside it, as this system writes the folder (D-280), never a
+            // neighbour whose name starts the same; Windows paths in any letter case; in its own
+            // category (the same folder can be watched for another, D-307).
+            let mut count = conn.prepare(
+                "SELECT count(*) FROM files f JOIN versions v ON v.id = f.version_id JOIN items i ON i.id = v.item_id \
+                 WHERE i.category_id = (SELECT id FROM categories WHERE key = ?3) \
+                 AND (CASE WHEN ?2 THEN lower(substr(f.path, 1, length(?1))) ELSE substr(f.path, 1, length(?1)) END) = ?1",
+            )?;
+            let mut rows = Vec::with_capacity(folders.len());
+            for (id, stored, category, enabled, looked_at) in folders {
+                let path = crate::files::native(&stored);
+                let mut prefix = path.clone();
+                if !prefix.ends_with(std::path::MAIN_SEPARATOR) {
+                    prefix.push(std::path::MAIN_SEPARATOR);
+                }
+                if cfg!(windows) {
+                    // As SQLite lowers it: ASCII letters only.
+                    prefix = prefix.to_ascii_lowercase();
+                }
+                let files: i64 = count.query_row(params![prefix, cfg!(windows), category], |row| row.get(0))?;
+                rows.push(WatchedFolder { id, missing: !Path::new(&path).is_dir(), path, category, enabled, looked_at, files });
+            }
             Ok(rows)
         })
     })
@@ -50,6 +75,7 @@ pub async fn watched_list(state: State<'_, AppState>) -> AppResult<Vec<WatchedFo
 
 #[tauri::command]
 pub async fn watched_add(app: AppHandle, state: State<'_, AppState>, path: String, category: String) -> AppResult<()> {
+    let path = crate::files::native(&path);
     if !Path::new(&path).is_dir() {
         return Err(AppError::msg("That folder isn't there."));
     }
@@ -57,7 +83,7 @@ pub async fn watched_add(app: AppHandle, state: State<'_, AppState>, path: Strin
         library.db.with(|conn| {
             conn.execute(
                 "INSERT INTO watched_folders (path, category_id) VALUES (?1, (SELECT id FROM categories WHERE key = ?2)) \
-                 ON CONFLICT(path) DO UPDATE SET category_id = excluded.category_id",
+                 ON CONFLICT(path, category_id) DO UPDATE SET enabled = 1",
                 params![path, category],
             )?;
             Ok(())
@@ -71,22 +97,27 @@ pub async fn watched_add(app: AppHandle, state: State<'_, AppState>, path: Strin
     Ok(())
 }
 
+/// A watched folder paused or watched again (D-285): paused, it's kept but not looked at; watched
+/// again, it's looked at right away.
 #[tauri::command]
-pub async fn watched_set_category(state: State<'_, AppState>, id: i64, category: String) -> AppResult<()> {
+pub async fn watched_set_enabled(app: AppHandle, state: State<'_, AppState>, id: i64, enabled: bool) -> AppResult<()> {
     with_library(&state, move |library| {
         library.db.with(|conn| {
-            conn.execute("UPDATE watched_folders SET category_id = (SELECT id FROM categories WHERE key = ?2) WHERE id = ?1", params![id, category])?;
+            conn.execute("UPDATE watched_folders SET enabled = ?2 WHERE id = ?1", params![id, enabled])?;
             Ok(())
         })
     })
     .await?;
-    // A new category takes what the old one skipped (D-183): those files are tried again.
-    forget_tried();
+    if enabled {
+        std::thread::spawn(move || {
+            let _ = look(&app);
+        });
+    }
     Ok(())
 }
 
-/// Files the importer skipped are tried again at the next look (D-183): after a folder's category
-/// changes, or when asked to look now.
+/// Files the importer skipped are tried again at the next look (D-183): when asked to look now
+/// (Look now, Library's Refresh).
 fn forget_tried() {
     if let Ok(mut tried) = TRIED.lock() {
         *tried = None;
@@ -142,7 +173,7 @@ fn look_in(app: &AppHandle, only: Option<&str>) -> AppResult<usize> {
     let library = state.library()?;
     let folders: Vec<(String, String)> = library.db.with(|conn| {
         let rows = conn
-            .prepare("SELECT w.path, c.key FROM watched_folders w JOIN categories c ON c.id = w.category_id WHERE ?1 IS NULL OR c.key = ?1")?
+            .prepare("SELECT w.path, c.key FROM watched_folders w JOIN categories c ON c.id = w.category_id WHERE w.enabled = 1 AND (?1 IS NULL OR c.key = ?1)")?
             .query_map([only], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_, _>>()?;
         Ok(rows)
@@ -155,6 +186,13 @@ fn look_in(app: &AppHandle, only: Option<&str>) -> AppResult<usize> {
         }
         let mut files = Vec::new();
         files_under(root, &mut files, 0);
+        library.db.with(|conn| {
+            conn.execute(
+                concat!("UPDATE watched_folders SET looked_at = ", crate::db::now!(), " WHERE path = ?1 AND category_id = (SELECT id FROM categories WHERE key = ?2)"),
+                [&folder, &category],
+            )?;
+            Ok(())
+        })?;
         let known: HashSet<String> = library.db.with(|conn| {
             let prefix = format!("{}%", folder.replace('%', "\\%").replace('_', "\\_"));
             let rows = conn
@@ -179,7 +217,7 @@ fn look_in(app: &AppHandle, only: Option<&str>) -> AppResult<usize> {
                 continue;
             }
             let stamp = modified.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            if !tried.insert((text.clone(), meta.len(), stamp)) {
+            if !tried.insert((text.clone(), category.clone(), meta.len(), stamp)) {
                 continue;
             }
             fresh.push(text);

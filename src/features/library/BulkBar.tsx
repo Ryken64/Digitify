@@ -250,7 +250,8 @@ function RemoveDialog({ ids, collections, open, onOpenChange, onRemoved }: { ids
       danger
       onConfirm={async () => {
         // Collections first, outermost last doesn't matter: what's inside always moves up a level.
-        for (const id of collections) await api.collectionDelete(id);
+        // A game's own collection stays (D-274): Digitify keeps it.
+        for (const id of collections) await api.collectionDelete(id).catch(() => undefined);
         const report = ids.length ? await api.itemRemove(ids, trash) : { errors: [] as string[] };
         libraryChanged(queryClient);
         void queryClient.invalidateQueries({ queryKey: ["collections"] });
@@ -315,6 +316,17 @@ export function BulkBar({
   const covers = handler !== "image";
   // Online media can be among Music's, Videos', Everything's and Favorites' (D-028).
   const downloads = !category || inMusic || category.key === "videos";
+  // A game's clips and screenshots (D-295), in their own tabs: favorites and collections only.
+  const games = base.ownership === "game" || !!selection?.gameMedia || (fits?.gameMedia ?? 0) > 0;
+  // In a general view a game's linked clips and screenshots can't be picked (D-295): Select all
+  // counts only what can be.
+  const general = itemsShown && base.ownership !== "game";
+  const pickable = useQuery({
+    queryKey: ["pickable-total", base],
+    queryFn: () => api.query({ ...base, selectable: true, offset: 0, limit: 0 }).then((result) => result.total),
+    enabled: !!selection?.active && general,
+  });
+  const selectable = general ? Math.min(total, pickable.data ?? total) : total;
   if (!selection?.active) return null;
   const none = ids.length === 0;
   const nothing = picked.length === 0;
@@ -353,7 +365,7 @@ export function BulkBar({
   const selectAll = async () => {
     setError(null);
     try {
-      selection.set([...collections, ...(itemsShown ? await api.queryIds(base) : [])]);
+      selection.set([...collections, ...(itemsShown ? await api.queryIds({ ...base, selectable: true }) : [])]);
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -363,9 +375,9 @@ export function BulkBar({
     <>
       <div className="bulk-bar" role="toolbar" aria-label="Selected items">
         <strong aria-live="polite">{nothing ? "Select items" : `${picked.length.toLocaleString()} selected`}</strong>
-        {picked.length < total ? (
+        {picked.length < selectable ? (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => void selectAll()}>
-            Select all {total.toLocaleString()}
+            Select all {selectable.toLocaleString()}
           </button>
         ) : (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => selection.set([])}>
@@ -398,7 +410,7 @@ export function BulkBar({
             <FolderPlus size={15} /> {collectionIds.length ? "Move…" : "Add to collection…"}
           </button>
         )}
-        {collectable && base.collection != null && (
+        {collectable && base.collection != null && !games && (
           <button type="button" className="btn btn-sm" disabled={none} title="Out of this collection; they stay in its other collections" onClick={() => void takeOut()}>
             <X size={15} /> Take out of collection
           </button>
@@ -406,13 +418,13 @@ export function BulkBar({
         {watchable && <MarkMenu ids={ids} kind="watched" onError={setError} />}
         {readable && <MarkMenu ids={ids} kind="read" onError={setError} />}
         {/* A photo is its own cover. */}
-        {covers && (
+        {covers && !games && (
           <button type="button" className="btn btn-sm" disabled={none} onClick={() => setDialog("cover")}>
             <ImagePlus size={15} /> Cover…
           </button>
         )}
         {/* Every option of the place shows; one that can't be used now is greyed out (D-189). */}
-        {downloads && (
+        {downloads && !games && (
           <button
             type="button"
             className="btn btn-sm"
@@ -423,13 +435,20 @@ export function BulkBar({
             <Download size={15} /> Download…
           </button>
         )}
-        <button type="button" className="btn btn-sm btn-danger" disabled={nothing} onClick={() => setDialog("remove")}>
-          <Trash size={15} /> Remove from Digitify
-        </button>
+        {!games && (
+          <button type="button" className="btn btn-sm btn-danger" disabled={nothing} onClick={() => setDialog("remove")}>
+            <Trash size={15} /> Remove from Digitify
+          </button>
+        )}
         <span className="bulk-sep" aria-hidden />
         <button type="button" className="btn btn-sm btn-primary" onClick={selection.stop}>
           Done
         </button>
+        {games && (
+          <p className="bulk-note">
+            To unlink screenshots or clips, move them to another game, or return them to your Library, manage them through Arcade &gt; Configuration &gt; Game Media.
+          </p>
+        )}
         {error && <div className="dialog-error bulk-error">{error}</div>}
       </div>
       <CoverDialog ids={ids} actions={fits} open={dialog === "cover"} onOpenChange={close} />
@@ -447,6 +466,7 @@ export function BulkBar({
         }
         initialCategory={base.category ?? ""}
         initialCollection={base.collection ?? null}
+        addOnly={games}
       />
     </>
   );

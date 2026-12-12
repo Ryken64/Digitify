@@ -21,6 +21,10 @@ export function useFullscreen() {
     await appWindow.setFullscreen(next);
     setFullscreen(next);
   }, []);
+  // Already full screen when it opens: its bars float from the start (D-288).
+  useEffect(() => {
+    void appWindow.isFullscreen().then(setFullscreen).catch(() => {});
+  }, []);
   useEffect(
     () => () => {
       void appWindow.isFullscreen().then((on) => {

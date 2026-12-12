@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use super::{be16, be32};
+
 const IFO_SECTOR: usize = 2048;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -21,14 +23,6 @@ pub struct DvdTitle {
     pub subtitles: Vec<String>,
     #[serde(skip)]
     pub vobs: Vec<PathBuf>,
-}
-
-fn be16(bytes: &[u8], at: usize) -> Option<usize> {
-    Some(u16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize)
-}
-
-fn be32(bytes: &[u8], at: usize) -> Option<usize> {
-    Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
 }
 
 fn bcd(byte: u8) -> f64 {

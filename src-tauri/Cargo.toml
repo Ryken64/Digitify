@@ -1,6 +1,6 @@
 [package]
 name = "digitify"
-version = "0.15.1"
+version = "0.16.0"
 description = "Digitify: a home for all your media (Library) and a universal launcher for your games (Arcade)"
 authors = ["Digitify contributors"]
 license = "MIT"
@@ -60,6 +60,19 @@ mdns-sd = "0.22.1"
 tiny_http = "0.12"
 
 [target.'cfg(windows)'.dependencies]
+# Pictures dragged from a browser (D-264): a drop target around wry's. The version wry already uses.
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_UI_WindowsAndMessaging",
+] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

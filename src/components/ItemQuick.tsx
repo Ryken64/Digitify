@@ -10,6 +10,7 @@ import { usePlayAndShow } from "../features/music/playAndShow";
 import { NewPlaylistDialog, usePlaylists } from "../features/music/Tracks";
 import { AddToCollectionDialog } from "../features/organize/dialogs";
 import { QuickMenu } from "./QuickMenu";
+import { useSelection } from "../lib/selection";
 import { RemoveItemDialog } from "../features/item/forms";
 import { copyable, copyFiles } from "../lib/copyFiles";
 
@@ -79,7 +80,7 @@ function PlaylistChoices({ tracks, onNew }: { tracks: number[]; onNew: () => voi
  * Always "Add to collection", as Add to playlist (D-196): the collections it's in are ticked in its
  * list, and named in the path above the title.
  */
-export function CollectionButton({ item }: { item: { id: number; title: string; category: string; collections: { id: number; name: string }[] } }) {
+export function CollectionButton({ item }: { item: { id: number; title: string; category: string; collections: { id: number; name: string }[]; game?: { id: number } | null } }) {
   const [creating, setCreating] = useState(false);
   const inside = item.collections;
   return (
@@ -96,7 +97,7 @@ export function CollectionButton({ item }: { item: { id: number; title: string; 
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <AddToCollectionDialog open={creating} onOpenChange={setCreating} ids={[item.id]} title={`Add “${item.title}” to a collection`} initialCategory={item.category} initialCollection={null} />
+      <AddToCollectionDialog open={creating} onOpenChange={setCreating} ids={[item.id]} title={`Add “${item.title}” to a collection`} initialCategory={item.category} initialCollection={null} addOnly={!!item.game} />
     </>
   );
 }
@@ -130,6 +131,7 @@ export function PlaylistButton({ tracks, small = false }: { tracks: number[]; sm
  * and its details; Select; and Remove… at the end, asking first (D-250).
  */
 export function ItemQuickMenu({ item }: { item: ItemCard }) {
+  const selection = useSelection();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const music = useMusic();
@@ -147,6 +149,8 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
   // A video or song saved online plays on its own page, in its service's player (D-029, D-250).
   const online = !!item.online && !item.link;
   const read = (item.handler === "book" || item.handler === "comic") && !item.missing;
+  // Watched is for movies and series only, never a video of Videos (D-278).
+  const markWatched = (watch || streaming) && item.category !== "videos";
   const finished = !!item.completed || (item.progress ?? 0) >= 0.999;
   const dialogs = (
     <>
@@ -159,6 +163,7 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
           title={`Add “${item.title}” to a collection`}
           initialCategory={item.category}
           initialCollection={null}
+          addOnly={!!item.gameMedia}
         />
       )}
       {creating === "remove" && detail.data && <RemoveItemDialog item={detail.data} open stay onOpenChange={(o) => !o && setCreating(null)} />}
@@ -169,7 +174,8 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
       label={item.title}
       onOpenChange={setOpen}
       dialogs={dialogs}
-      selectId={item.id}
+      // A game's clip or screenshot offers Select only where it can be picked (D-297).
+      selectId={item.gameMedia && !selection?.gameMedia ? undefined : item.id}
       footer={
         // Last, below its own line and in red, and it asks first (D-250).
         <DropdownMenu.Item className="menu-item danger" onSelect={() => setCreating("remove")}>
@@ -222,9 +228,9 @@ export function ItemQuickMenu({ item }: { item: ItemCard }) {
                 <Copy size={16} /> Copy
               </DropdownMenu.Item>
             )}
-            {(watch || read || streaming) && (
-              <DropdownMenu.Item className="menu-item" onSelect={() => done(watch || streaming ? api.watchMark(item.id, null, !finished) : api.readMark(item.id, !finished))}>
-                <CheckCheck size={16} /> {finished ? (watch || streaming ? "Mark as not watched" : "Mark as unread") : watch || streaming ? "Mark as watched" : "Mark as read"}
+            {(markWatched || read) && (
+              <DropdownMenu.Item className="menu-item" onSelect={() => done(markWatched ? api.watchMark(item.id, null, !finished) : api.readMark(item.id, !finished))}>
+                <CheckCheck size={16} /> {finished ? (markWatched ? "Mark as not watched" : "Mark as unread") : markWatched ? "Mark as watched" : "Mark as read"}
               </DropdownMenu.Item>
             )}
             {/* A line only between groups that have something (D-185). */}

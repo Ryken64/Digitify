@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { useAmbient } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { usePreferences } from "../../lib/preferences";
+import { libraryChanged } from "../../lib/queries";
 
 /**
  * While an Arcade game runs (D-035, D-041), Digitify stays silent: the menu music is silenced (it
@@ -40,6 +41,15 @@ export function ArcadeSession() {
           void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });
         })
         .catch(() => {});
+    });
+    return () => void off.then((stop) => stop());
+  }, [queryClient]);
+  // Game clips and screenshots brought in (D-274): Videos, Pictures and the games' details show them.
+  useEffect(() => {
+    const off = listen("game-media", () => {
+      libraryChanged(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["game-media"] });
+      void queryClient.invalidateQueries({ queryKey: ["game-media-overview"] });
     });
     return () => void off.then((stop) => stop());
   }, [queryClient]);

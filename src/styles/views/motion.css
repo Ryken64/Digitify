@@ -32,6 +32,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.view-stage.entering {
   animation: view-in 300ms var(--ease) both;
 }
 .view-stage.entering .grid-row > *,
@@ -58,6 +60,14 @@
 .view-stage.entering .shelf[data-row="3"] { --row: 3; }
 .view-stage.entering .carousel-item {
   animation: view-in 520ms var(--ease) both;
+}
+/* A cover pointed at, pressed or focused while its view comes in (D-296) is shown in its place at
+   once, and the view's fade-up ends with it: its lift and ring are never drawn inside something still
+   rising and fading in, which left the ring cut and strips of it on the screen. The others keep
+   coming in. (lib/arrival.ts marks the cover, so it doesn't start again when left.) */
+.view-stage.entering:has([data-arrived]),
+.view-stage.entering :is(.grid-row > *, .shelf-items > *, .list-row, .detail-row, .carousel-item):is(:hover, :focus-within, [data-arrived]) {
+  animation: none;
 }
 .music-stage {
   min-height: 0;
@@ -108,4 +118,22 @@
   --pop-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   --glow: 0 0 0 2px var(--accent-bright);
   --glow-sm: 0 0 0 2px var(--accent-bright);
+}
+/* A view that came in under a resting mouse (D-276): its covers take no pointed-at look (no lift,
+   no ring, no preview) until the mouse moves, so the cover under it doesn't light up while it's
+   still coming in. */
+.view-stage.still-mouse .card,
+.view-stage.still-mouse .list-row {
+  pointer-events: none;
+}
+/* Each cover's frame on a layer of its own (D-277), apart from its row; since D-296 a cover pointed
+   at no longer moves with a row or a view coming in at all. */
+.card-art {
+  will-change: transform;
+}
+/* A collection or playlist while selecting (D-278): only items are selected, so it rests faded. */
+[data-unselectable] {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
 }

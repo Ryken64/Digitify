@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
-import { FilePlus, FolderPlus, LibraryBig, LayoutGrid, Folder, Heart } from "lucide-react";
+import { Plus, LibraryBig, LayoutGrid, Folder, Heart } from "lucide-react";
 import { api, type Category, type ItemCard } from "../../lib/api";
-import { useImporter } from "../../lib/importer";
+import { AddMenu } from "../../components/AddMenu";
+import { PasteShortcut } from "../pictures/PastePictures";
 import { keys, useCategories } from "../../lib/queries";
 import { collectionCard } from "../../components/CollectionCard";
 import { setCard } from "../music/MusicPage";
@@ -15,18 +16,20 @@ import { CollectionBar } from "../organize/CollectionPage";
 import { LibraryView } from "./LibraryView";
 import { MUSIC_TABS, MusicPage, MusicTabs, type MusicTab } from "../music/MusicPage";
 
+/**
+ * An empty category (D-263): the same Add as the header's, with every way to add to it, so there is
+ * one button to learn rather than two that look different.
+ */
 function EmptyLibrary({ text, category = null }: { text: string; category?: Category | null }) {
-  const importer = useImporter();
   return (
     <div className="empty">
       <p>{text}</p>
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => void importer.pickFolder(category)}>
-          <FolderPlus size={16} /> {category ? "Add a folder" : "Import a folder"}
-        </button>
-        <button type="button" className="btn" onClick={() => void importer.pickFiles(category)}>
-          <FilePlus size={16} /> {category ? "Add files" : "Import files"}
-        </button>
+        <AddMenu align="start" category={category?.key ?? null}>
+          <button type="button" className="btn btn-primary">
+            <Plus size={17} strokeWidth={2.6} /> Add
+          </button>
+        </AddMenu>
       </div>
     </div>
   );
@@ -92,6 +95,7 @@ function CategoryView({ category, collection, tab }: { category: Category; colle
   }
   return (
     <>
+      {category.handler === "image" && <PasteShortcut category={category} />}
       <LibraryView
         key={shown}
         viewKey={shown === "media" ? category.key : `${category.key}:${shown}`}

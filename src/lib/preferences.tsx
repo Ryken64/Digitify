@@ -167,7 +167,7 @@ export interface WallpaperView {
   effect?: WallpaperEffect;
 }
 
-export const WALLPAPER_EFFECTS = ["fade", "dim", "blur", "vignette", "none"] as const;
+const WALLPAPER_EFFECTS = ["fade", "dim", "blur", "vignette", "none"] as const;
 export type WallpaperEffect = (typeof WALLPAPER_EFFECTS)[number];
 
 export interface Preferences {
@@ -258,8 +258,12 @@ export interface Preferences {
   interfaceSounds: boolean;
   reader: ReaderPreferences;
   ebook: EbookPreferences;
-  /** Where the video and music players' volume was left (0–100), so they start there. */
-  volumes: { video: number; music: number };
+  /** Each sound's volume (0–100), set in Settings › Sound (D-289) or where it plays, and kept:
+   *  Videos' player, Movies & Series' (and discs'), library music, Arcade's clips, the interface
+   *  sounds, the online player and an audio CD's tracks. The menu music's is `music.volume`. */
+  volumes: Volumes;
+  /** Which of them are silenced (D-289); the interface sounds' is `interfaceSounds`. */
+  mutes: Mutes;
   /** Keys the user changed in Settings › Keyboard; everything else keeps its default. */
   shortcuts: ShortcutMap;
   /** Home's sections: their order, and the ones hidden. */
@@ -271,6 +275,8 @@ export interface Preferences {
   wallpaperView: WallpaperView;
   /** Now playing's blurred cover behind it, in its colors (D-258); off, the page's own background. */
   nowPlayingCover: boolean;
+  /** Seconds the end of one song and the start of the next sound together (D-266); 0 is off. */
+  crossfadeSeconds: number;
   /** Seconds each photo stays up in the image viewer's slideshow. */
   slideshowSeconds: number;
   /** Arcade (D-034): covers from GameTDB, the Nintendo 64 emulator, and how the games are shown. */
@@ -349,9 +355,17 @@ export const LOOK_ACCENTS: Record<Look, string> = { breeze: "#1592d0", cinematic
 /** Breeze palettes' own accents: Sunset is coral, the others keep sky blue. */
 export const PALETTE_ACCENTS: Record<Palette, string> = { breeze: "#1592d0", sunset: "#ef5f4f", midnight: "#1592d0", contrast: "#1592d0" };
 
+/** Every sound's volume the first time, and after Reset All to Default (Settings › Sound, D-291). */
+export const DEFAULT_VOLUME = 70;
+
+/** Each sound at 70% and none silenced (D-291): the first time, for a sound with no volume kept
+ *  yet, and after Reset All to Default. A volume kept is never put back by itself. */
+export const DEFAULT_VOLUMES: Volumes = { video: DEFAULT_VOLUME, films: DEFAULT_VOLUME, music: DEFAULT_VOLUME, clips: DEFAULT_VOLUME, interface: DEFAULT_VOLUME, online: DEFAULT_VOLUME, disc: DEFAULT_VOLUME };
+export const DEFAULT_MUTES: Mutes = { video: false, films: false, music: false, clips: false, online: false, disc: false };
+
 const DEFAULT_MUSIC: MusicPreferences = {
   enabled: true,
-  volume: 40,
+  volume: DEFAULT_VOLUME,
   muted: false,
   source: "lounge",
   sources: [],
@@ -436,12 +450,14 @@ const DEFAULT_PREFERENCES: Preferences = {
   interfaceSounds: true,
   reader: DEFAULT_READER,
   ebook: DEFAULT_EBOOK,
-  volumes: { video: 35, music: 35 },
+  volumes: DEFAULT_VOLUMES,
+  mutes: DEFAULT_MUTES,
   shortcuts: {},
   home: { order: [...HOME_SECTIONS], hidden: [] },
   homeWallpaper: null,
   wallpaperView: { fit: "fill", zoom: 1, x: 50, y: 50 },
   nowPlayingCover: true,
+  crossfadeSeconds: 0,
   slideshowSeconds: 5,
   arcade: {
     downloadCovers: true,
@@ -463,6 +479,25 @@ const DEFAULT_PREFERENCES: Preferences = {
 
 type Raw<T> = { [K in keyof T]?: unknown };
 
+/** The sounds with a volume of their own in Settings › Sound (D-289). */
+export interface Volumes {
+  /** Videos' player. */
+  video: number;
+  /** Movies & Series' player, and a disc's film. */
+  films: number;
+  /** Library music. */
+  music: number;
+  /** Arcade's clips. */
+  clips: number;
+  /** The interface sounds. */
+  interface: number;
+  /** The online player. */
+  online: number;
+  /** An audio CD's tracks, played in Discs. */
+  disc: number;
+}
+export type Mutes = Record<Exclude<keyof Volumes, "interface">, boolean>;
+
 function picker<T>(raw: unknown, defaults: T) {
   const value = (raw && typeof raw === "object" ? raw : {}) as Raw<T>;
   return <K extends keyof T>(key: K, valid: (v: unknown) => boolean): T[K] =>
@@ -470,6 +505,8 @@ function picker<T>(raw: unknown, defaults: T) {
 }
 
 const isBoolean = (v: unknown) => typeof v === "boolean";
+/** Crossfade's choices in seconds (D-266); 0 is off. */
+export const CROSSFADE_SECONDS = [0, 2, 3, 4, 5, 6, 8, 10, 12];
 /** D-258's Fade switch, saved as `fade: false` before the effects (D-260), is None. */
 function wallpaperEffectOf(view: WallpaperView): WallpaperView {
   const { fade, ...rest } = view as WallpaperView & { fade?: unknown };
@@ -544,7 +581,30 @@ function sanitizeEbook(raw: unknown): EbookPreferences {
 function sanitizeVolumes(raw: unknown): Preferences["volumes"] {
   const pick = picker(raw, DEFAULT_PREFERENCES.volumes);
   const isVolume = (v: unknown) => typeof v === "number" && v >= 0 && v <= 100;
-  return { video: Math.round(pick("video", isVolume)), music: Math.round(pick("music", isVolume)) };
+  const video = Math.round(pick("video", isVolume));
+  // Movies & Series had Videos' volume until they were apart (D-289): they start where it was.
+  const films = isVolume((raw as Raw<Volumes> | null)?.films) ? Math.round(pick("films", isVolume)) : video;
+  return {
+    video,
+    films,
+    music: Math.round(pick("music", isVolume)),
+    clips: Math.round(pick("clips", isVolume)),
+    interface: Math.round(pick("interface", isVolume)),
+    online: Math.round(pick("online", isVolume)),
+    disc: Math.round(pick("disc", isVolume)),
+  };
+}
+
+function sanitizeMutes(raw: unknown): Mutes {
+  const pick = picker(raw, DEFAULT_PREFERENCES.mutes);
+  return {
+    video: pick("video", isBoolean),
+    films: pick("films", isBoolean),
+    music: pick("music", isBoolean),
+    clips: pick("clips", isBoolean),
+    online: pick("online", isBoolean),
+    disc: pick("disc", isBoolean),
+  };
 }
 
 /** The download speed limits to choose from (D-218), in bytes a second; 0 is none. */
@@ -878,11 +938,13 @@ function sanitize(raw: unknown): Preferences {
     reader: sanitizeReader((raw as Raw<Preferences>)?.reader),
     ebook: sanitizeEbook((raw as Raw<Preferences>)?.ebook),
     volumes: sanitizeVolumes((raw as Raw<Preferences>)?.volumes),
+    mutes: sanitizeMutes((raw as Raw<Preferences>)?.mutes),
     shortcuts: sanitizeShortcuts((raw as Raw<Preferences>)?.shortcuts),
     home: sanitizeHome((raw as Raw<Preferences>)?.home),
     homeWallpaper: pick("homeWallpaper", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
     wallpaperView: wallpaperEffectOf(pick("wallpaperView", isWallpaperView)),
     nowPlayingCover: pick("nowPlayingCover", isBoolean),
+    crossfadeSeconds: pick("crossfadeSeconds", (v) => typeof v === "number" && CROSSFADE_SECONDS.includes(v)),
     slideshowSeconds: pick("slideshowSeconds", (v) => typeof v === "number" && SLIDESHOW_SECONDS.includes(v)),
     arcade: sanitizeArcade((raw as Raw<Preferences>)?.arcade),
   };

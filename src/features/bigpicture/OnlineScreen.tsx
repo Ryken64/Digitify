@@ -9,6 +9,7 @@ import { SourceTag } from "../../components/SourceTag";
 import { embedUrl, useEmbedHost } from "../online/OnlinePlayer";
 import { useEmbedControl } from "../online/embedControl";
 import { clock } from "../../lib/format";
+import { useKeptVolume } from "../../lib/sound";
 
 /**
  * An online item (D-028) in Big Picture: the service's official player inside Big Picture's own
@@ -19,6 +20,8 @@ export function OnlineScreen({ id }: { id: number }) {
   const item = useQuery({ queryKey: ["item", id], queryFn: () => api.item(id) });
   const frame = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // A link Digitify plays itself, at the online player's kept volume (D-289).
+  const sound = useKeptVolume("online");
   useAmbientHold("media", true);
   const music = useMusic();
   useEffect(() => {
@@ -66,9 +69,9 @@ export function OnlineScreen({ id }: { id: number }) {
             onLoad={control.onLoad}
           />
         ) : data.handler === "audio" ? (
-          <audio src={source.url} controls autoPlay />
+          <audio ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
         ) : (
-          <video src={source.url} controls autoPlay />
+          <video ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
         )}
       </div>
       {embed && (

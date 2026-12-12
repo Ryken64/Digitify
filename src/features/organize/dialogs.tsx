@@ -156,6 +156,7 @@ export function AddToCollectionDialog({
   initialCategory,
   initialCollection,
   onMoved,
+  addOnly = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -166,6 +167,8 @@ export function AddToCollectionDialog({
   initialCategory: string;
   initialCollection: number | null;
   onMoved?: () => void;
+  /** Only into a collection, never out of every one: games' clips and screenshots (D-295). */
+  addOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
   const categories = useCategories();
@@ -208,7 +211,9 @@ export function AddToCollectionDialog({
       description={
         collections.length
           ? "Collections go to the top of their category. Items stay in their category: each category keeps its own kind of media."
-          : "Into one more collection of this category (it keeps the others), or out of every collection. Items stay in their category."
+          : addOnly
+            ? "Into one more collection of this category; they keep the others. Items stay in their category."
+            : "Into one more collection of this category (it keeps the others), or out of every collection. Items stay in their category."
       }
       footer={
         <>
@@ -218,7 +223,7 @@ export function AddToCollectionDialog({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy}
+            disabled={busy || (addOnly && collection == null)}
             onClick={() =>
               void run(async () => {
                 // With collections among what's moved, everything goes to the top (D-185).
@@ -232,7 +237,7 @@ export function AddToCollectionDialog({
               })
             }
           >
-            {collections.length ? "Move" : collection == null ? "Take out of all" : "Add to collection"}
+            {collections.length ? "Move" : collection == null && !addOnly ? "Take out of all" : "Add to collection"}
           </button>
         </>
       }
@@ -250,7 +255,7 @@ export function AddToCollectionDialog({
             title={collections.length ? "Collections can't go inside another collection" : undefined}
             onChange={(event) => setCollection(event.target.value ? Number(event.target.value) : null)}
           >
-            <option value="">{collections.length ? "Not in a collection" : "Out of every collection"}</option>
+            <option value="" disabled={addOnly}>{collections.length ? "Not in a collection" : addOnly ? "Choose a collection" : "Out of every collection"}</option>
             {collections.length === 0 && <CollectionOptions nodes={tree.data ?? []} />}
           </select>
         </Field>

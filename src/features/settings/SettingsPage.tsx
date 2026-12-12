@@ -1,5 +1,5 @@
 import { ControllerSettings } from "./ControllerSettings";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { BackButton } from "../../components/BackButton";
@@ -15,7 +15,7 @@ import { ShelfLookPicker } from "../../components/ShelfLookPicker";
 import { ArcadeSettings } from "./ArcadeSettings";
 import { CategoriesPanel } from "./CategoriesPanel";
 import { KeyboardSettings } from "./KeyboardSettings";
-import { BackupsPanel, CopyNames, WatchedFolders } from "./LibraryTools";
+import { BackupsPanel, CopyNames } from "./LibraryTools";
 import { Setting } from "./Setting";
 import { SoundSettings } from "./SoundSettings";
 import { OnlineServicesPanel } from "../online/OnlineServices";
@@ -148,6 +148,12 @@ export function SettingsPage() {
   const search = useSearch({ from: "/settings" });
   const navigate = useNavigate();
   const tab: SettingsTab = SETTINGS_TABS.some(([key]) => key === search.tab) ? (search.tab as SettingsTab) : "general";
+  // Opened at one part of a tab (Downloads & imports' Backups, D-272).
+  useEffect(() => {
+    if (!search.section) return;
+    const timer = window.setTimeout(() => document.getElementById(search.section!)?.scrollIntoView({ block: "start", behavior: "smooth" }), 150);
+    return () => window.clearTimeout(timer);
+  }, [search.section, tab]);
   const { preferences, update } = usePreferences();
   const status = useAppStatus();
   const queryClient = useQueryClient();
@@ -447,7 +453,6 @@ export function SettingsPage() {
                   <option value="copy">Copy into library folder</option>
                 </select>
               </Setting>
-              <WatchedFolders />
               {error && <div className="dialog-error">{error}</div>}
             </section>
 

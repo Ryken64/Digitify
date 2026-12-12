@@ -26,13 +26,25 @@ interface Playback {
   /** Whether `volume` is mpv's own (it reported it), not a stand-in (D-185). */
   volumeKnown: boolean;
   muted: boolean;
+  /** Whether `muted` is mpv's own (it reported it), D-289. */
+  mutedKnown: boolean;
   repeat: Repeat;
   idle: boolean;
 }
 
-const IDLE: Playback = { playlist: [], index: -1, paused: true, time: 0, duration: 0, volume: 100, volumeKnown: false, muted: false, repeat: "off", idle: true };
+const IDLE: Playback = { playlist: [], index: -1, paused: true, time: 0, duration: 0, volume: 100, volumeKnown: false, muted: false, mutedKnown: false, repeat: "off", idle: true };
+
+/** A crossfade under way (D-273): the song ending, over how long, from when. */
+export interface Mixing {
+  from: Track;
+  seconds: number;
+  /** A new one each time, so the players' animations start over. */
+  key: number;
+}
 
 interface MusicContext extends Playback {
+  /** The crossfade under way, if one is (D-273). */
+  mixing: Mixing | null;
   /** The queue in play order, as library tracks. */
   queue: Track[];
   current: Track | null;
@@ -41,6 +53,8 @@ interface MusicContext extends Playback {
   shuffled: boolean;
   error: string | null;
   play: (tracks: number[], start?: number) => Promise<void>;
+  /** These tracks from a random one, the queue shuffled (D-263): Play on an empty Now playing. */
+  playShuffled: (tracks: number[]) => Promise<void>;
   enqueue: (tracks: number[], next: boolean) => Promise<void>;
   toggle: () => void;
   pause: () => void;
@@ -79,7 +93,7 @@ function apply(state: Playback, name: string, data: unknown): Playback {
     case "volume":
       return typeof data === "number" ? { ...state, volume: data, volumeKnown: true } : state;
     case "mute":
-      return { ...state, muted: data === true };
+      return { ...state, muted: data === true, mutedKnown: true };
     case "loop-file":
       return data === "inf" || data === true ? { ...state, repeat: "one" } : state.repeat === "one" ? { ...state, repeat: "off" } : state;
     case "loop-playlist":
@@ -97,6 +111,9 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const { preferences, update } = usePreferences();
   const startVolume = useRef(preferences.volumes.music);
   startVolume.current = preferences.volumes.music;
+  // Silenced in Settings › Sound or with the player's mute (D-289): music starts so.
+  const startMuted = useRef(preferences.mutes.music);
+  startMuted.current = preferences.mutes.music;
   const [playback, setPlayback] = useState<Playback>(IDLE);
   const [tracks, setTracks] = useState<Map<string, Track>>(new Map());
   const [shuffled, setShuffled] = useState(false);
@@ -131,6 +148,55 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => update((current) => ({ volumes: { ...current.volumes, music: volume } })), 600);
     return () => window.clearTimeout(timer);
   }, [playback.volume, playback.volumeKnown, playback.idle, playback.playlist.length, update]);
+  // And whether it's silenced (D-289).
+  useEffect(() => {
+    if (playback.idle || !playback.mutedKnown || playback.muted === startMuted.current) return;
+    update((current) => ({ mutes: { ...current.mutes, music: playback.muted } }));
+  }, [playback.muted, playback.mutedKnown, playback.idle, update]);
+
+  // Crossfade (D-266): with this many seconds of the song left, the next one starts and the two
+  // sound together. Not on repeat-one, at the queue's end without Repeat, or for a song too short.
+  const crossfade = preferences.crossfadeSeconds;
+  const faded = useRef<string | null>(null);
+  // When the last one started: the next song's own time comes a moment after it does, still showing
+  // the old song's, which mustn't start another.
+  const fadedAt = useRef(0);
+  useEffect(() => {
+    const { time, duration, paused, idle, index, playlist, repeat, volume, muted } = playback;
+    // Well before its end, a song may fade again (the queue coming round, or a seek back).
+    if (time < duration - crossfade - 1) faded.current = null;
+    if (crossfade <= 0 || paused || idle || index < 0 || duration < crossfade * 2 + 2 || repeat === "one") return;
+    if (playlist.length < 2 || (index >= playlist.length - 1 && repeat !== "all")) return;
+    if (time < duration - crossfade || time >= duration - 0.3) return;
+    const key = `${index}:${playlist[index]}`;
+    if (faded.current === key || Date.now() - fadedAt.current < (crossfade + 1) * 1000) return;
+    faded.current = key;
+    fadedAt.current = Date.now();
+    void api.musicCrossfade(playlist[index], time, crossfade, Math.min(100, volume), muted).catch(() => {});
+  }, [playback, crossfade]);
+
+  // The crossfade under way (D-273), as the core tells it: the ending song, for the players' transition.
+  const [mixing, setMixing] = useState<Mixing | null>(null);
+  const tracksNow = useRef(tracks);
+  tracksNow.current = tracks;
+  useEffect(() => {
+    let timer = 0;
+    const stop = listen<{ path: string; seconds: number } | null>("music-crossfade", ({ payload }) => {
+      window.clearTimeout(timer);
+      const from = payload ? tracksNow.current.get(payload.path) : undefined;
+      if (!payload || !from) {
+        setMixing(null);
+        return;
+      }
+      setMixing({ from, seconds: payload.seconds, key: Date.now() });
+      // Over when its seconds are, even if the core's word is lost.
+      timer = window.setTimeout(() => setMixing(null), payload.seconds * 1000 + 400);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      void stop.then((off) => off());
+    };
+  }, []);
 
   const queue = useMemo(() => playback.playlist.map((path) => tracks.get(path)).filter((t): t is Track => !!t), [playback.playlist, tracks]);
 
@@ -198,11 +264,32 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [playback.index, playback.playlist, playback.idle, tracks]);
 
+  // A player left with nothing to play keeps its volume: it starts at Settings › Sound's again (D-289).
+  const levelIfIdle = () => {
+    command(["set_property", "volume", startVolume.current]);
+    command(["set_property", "mute", startMuted.current]);
+  };
   const play = useCallback(async (ids: number[], start = 0) => {
     setError(null);
     try {
-      remember(await api.musicPlay(ids, start, startVolume.current));
+      const wasIdle = latest.current.idle;
+      remember(await api.musicPlay(ids, start, startVolume.current, startMuted.current));
+      if (wasIdle) levelIfIdle();
       setShuffled(false);
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  }, []);
+  const playShuffled = useCallback(async (ids: number[]) => {
+    if (ids.length === 0) return;
+    setError(null);
+    try {
+      const wasIdle = latest.current.idle;
+      remember(await api.musicPlay(ids, Math.floor(Math.random() * ids.length), startVolume.current, startMuted.current));
+      if (wasIdle) levelIfIdle();
+      // mpv shuffles the rest around the song it started, so the first one is random too.
+      command(["playlist-shuffle"]);
+      setShuffled(true);
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -210,7 +297,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const enqueue = useCallback(async (ids: number[], next: boolean) => {
     setError(null);
     try {
-      remember(await api.musicEnqueue(ids, next, startVolume.current));
+      remember(await api.musicEnqueue(ids, next, startVolume.current, startMuted.current));
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -219,12 +306,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const value = useMemo<MusicContext>(
     () => ({
       ...playback,
+      mixing: playback.idle ? null : mixing,
       queue,
       current,
       active,
       shuffled,
       error,
       play,
+      playShuffled,
       enqueue,
       toggle: () => command(["cycle", "pause"]),
       pause: () => command(["set_property", "pause", true]),
@@ -258,7 +347,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
           return next;
         }),
     }),
-    [playback, queue, current, active, shuffled, error, play, enqueue],
+    [playback, mixing, queue, current, active, shuffled, error, play, playShuffled, enqueue],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

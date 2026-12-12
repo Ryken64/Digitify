@@ -23,11 +23,7 @@ pub struct CollectionView {
 }
 
 fn clean_name(name: &str) -> AppResult<String> {
-    let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-    if name.is_empty() {
-        return Err(AppError::msg("A collection needs a name."));
-    }
-    Ok(name)
+    crate::organize::clean_name(name, 80).ok_or_else(|| AppError::msg("A collection needs a name."))
 }
 
 /// The rules kept as they come (the app reads them), as long as they're a small JSON object.

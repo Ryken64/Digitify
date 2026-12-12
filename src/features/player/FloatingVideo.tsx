@@ -52,8 +52,20 @@ function Floating() {
   const [still, setStill] = useState<string | null>(null);
   useEffect(() => () => setStill((old) => (old && URL.revokeObjectURL(old), null)), []);
   const [paused, setPaused] = useState(session.paused);
-  const state = useRef({ time: session.time, duration: session.duration, paused: session.paused, ended: false, volume: session.volume });
+  const state = useRef({ time: session.time, duration: session.duration, paused: session.paused, ended: false, volume: session.volume, muted: session.muted });
   useAmbientHold("video", true);
+
+  // Its sound's volume and mute changed in Settings › Sound (Reset All to Default too, D-291): the
+  // video in the corner follows at once. What it was handed over with stays until then.
+  const soundKey = session.target.category === "videos" ? "video" : "films";
+  const level = preferences.volumes[soundKey];
+  const silenced = preferences.mutes[soundKey];
+  const heard = useRef({ level, silenced });
+  useEffect(() => {
+    if (heard.current.level !== level) void api.playerCommand(["set_property", "volume", level]).catch(() => {});
+    if (heard.current.silenced !== silenced) void api.playerCommand(["set_property", "mute", silenced]).catch(() => {});
+    heard.current = { level, silenced };
+  }, [level, silenced]);
 
   // The page is see-through where the frame is (Windows), and the picture goes there. The hole only
   // ever opens where the picture surely is (D-146): while it's being moved, over where it was and
@@ -166,6 +178,7 @@ function Floating() {
         if (payload.name === "time-pos" && typeof payload.data === "number") state.current.time = payload.data;
         if (payload.name === "duration" && typeof payload.data === "number") state.current.duration = payload.data;
         if (payload.name === "volume" && typeof payload.data === "number") state.current.volume = payload.data;
+        if (payload.name === "mute" && typeof payload.data === "boolean") state.current.muted = payload.data;
         if (payload.name === "pause") {
           state.current.paused = payload.data === true;
           setPaused(payload.data === true);
@@ -279,7 +292,7 @@ function Floating() {
 
   const expand = () => {
     // The player takes the running session back.
-    pip.set({ ...session, time: state.current.time, duration: state.current.duration, paused: state.current.paused, volume: state.current.volume });
+    pip.set({ ...session, time: state.current.time, duration: state.current.duration, paused: state.current.paused, volume: state.current.volume, muted: state.current.muted });
     void navigate({ to: "/watch/$id", params: { id: String(session.target.itemId) }, search: session.target.partId != null ? { part: session.target.partId } : {} });
   };
 

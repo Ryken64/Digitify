@@ -37,6 +37,15 @@ use crate::player::{self, PlayerState};
 use crate::{files, import, tools, AppState};
 use cd::{CdText, SectorSource};
 
+/// A big-endian number in a disc's tables (DVD's IFO, Blu-ray's MPLS), or None past the end.
+fn be16(bytes: &[u8], at: usize) -> Option<usize> {
+    Some(u16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize)
+}
+
+fn be32(bytes: &[u8], at: usize) -> Option<usize> {
+    Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
+}
+
 const PROTECTED: &str = "This disc is copy-protected, so Digitify can't play or import it (it never works around protection). You can still catalog it as a physical item.";
 
 /// A simulated disc's audio: its tracks and CD-Text, with the sectors in `audio.bin` next to it.
@@ -443,11 +452,14 @@ pub struct DiscTarget {
 
 /// Plays a DVD or Blu-ray title from the disc in the video player.
 #[tauri::command]
-pub async fn disc_play(app: AppHandle, window: WebviewWindow, player: State<'_, PlayerState>, letter: String, title: u32, volume: f64) -> AppResult<DiscTarget> {
+pub async fn disc_play(app: AppHandle, window: WebviewWindow, player: State<'_, PlayerState>, letter: String, title: u32, volume: f64, muted: Option<bool>) -> AppResult<DiscTarget> {
     let (streams, seconds, chapters, label) = blocking(move || video_title(&find(&letter)?, title)).await?;
     let chapters_path = chapters_file(&std::env::temp_dir(), &chapters, seconds)?;
     let source = edl(&streams);
-    player::start_with(&app, &window, &player, &source, 0.0, volume, &[format!("--chapters-file={}", chapters_path.display())]).await?;
+    // A disc's film plays at Movies & Series' volume (D-289).
+    let mut options = vec![format!("--chapters-file={}", chapters_path.display())];
+    options.extend(crate::watch::mute_options(crate::watch::Level { volume, muted: muted.unwrap_or(false) }));
+    player::start_with(&app, &window, &player, &source, 0.0, volume, &options).await?;
     Ok(DiscTarget { title: label, episode: format!("Title {title}") })
 }
 

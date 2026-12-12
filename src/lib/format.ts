@@ -137,6 +137,11 @@ export function dateTime(local: string): string {
   return new Date(y, mo - 1, d, h, mi, s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** A file's folder, from its path (either slash); a path with no folder stays as it is (D-310). */
+export function folderOf(path: string): string {
+  return path.replace(/[\\/][^\\/]*$/, "") || path;
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }

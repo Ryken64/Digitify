@@ -10,15 +10,17 @@ import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { CollectionRowItem } from "../../../components/CollectionCard";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt } from "./shared";
 
-export function ListView({ cache, total, sections }: ViewProps) {
+export function ListView({ cache, total, sections, onFold }: ViewProps) {
   const scroll = useRef<HTMLDivElement>(null);
   const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
-  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => 58 + (heads.has(i) ? SECTION_HEAD : 0), overscan: 10 });
-  useEffect(() => virtualizer.measure(), [virtualizer, heads]);
-  const rows = virtualizer.getVirtualItems();
-  useEnsureRows(cache, total, 1, rows);
+  const folded = useMemo(() => foldedAt(sections, total), [sections, total]);
+  const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => (folded(i) ? 0 : 58) + (heads.has(i) ? SECTION_HEAD : 0), overscan: 10 });
+  useEffect(() => virtualizer.measure(), [virtualizer, heads, folded]);
+  // A folded part's items take no room and aren't drawn; its line stays (D-284).
+  const rows = virtualizer.getVirtualItems().filter((row) => !folded(row.index) || heads.has(row.index));
+  useEnsureRows(cache, total, 1, rows.filter((row) => !folded(row.index)));
   return (
     <>
       <div className="list-head eyebrow" aria-hidden>
@@ -36,7 +38,8 @@ export function ListView({ cache, total, sections }: ViewProps) {
             const item = cache.get(row.index);
             const section = heads.get(row.index);
             const top = row.start + (section ? SECTION_HEAD : 0);
-            const line = section && <SectionDivider top={row.start} label={section.label} icon={section.icon} />;
+            const line = section && <SectionDivider top={row.start} section={section} onFold={onFold} />;
+            if (folded(row.index)) return <Fragment key={row.key}>{line}</Fragment>;
             if (!item) return <Fragment key={row.key}>{line}<div className="list-row" style={{ top, height: 54 }} /></Fragment>;
             if (item.collection) return <CollectionRowItem key={`c${item.id}`} item={item} top={top} index={row.index} />;
             return (
@@ -53,7 +56,7 @@ export function ListView({ cache, total, sections }: ViewProps) {
 }
 
 function ListRow({ item, index, top }: { item: ItemCard; index: number; top: number }) {
-  const { selecting, checked, props } = useSelectable(item.id, index);
+  const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   const shapeOf = useCoverShape();
   return (
               <Link

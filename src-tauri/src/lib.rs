@@ -35,6 +35,12 @@ mod online;
 mod optical;
 mod organize;
 mod pages;
+mod paste;
+mod dupes;
+mod lyrics;
+mod crossfade;
+#[cfg(windows)]
+mod browser_drop;
 mod pdf;
 mod discord;
 mod pictures;
@@ -137,6 +143,11 @@ pub fn run() {
                     let _ = window.maximize();
                 }
             }
+            // Pictures dragged from a browser (D-264): a drop target around wry's.
+            #[cfg(windows)]
+            if let Some(hwnd) = app.get_webview_window("main").and_then(|w| w.hwnd().ok()) {
+                browser_drop::install(app.handle(), windows::Win32::Foundation::HWND(hwnd.0));
+            }
             if let Some(path) = state.config.get().library_path {
                 match setup::open_library(&path) {
                     Ok(library) => state.set_library(library),
@@ -152,6 +163,7 @@ pub fn run() {
             app.manage(player::PlayerState::default());
             app.manage(cast::CastState::default());
             app.manage(music::MusicState::default());
+            app.manage(crossfade::CrossfadeState::default());
             app.manage(online::OnlineState::default());
             app.manage(arcade::ArcadeState::default());
             arcade::watch_stores(app.handle().clone());
@@ -167,6 +179,7 @@ pub fn run() {
             setup::spawn_maintenance(app.handle().clone());
             backup::watch_auto(app.handle().clone());
             watched::watch(app.handle().clone());
+            arcade::game_media::watch(app.handle().clone());
             // The lock screen holds the menu music (D-183).
             session::watch(app.handle().clone());
             Ok(())
@@ -209,10 +222,23 @@ pub fn run() {
             backup::backup_auto_status,
             backup::backup_auto_now,
             check::library_check,
+            arcade::game_media::game_media,
+            arcade::game_media::game_media_overview,
+            arcade::game_media::game_media_set_source,
+            arcade::game_media::game_media_link,
+            arcade::game_media::game_media_folder_add,
+            arcade::game_media::game_media_folder_remove,
+            arcade::game_media::game_media_add_files,
+            arcade::game_media::game_media_move,
+            arcade::game_media::game_media_look_now,
+            arcade::game_media::game_media_candidates,
+            arcade::game_media::game_media_add_items,
+            arcade::game_media::game_media_unassign,
+            dupes::library_duplicates,
             watched::watched_list,
             watched::watched_add,
-            watched::watched_set_category,
             watched::watched_remove,
+            watched::watched_set_enabled,
             watched::watched_look_now,
             refresh::library_refresh,
             files::files_relink,
@@ -245,6 +271,7 @@ pub fn run() {
             library::item_set_backdrop,
             library::item_remove,
             library::file_reveal,
+            files::folder_open,
             clipboard::items_copy_files,
             organize::collections_list,
             organize::collection_tree,
@@ -256,6 +283,14 @@ pub fn run() {
             organize::items_bulk_actions,
             online::online_inspect,
             localhost::online_embed_host,
+            paste::pictures_paste,
+            lyrics::track_lyrics,
+            lyrics::lyrics_info,
+            lyrics::lyrics_check,
+            lyrics::lyrics_add,
+            lyrics::lyrics_remove,
+            crossfade::music_crossfade,
+            paste::pictures_drop_ready,
             pictures::picture_set_view,
             arcade::arcade_status,
             arcade::arcade_open_launcher,
@@ -323,6 +358,7 @@ pub fn run() {
             online::online_cancel,
             online::online_pause,
             transfers::transfers_stats,
+            transfers::transfers_tasks,
             transfers::transfers_set_limit,
             storage::storage_disks,
             storage::storage_usage,
@@ -330,6 +366,7 @@ pub fn run() {
             online::online_download_items,
             history::history_list,
             history::history_clear,
+            history::history_remove,
             history::history_retry,
             films::films_series,
             films::videos_to_films,

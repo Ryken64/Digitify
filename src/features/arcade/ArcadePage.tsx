@@ -1,5 +1,5 @@
-import { useArrival } from "../../lib/arrival";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { settling, useArrival } from "../../lib/arrival";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useBlockRows } from "../../lib/gridBlock";
 import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -13,7 +13,7 @@ import { GridDragProvider, useGridDragProps } from "../../lib/gridDrag";
 import { CardSizeSlider } from "../../components/common";
 import { LogoMark } from "./logos";
 import { CoverPicker } from "./CoverPicker";
-import { belongsTo, CollectionBar, CollectionsBoard, COMPLETED_ID, defaultCollection, FAVORITES_ID, useCollections } from "./Collections";
+import { belongsTo, CollectionBar, CollectionsBoard, COMPLETED_ID, defaultCollection, FAVORITES_ID, useArcadeCollections } from "./Collections";
 import { ArcadeSelect, GameQuick } from "./GameMenu";
 import { GamePanel } from "./GamePanel";
 import { GameList, GameListRail, type ListHeading, type ListTools } from "./GameList";
@@ -45,7 +45,7 @@ export function ArcadePage() {
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [covering, setCovering] = useState<ArcadeGame[] | null>(null);
   const { launch, error, clearError } = useLaunch();
-  const collections = useCollections();
+  const collections = useArcadeCollections();
   const board: Board = opened.collection != null ? opened.collection : opened.board === "collections" ? "collections" : "games";
   const setBoard = (next: Board) => {
     setSearch("");
@@ -89,6 +89,14 @@ export function ArcadePage() {
   };
   // The Console sort puts each console's and launcher's games under its name (D-149).
   const bySection = preferences.arcade.sort === "console";
+  // Each heading folds its games away and back (D-284), as the list's groups do, while Digitify is
+  // open; a search shows them all.
+  const [folds, setFolds] = useState(() => new Set(ARCADE_FOLDED));
+  const folded = (key: string) => !search.trim() && folds.has(key);
+  const fold = (key: string) => {
+    if (!ARCADE_FOLDED.delete(key)) ARCADE_FOLDED.add(key);
+    setFolds(new Set(ARCADE_FOLDED));
+  };
   const sectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
     if (bySection) for (const g of shown) counts.set(consoleKey(g), (counts.get(consoleKey(g)) ?? 0) + 1);
@@ -97,12 +105,21 @@ export function ArcadePage() {
   const view = useArcadeFilters();
   // Games pop in when the view, sort or search changes, like the library's items (D-041).
   const stageKey = `${collection ? `c${collection.id}` : view.current}:${preferences.arcade.sort}:${search.trim()}`;
-  const [entering, setEntering] = useState(true);
+  // From the new view's very first frame, for 1.1 s; none while selecting, and selecting ends it for
+  // good. A game pointed at stops coming in at once (D-296).
+  // Each view drawn anew is its own (going back to the one before comes in again).
+  const stage = useMemo(() => ({ key: stageKey }), [stageKey]);
+  const [arrived, setArrived] = useState<object | null>(null);
   useEffect(() => {
-    setEntering(true);
-    const timer = window.setTimeout(() => setEntering(false), 1100);
+    if (selecting) {
+      setArrived(stage);
+      return;
+    }
+    const timer = window.setTimeout(() => setArrived(stage), 1100);
     return () => window.clearTimeout(timer);
-  }, [stageKey]);
+  }, [stage, selecting]);
+  const entering = arrived !== stage && !selecting;
+  const settle = useMemo(() => settling(".arcade-tile"), []);
   // The games as one centered block whose rows fill from the left, as Steam's (D-258).
   const gridRef = useRef<HTMLDivElement>(null);
   useBlockRows(gridRef, "arcade-tile", [stageKey, shown, preferences.arcadeCardSize, preferences.arcade.steamCovers, bySection, selecting]);
@@ -138,7 +155,9 @@ export function ArcadePage() {
   useEffect(() => {
     if (!showSetup) return;
     const CONTROL = "button, a[href], input, select, textarea, summary, [role='button'], [role='tab'], [role='option'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='combobox'], [role='switch'], [role='checkbox'], [role='radio']";
-    const OVERLAY = "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [data-radix-popper-content-wrapper]";
+    // A dialog's dimmed backdrop is part of it (D-309): a press there (closing a game list over
+    // Linked and Not matched larger) no longer counts as outside, closing Configuration at the next press.
+    const OVERLAY = "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [data-radix-popper-content-wrapper], .dialog-overlay";
     // Whether the last thing used was inside it: then a menu or dialog that opens is its own.
     let inside = false;
     // Whether something outside it was pressed and it closes when the pointer is let go.
@@ -459,12 +478,14 @@ export function ArcadePage() {
         </div>
       ) : (
         <GridDragProvider value={drag}>
-          <div ref={gridRef} key={stageKey} className={`arcade-grid${selecting ? " selecting" : ""}${canArrange ? " arranging-in-place" : ""}${entering ? " entering" : ""}${bySection ? " by-section" : ""}`} style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }}>
-            {!bySection && !collection && <ViewHeading view={view.current} count={shown.length} />}
+          <div ref={gridRef} key={stageKey} className={`arcade-grid${selecting ? " selecting" : ""}${canArrange ? " arranging-in-place" : ""}${entering ? " entering" : ""}${bySection ? " by-section" : ""}`} style={{ ["--card" as string]: `${preferences.arcadeCardSize}px` }} {...(entering ? settle : {})}>
+            {!bySection && !collection && <ViewHeading view={view.current} count={shown.length} folded={folded(`view:${view.current}`)} onFold={() => fold(`view:${view.current}`)} />}
             {shown.map((g, index) => (
               <Fragment key={g.id}>
-                {bySection && (index === 0 || consoleKey(shown[index - 1]) !== consoleKey(g)) && <ConsoleHeading view={consoleKey(g)} count={sectionCounts.get(consoleKey(g)) ?? 0} />}
-                <GameTile
+                {bySection && (index === 0 || consoleKey(shown[index - 1]) !== consoleKey(g)) && (
+                  <ConsoleHeading view={consoleKey(g)} count={sectionCounts.get(consoleKey(g)) ?? 0} folded={folded(`console:${consoleKey(g)}`)} onFold={() => fold(`console:${consoleKey(g)}`)} />
+                )}
+                {!(bySection ? folded(`console:${consoleKey(g)}`) : !collection && folded(`view:${view.current}`)) && <GameTile
                   index={index}
                   game={g}
                   running={status.data?.running === g.id}
@@ -472,7 +493,7 @@ export function ArcadePage() {
                   checked={picked.has(g.id)}
                   onOpen={() => (selecting ? toggle(g.id) : setSelected(g.id))}
                   onPlay={() => void launch(g)}
-                />
+                />}
               </Fragment>
             ))}
           </div>
@@ -529,26 +550,31 @@ function CollectionLogo({ id, size, className }: { id: number; size: number; cla
   return <Icon size={size} className={className} aria-hidden />;
 }
 
-/** One line over a view's games when they aren't sorted by console (D-183). */
-function ViewHeading({ view, count }: { view: ArcadeFilter; count: number }) {
+/** The headings folded away (D-284), while Digitify is open. */
+const ARCADE_FOLDED = new Set<string>();
+
+/** A heading over games that folds them away and back (D-284): a chevron, its symbol, its name, how many, and a line. */
+function FoldHeading({ name, count, logo, folded, onFold }: { name: string; count: number; logo: ReactNode; folded: boolean; onFold: () => void }) {
   return (
     <div className="arcade-section" role="heading" aria-level={2}>
-      <ViewLogo view={view} size={18} className="arcade-section-logo" />
-      <span className="arcade-section-name">{viewName(view)}</span>
-      <span className="count">{count.toLocaleString()}</span>
+      <button type="button" className="arcade-section-fold" aria-expanded={!folded} title={folded ? `Show ${name}` : `Fold ${name}`} onClick={onFold}>
+        <ChevronRight size={15} strokeWidth={2.6} className="section-chevron" aria-hidden />
+        {logo}
+        <span className="arcade-section-name">{name}</span>
+        <span className="count">{count.toLocaleString()}</span>
+      </button>
     </div>
   );
 }
 
-/** A console's or launcher's heading in the Console sort (D-149): its symbol, its name, how many games, and a line. */
-function ConsoleHeading({ view, count }: { view: ArcadeFilter; count: number }) {
-  return (
-    <div className="arcade-section" role="heading" aria-level={2}>
-      <LogoMark name={view === "others" ? "pc" : view} size={18} className="arcade-section-logo" />
-      <span className="arcade-section-name">{FILTER_LABELS[view]}</span>
-      <span className="count">{count.toLocaleString()}</span>
-    </div>
-  );
+/** One line over a view's games when they aren't sorted by console (D-183). */
+function ViewHeading({ view, count, folded, onFold }: { view: ArcadeFilter; count: number; folded: boolean; onFold: () => void }) {
+  return <FoldHeading name={viewName(view)} count={count} logo={<ViewLogo view={view} size={18} className="arcade-section-logo" />} folded={folded} onFold={onFold} />;
+}
+
+/** A console's or launcher's heading in the Console sort (D-149). */
+function ConsoleHeading({ view, count, folded, onFold }: { view: ArcadeFilter; count: number; folded: boolean; onFold: () => void }) {
+  return <FoldHeading name={FILTER_LABELS[view]} count={count} logo={<LogoMark name={view === "others" ? "pc" : view} size={18} className="arcade-section-logo" />} folded={folded} onFold={onFold} />;
 }
 
 /** The makers whose consoles share one view menu (D-121). */

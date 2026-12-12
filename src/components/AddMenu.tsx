@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
-import { AppWindow, BookImage, BookMarked, ChevronRight, Clapperboard, Disc3, FilePlus, FolderPlus, Link2 } from "lucide-react";
+import { AppWindow, BookImage, BookMarked, ChevronRight, ClipboardPaste, Clapperboard, Disc3, FilePlus, FolderPlus, Link2 } from "lucide-react";
 import { api, type Category } from "../lib/api";
 import { useOpenBuilder, useOpenImportUrl } from "../app/catalog";
 import { useImporter } from "../lib/importer";
@@ -9,9 +9,11 @@ import { useCategories } from "../lib/queries";
 import { CategoryIcon } from "./common";
 import { FromVideosDialog } from "../features/organize/FromVideos";
 import { FilmLinkDialog } from "../features/online/FilmLink";
+import { PastePicturesDialog } from "../features/pictures/PastePictures";
+import { FolderKindDialog } from "../features/online/WatchFolder";
 
 /** A category's ways to add media (D-125): only what it holds, and it goes into it. */
-function CategoryItems({ category, onFromVideos, onFilmLink }: { category: Category; onFromVideos: () => void; onFilmLink: () => void }) {
+function CategoryItems({ category, onFromVideos, onFilmLink, onPaste, onFolder }: { category: Category; onFromVideos: () => void; onFilmLink: () => void; onPaste: (category: Category) => void; onFolder: (category: Category) => void }) {
   const importer = useImporter();
   const openBuilder = useOpenBuilder();
   const openImportUrl = useOpenImportUrl();
@@ -24,9 +26,16 @@ function CategoryItems({ category, onFromVideos, onFilmLink }: { category: Categ
       <DropdownMenu.Item className="menu-item" onSelect={() => void importer.pickFiles(category)}>
         <FilePlus size={17} /> Add files…
       </DropdownMenu.Item>
-      <DropdownMenu.Item className="menu-item" onSelect={() => void importer.pickFolder(category)}>
+      {/* A regular folder or a watched one (D-285). */}
+      <DropdownMenu.Item className="menu-item" onSelect={() => onFolder(category)}>
         <FolderPlus size={17} /> Add a folder…
       </DropdownMenu.Item>
+      {/* Pictures and GIFs copied in a browser or a file manager (D-264). */}
+      {category.handler === "image" && (
+        <DropdownMenu.Item className="menu-item" onSelect={() => onPaste(category)}>
+          <ClipboardPaste size={17} /> Paste pictures…
+        </DropdownMenu.Item>
+      )}
       {/* Music's link menu and Videos' are apart (D-134). */}
       {online && (
         <DropdownMenu.Item className="menu-item" onSelect={() => openImportUrl(category.key)}>
@@ -92,16 +101,20 @@ export function AddMenu({ children, align = "start", category = null, onAddGame 
   const here = category ? visible.find((c) => c.key === category) ?? categories.data?.find((c) => c.key === category) : undefined;
   const [fromVideos, setFromVideos] = useState(false);
   const [filmLink, setFilmLink] = useState(false);
+  const [pasteInto, setPasteInto] = useState<Category | null>(null);
+  const [folderInto, setFolderInto] = useState<Category | null>(null);
   return (
     <>
+    {folderInto && <FolderKindDialog category={folderInto} onClose={() => setFolderInto(null)} />}
     <FromVideosDialog open={fromVideos} onOpenChange={setFromVideos} />
     <FilmLinkDialog open={filmLink} onOpenChange={setFilmLink} />
+    {pasteInto && <PastePicturesDialog open onOpenChange={(open) => !open && setPasteInto(null)} category={pasteInto} />}
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu" align={align} sideOffset={8}>
           {here ? (
-            <CategoryItems category={here} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} />
+            <CategoryItems category={here} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} onPaste={setPasteInto} onFolder={setFolderInto} />
           ) : (
             <>
               {visible.map((c) => (
@@ -112,7 +125,7 @@ export function AddMenu({ children, align = "start", category = null, onAddGame 
                   </DropdownMenu.SubTrigger>
                   <DropdownMenu.Portal>
                     <DropdownMenu.SubContent className="menu" sideOffset={6} alignOffset={-8}>
-                      <CategoryItems category={c} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} />
+                      <CategoryItems category={c} onFromVideos={() => setFromVideos(true)} onFilmLink={() => setFilmLink(true)} onPaste={setPasteInto} onFolder={setFolderInto} />
                     </DropdownMenu.SubContent>
                   </DropdownMenu.Portal>
                 </DropdownMenu.Sub>

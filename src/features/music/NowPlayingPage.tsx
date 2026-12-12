@@ -1,8 +1,8 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { PlaylistButton } from "../../components/ItemQuick";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
@@ -12,6 +12,8 @@ import { SleepTimerButton } from "../../lib/sleepTimer";
 import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
 import { duration } from "../../lib/format";
+import { LyricsView } from "./Lyrics";
+import { Crossfader, MixCover, MixText, mixStyle } from "../../components/Crossfade";
 
 /**
  * `/now-playing` (D-078): the music player as a page of its own, like Big Picture's Now playing in
@@ -26,6 +28,9 @@ export function NowPlayingPage() {
   const track = music.current;
   // With nothing playing the player still shows (D-183): its controls resting, the queue empty.
   const idle = !track;
+  // Play with nothing to play (D-263): every song in the library, from a random one, shuffled.
+  const library = useQuery({ queryKey: ["tracks", {}], queryFn: () => api.musicTracks({}), enabled: idle && music.queue.length === 0 });
+  const canShuffleAll = idle && music.queue.length === 0 && (library.data?.length ?? 0) > 0;
 
   const favorite = async () => {
     if (!track) return;
@@ -36,9 +41,15 @@ export function NowPlayingPage() {
   // The blurred cover behind, unless Settings › Appearance turns it off (D-258).
   const cover = track?.coverKey && preferences.nowPlayingCover ? artworkUrl(track.coverKey, "cover") : null;
   const last = music.queue.length - 1;
+  // The panel beside the player: the queue, or the song's lyrics (D-267).
+  const [panel, setPanel] = useState<"queue" | "lyrics">("queue");
+  // A crossfade under way (D-273): the ending song's cover, colors and name dissolve into this one's.
+  const mixing = idle ? null : music.mixing;
+  const fromCover = mixing?.from.coverKey && preferences.nowPlayingCover ? artworkUrl(mixing.from.coverKey, "cover") : null;
   return (
     <div className="page now-page">
       {cover && <div className="now-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}
+      {mixing && fromCover && <div key={mixing.key} className="now-backdrop mix-backdrop" style={{ backgroundImage: `url("${fromCover}")`, ...mixStyle(mixing) }} aria-hidden />}
       <BackButton className="now-back" />
       <div className={`now-stage${idle ? " idle" : ""}`}>
         <div className={`now-art${music.paused || idle ? "" : " playing"}`}>
@@ -49,11 +60,19 @@ export function NowPlayingPage() {
               <Music size={64} strokeWidth={1.8} />
             </span>
           )}
+          {mixing && <MixCover mixing={mixing} size="cover" />}
         </div>
         <div className="now-main">
-          <span className="now-kicker">{idle ? "Nothing playing" : music.paused ? "Paused" : "Now playing"}</span>
+          {/* The crossfader beside "Crossfading", in the line it already has: nothing moves (D-273). */}
+          <div className="now-kicker-row">
+            <span className="now-kicker">{idle ? "Nothing playing" : mixing ? "Crossfading" : music.paused ? "Paused" : "Now playing"}</span>
+            {mixing && <Crossfader mixing={mixing} to={track} />}
+          </div>
           <h1 className="display now-title">
-            <Marquee text={track ? track.title : "Pick something to play"} />
+            <span key={mixing?.key ?? 0} className={mixing ? "mix-in" : undefined} style={mixing ? mixStyle(mixing) : undefined}>
+              <Marquee text={track ? track.title : "Pick something to play"} />
+            </span>
+            {mixing && <MixText mixing={mixing}>{mixing.from.title}</MixText>}
           </h1>
           <div className="now-sub">
             {track ? (
@@ -78,14 +97,21 @@ export function NowPlayingPage() {
           <div className="now-page-seek">
             <SeekBar time={idle ? 0 : music.time} duration={idle ? 0 : music.duration} timeClassName="now-time" onSeek={(s) => !idle && music.seek(s)} />
           </div>
-          <div className="now-page-controls" aria-disabled={idle || undefined}>
+          <div className="now-page-controls" aria-disabled={(idle && !canShuffleAll) || undefined}>
             <button type="button" className="icon-btn" disabled={idle} aria-pressed={music.shuffled} aria-label="Shuffle" title="Shuffle" onClick={music.toggleShuffle}>
               <Shuffle size={20} />
             </button>
             <button type="button" className="round-btn lg" disabled={idle} aria-label="Previous track" onClick={music.previous}>
               <SkipBack size={20} />
             </button>
-            <button type="button" className="round-btn now-page-play" disabled={idle} aria-label={music.paused ? "Play" : "Pause"} onClick={music.toggle}>
+            <button
+              type="button"
+              className="round-btn now-page-play"
+              disabled={idle && !canShuffleAll}
+              aria-label={canShuffleAll ? "Play something from your library" : music.paused ? "Play" : "Pause"}
+              title={canShuffleAll ? "Play something from your library, shuffled" : undefined}
+              onClick={() => (canShuffleAll ? void music.playShuffled((library.data ?? []).map((t) => t.id)) : music.toggle())}
+            >
               {music.paused || idle ? <Play size={30} fill="currentColor" strokeWidth={0} /> : <Pause size={30} fill="currentColor" strokeWidth={0} />}
             </button>
             <button type="button" className="round-btn lg" disabled={idle} aria-label="Next track" onClick={music.next}>
@@ -118,19 +144,34 @@ export function NowPlayingPage() {
             />
             <span className="volume-value">{Math.round(Math.min(100, music.volume))}%</span>
             <SleepTimerButton />
-          </div>
-        </div>
-        <section className="panel now-page-queue" aria-label="Queue">
-          <div className="now-queue-head">
-            <h2>Queue</h2>
-            <span className="now-queue-count">{music.queue.length === 1 ? "1 track" : `${music.queue.length} tracks`}</span>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={music.queue.length === 0} onClick={music.stop}>
-              <Square size={13} /> Stop and clear
+            {/* Settings › Sound, from the player (D-265). */}
+            <button type="button" className="icon-btn" aria-label="Sound settings" title="Sound settings" onClick={() => void navigate({ to: "/settings", search: { tab: "sound" } })}>
+              <Settings size={19} />
             </button>
           </div>
+        </div>
+        <section className="panel now-page-queue" aria-label={panel === "queue" ? "Queue" : "Lyrics"}>
+          <div className="now-queue-head">
+            <div className="now-panel-tabs" role="tablist" aria-label="Beside the player">
+              {(["queue", "lyrics"] as const).map((key) => (
+                <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)}>
+                  {key === "queue" ? "Queue" : "Lyrics"}
+                </button>
+              ))}
+            </div>
+            {panel === "queue" && (
+              <>
+                <span className="now-queue-count">{music.queue.length === 1 ? "1 track" : `${music.queue.length} tracks`}</span>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={music.queue.length === 0} onClick={music.stop}>
+                  <Square size={13} /> Stop and clear
+                </button>
+              </>
+            )}
+          </div>
+          {panel === "lyrics" && <LyricsView track={track} time={music.time} onSeek={(seconds) => music.seek(seconds)} />}
           {/* Only when it really is empty (D-185): stopped with songs still in it, they show. */}
-          {music.queue.length === 0 && <p className="now-queue-empty">The queue is empty. Play a song, an album or a playlist from Music, or add songs to the queue from their menu.</p>}
-          <ol className="now-page-list">
+          {panel === "queue" && music.queue.length === 0 && <p className="now-queue-empty">The queue is empty. Play a song, an album or a playlist from Music, or add songs to the queue from their menu.</p>}
+          <ol className="now-page-list" hidden={panel !== "queue"}>
             {music.queue.map((queued, index) => (
               <li key={`${index}:${queued.id}`} aria-current={index === music.index ? "true" : undefined} className={index < music.index ? "played" : undefined}>
                 <button type="button" className="now-page-go" onClick={() => music.jump(index)}>

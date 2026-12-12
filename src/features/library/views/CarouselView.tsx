@@ -191,7 +191,7 @@ export function CarouselView({ cache, total, lead, slots, shape, params, leadAsp
 
 function CarouselCover({ item, index, front, shape, style, onPick }: { item: ItemCard; index: number; front: boolean; shape: string; style: CSSProperties; onPick: () => void }) {
   const band = caseBand(item);
-  const { selecting, checked, props } = useSelectable(item.id, index);
+  const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   return (
     <Link
       to={itemPath(item)}

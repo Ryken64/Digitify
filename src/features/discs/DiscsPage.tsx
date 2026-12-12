@@ -9,6 +9,7 @@ import { DISC_KINDS, useDiscs } from "../../lib/discs";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { bytes, duration } from "../../lib/format";
 import { libraryChanged } from "../../lib/queries";
+import { useKeptVolume } from "../../lib/sound";
 
 function languages(codes: string[]): string {
   const names = new Intl.DisplayNames(undefined, { type: "language" });
@@ -82,6 +83,8 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
   const [selected, setSelected] = useState<Set<number>>(() => new Set(contents.tracks.filter((t) => t.audio).map((t) => t.number)));
   const [error, setError] = useState<string | null>(null);
   useAmbientHold("media", playing !== null && !paused);
+  // An audio CD's tracks play at their kept volume, set in Settings › Sound (D-289).
+  const sound = useKeptVolume("disc");
 
   const play = (number: number) => {
     const element = audio.current;
@@ -160,7 +163,11 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
         ))}
       </ol>
       <audio
-        ref={audio}
+        ref={(element) => {
+          audio.current = element;
+          sound.ref(element);
+        }}
+        onVolumeChange={sound.onVolumeChange}
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
         onEnded={() => {

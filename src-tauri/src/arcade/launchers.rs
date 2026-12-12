@@ -132,10 +132,6 @@ pub(crate) struct EaManifest {
     pub launcher: Option<String>,
 }
 
-fn xml_text(text: &str) -> String {
-    text.trim().replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
-}
-
 /// The text inside the first `<tag …>…</tag>` of `xml`.
 fn xml_inner<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     let start = xml.find(&format!("<{tag}"))?;
@@ -155,7 +151,7 @@ pub(crate) fn ea_manifest(xml: &str) -> EaManifest {
         let element = &rest[..end];
         if let Some(open) = element.find('>') {
             let english = element[..open].contains("en_US");
-            titles.push((english, xml_text(&element[open + 1..])));
+            titles.push((english, super::artsources::xml_text(element[open + 1..].trim())));
         }
         rest = &rest[end..];
     }
@@ -169,7 +165,7 @@ pub(crate) fn ea_manifest(xml: &str) -> EaManifest {
         let block = &rest[..end];
         let trial = xml_inner(block, "trial").is_some_and(|t| t.trim() == "1" || t.trim().eq_ignore_ascii_case("true"));
         if !trial {
-            if let Some(path) = xml_inner(block, "filePath").map(xml_text).filter(|p| !p.is_empty()) {
+            if let Some(path) = xml_inner(block, "filePath").map(|t| super::artsources::xml_text(t.trim())).filter(|p| !p.is_empty()) {
                 launcher = Some(path);
                 break;
             }

@@ -153,6 +153,15 @@ macro_rules! online_only {
 }
 pub(crate) use online_only;
 
+/// A game's clip or screenshot Game media brought in (D-274), for Pictures' and Videos' own part
+/// at their end, Game Screenshots and Game Clips (D-275). Linked to its game: one unlinked is back
+/// in Digital as any other (D-294).
+macro_rules! game_media_item {
+    () => {
+        "EXISTS (SELECT 1 FROM game_media gm WHERE gm.item_id = i.id AND gm.game_id IS NOT NULL)"
+    };
+}
+
 macro_rules! photo_shape {
     () => {
         "(CASE WHEN json_extract(i.metadata, '$.width') >= 1.2 * json_extract(i.metadata, '$.height') THEN 'landscape' \
@@ -242,6 +251,10 @@ pub struct QueryParams {
     /// for it too (D-189); other lists without a category (Home's rows…) keep their order.
     #[serde(default)]
     pub online_last: bool,
+    /// Only what may be selected in this view (Select all): a game's clips and screenshots only in
+    /// their own tabs, Game Clips and Game Screenshots (D-295).
+    #[serde(default)]
+    pub selectable: bool,
 }
 
 
@@ -281,6 +294,9 @@ pub struct ItemCard {
     /// A Movies & Series link (D-241): `streaming` (opens in the browser) or `network` (a network
     /// copy, played here from a server on the local network).
     pub link: Option<String>,
+    /// A game's clip or screenshot, linked to its game (D-295): selected only in Game Clips and
+    /// Game Screenshots, and never removed while linked.
+    pub game_media: bool,
 }
 
 /**
@@ -381,6 +397,8 @@ pub struct SectionCounts {
     pub online: i64,
     pub streaming: i64,
     pub network: i64,
+    /// Games' clips or screenshots (D-275).
+    pub game: i64,
 }
 
 #[tauri::command]
@@ -391,13 +409,14 @@ pub async fn library_section_counts(state: State<'_, AppState>, params: QueryPar
 fn section_counts(conn: &Connection, params: &QueryParams) -> AppResult<SectionCounts> {
     let QueryParts { joins, filter, args, counted, .. } = QueryParts::new(params);
     let sql = format!(
-        "SELECT count(*), coalesce(sum({}), 0), coalesce(sum({}), 0), coalesce(sum({}), 0) FROM items i{joins}{filter}",
+        "SELECT count(*), coalesce(sum({}), 0), coalesce(sum({}), 0), coalesce(sum({}), 0), coalesce(sum({}), 0) FROM items i{joins}{filter}",
         online_only!(),
         linked("streaming"),
-        linked("network")
+        linked("network"),
+        game_media_item!()
     );
     let counts = conn.query_row(&sql, params_from_iter(args[..counted].iter()), |row| {
-        Ok(SectionCounts { total: row.get(0)?, online: row.get(1)?, streaming: row.get(2)?, network: row.get(3)? })
+        Ok(SectionCounts { total: row.get(0)?, online: row.get(1)?, streaming: row.get(2)?, network: row.get(3)?, game: row.get(4)? })
     })?;
     Ok(counts)
 }
@@ -441,7 +460,7 @@ const CARD_COLUMNS: &str = concat!("i.id, i.title, \
     (SELECT o.service FROM online_sources o WHERE o.item_id = i.id AND o.provider <> 'web' AND o.downloaded = 0), \
     json_extract(i.metadata, '$.discFormat'),     CASE WHEN c.handler = 'image' THEN ", photo_aspect!(), " END,     json_extract(i.metadata, '$.kind'), \
     coalesce((SELECT pr.completed FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), 0), \
-    json_extract(i.metadata, '$.coverView'),     (SELECT o.provider FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider IN ('streaming', 'network'))");
+    json_extract(i.metadata, '$.coverView'),     (SELECT o.provider FROM online_sources o WHERE o.item_id = i.id AND o.downloaded = 0 AND o.provider IN ('streaming', 'network')), ", game_media_item!());
 
 fn card(row: &Row<'_>) -> rusqlite::Result<ItemCard> {
     let formats: Option<String> = row.get(9)?;
@@ -473,6 +492,7 @@ fn card(row: &Row<'_>) -> rusqlite::Result<ItemCard> {
         completed: row.get::<_, i64>(20)? != 0,
         cover_view: CoverView::from_json(row.get(21)?),
         link: row.get(22)?,
+        game_media: row.get::<_, i64>(23)? != 0,
     })
 }
 
@@ -556,12 +576,26 @@ impl QueryParts {
             _ => {}
         }
         // Digital: files in the library; Online: imported from a link and played online (D-029).
+        // Pictures' and Videos' games' screenshots and clips are a tab of their own, Game Screenshots
+        // and Game Clips, not Digital's (D-283).
         match params.ownership.as_deref() {
-            Some("digital") => conditions.push("EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital')".into()),
+            Some("digital") => conditions.push(format!("EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital') AND NOT {}", game_media_item!())),
+            Some("game") => conditions.push(game_media_item!().into()),
             Some("online") => conditions.push(online_only!().into()),
             // Movies & Series from a link (D-242): a streaming service's page, or a copy on your network.
             Some(provider @ ("streaming" | "network")) => conditions.push(linked(provider)),
             _ => {}
+        }
+        // A game's clips and screenshots are picked only in Game Clips and Game Screenshots, and in
+        // the game's own collection (D-295, D-297).
+        if params.selectable && params.ownership.as_deref() != Some("game") {
+            match params.collection {
+                Some(collection) => {
+                    args.push(SqlValue::Integer(collection));
+                    conditions.push(format!("(NOT {} OR EXISTS (SELECT 1 FROM collections gc WHERE gc.id = ?{} AND gc.kind = 'game'))", game_media_item!(), args.len()));
+                }
+                None => conditions.push(format!("NOT {}", game_media_item!())),
+            }
         }
         let filter = if conditions.is_empty() { String::new() } else { format!(" WHERE {}", conditions.join(" AND ")) };
         let counted = args.len();
@@ -606,7 +640,17 @@ impl QueryParts {
             && params.category.as_deref() == Some("video")
             && search.is_none()
             && params.sort.as_deref() != Some("custom");
-        let order = if online_last {
+        // Pictures and Videos: the games' screenshots and clips after what's on this computer, below
+        // their own line (D-275), and before what plays online (D-283).
+        let games_last = matches!(params.ownership.as_deref(), None | Some("") | Some("all"))
+            && matches!(params.category.as_deref(), Some("pictures") | Some("videos"))
+            && search.is_none()
+            && params.sort.as_deref() != Some("custom");
+        let order = if games_last && online_last {
+            format!("{}, {}, {order}", online_only!(), game_media_item!())
+        } else if games_last {
+            format!("{}, {order}", game_media_item!())
+        } else if online_last {
             format!("{}, {order}", online_only!())
         } else if films_last {
             format!("{}, {}, {order}", linked("streaming"), linked("network"))
@@ -1211,6 +1255,8 @@ pub struct ItemDetail {
     /// The user's own rating, 1-5 stars, and note (D-049).
     pub rating: Option<i64>,
     pub note: Option<String>,
+    /// A game's clip or screenshot: the game it's linked to (D-295).
+    pub game: Option<NamedRef>,
 }
 
 #[tauri::command]
@@ -1251,6 +1297,7 @@ fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemD
                     online: None,
                     rating: row.get(15)?,
                     note: row.get(16)?,
+                    game: None,
                 })
             },
         )
@@ -1258,6 +1305,13 @@ fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemD
         .ok_or_else(|| AppError::msg("This item no longer exists."))?;
     detail.collections = crate::organize::item_collections(conn, id)?;
     detail.online = crate::online::source(conn, id)?;
+    detail.game = conn
+        .query_row(
+            "SELECT g.id, g.title FROM game_media m JOIN arcade_games g ON g.id = m.game_id WHERE m.item_id = ?1 ORDER BY m.pinned DESC LIMIT 1",
+            [id],
+            |row| Ok(NamedRef { id: row.get(0)?, name: row.get(1)? }),
+        )
+        .optional()?;
 
     detail.people = conn
         .prepare(
@@ -1554,6 +1608,7 @@ pub struct RemoveReport {
 pub async fn item_remove(app: tauri::AppHandle, state: State<'_, AppState>, ids: Vec<i64>, trash_managed_copies: bool) -> AppResult<RemoveReport> {
     with_library(&state, move |library| {
         let managed: Vec<std::path::PathBuf> = library.db.with(|conn| {
+            refuse_linked(conn, &ids)?;
             let tx = conn.transaction()?;
             // Into History (D-246), named as they were.
             let named = crate::history::items_named(&tx, &ids)?;
@@ -1587,6 +1642,21 @@ pub async fn item_remove(app: tauri::AppHandle, state: State<'_, AppState>, ids:
         Ok(report)
     })
     .await
+}
+
+/// A game's clip or screenshot stays while it's linked to its game (D-295), whichever way it's
+/// removed: unlinked first, it's removed as any other. Its file is never touched either way.
+pub(crate) fn refuse_linked(conn: &Connection, ids: &[i64]) -> AppResult<()> {
+    let mut linked = conn.prepare("SELECT 1 FROM game_media WHERE item_id = ?1 AND game_id IS NOT NULL LIMIT 1")?;
+    let count = ids.iter().filter(|id| linked.exists([**id]).unwrap_or(false)).count();
+    match count {
+        0 => Ok(()),
+        1 if ids.len() == 1 => Err(AppError::msg("This is a game's clip or screenshot, linked to its game. Unlink it first (Arcade › Configuration › Game Media), and then it can be removed.")),
+        1 => Err(AppError::msg("One of these is a game's clip or screenshot, linked to its game, so nothing was removed. Unlink it first (Arcade › Configuration › Game Media), and then it can be removed.")),
+        n => Err(AppError::msg(format!(
+            "{n} of these are games' clips or screenshots, linked to their games, so nothing was removed. Unlink them first (Arcade › Configuration › Game Media), and then they can be removed."
+        ))),
+    }
 }
 
 #[tauri::command]
@@ -1822,6 +1892,51 @@ mod tests {
         assert!((cards[0].aspect.unwrap() - 4.0 / 3.0).abs() < 1e-6);
         assert_eq!(cards[1].aspect, Some(0.4), "a very tall photo is kept to 0.4");
         assert_eq!(cards[2].aspect, None);
+    }
+
+    #[test]
+    fn game_screenshots_come_last_in_pictures() {
+        let conn = crate::db::memory();
+        let pictures = "(SELECT id FROM categories WHERE key = 'pictures')";
+        for title in ["A game shot", "Beach", "Zoo"] {
+            conn.execute(&format!("INSERT INTO items (category_id, title, sort_title) VALUES ({pictures}, ?1, ?1)"), [title]).unwrap();
+        }
+        conn.execute("INSERT INTO arcade_games (path, platform, title, sort_title) VALUES ('/f.exe', 'pc', 'Fortnite', 'fortnite')", []).unwrap();
+        conn.execute("INSERT INTO game_media (path, game_id, item_id, source, kind, added_at) VALUES ('/a.png', 1, 1, 'medal', 'picture', '2026-01-01')", []).unwrap();
+        let params = QueryParams { category: Some("pictures".into()), sort: Some("title".into()), limit: 50, ..Default::default() };
+        let titles: Vec<String> = query(&conn, &params).unwrap().items.into_iter().map(|card| card.title).collect();
+        assert_eq!(titles, ["Beach", "Zoo", "A game shot"], "the game's at the end");
+        assert_eq!(section_counts(&conn, &params).unwrap().game, 1);
+        // Tabs of their own (D-283): Digital without the game's, Game Screenshots only theirs.
+        let digital = QueryParams { ownership: Some("digital".into()), ..params.clone() };
+        conn.execute("INSERT INTO versions (item_id, kind) SELECT id, 'digital' FROM items", []).unwrap();
+        let titles = |p: &QueryParams| query(&conn, p).unwrap().items.into_iter().map(|card| card.title).collect::<Vec<_>>();
+        assert_eq!(titles(&digital), ["Beach", "Zoo"]);
+        assert_eq!(titles(&QueryParams { ownership: Some("game".into()), ..params.clone() }), ["A game shot"]);
+        // Select all outside Game Screenshots leaves a game's (D-295); in it, they're what it picks.
+        let picked = |params: &QueryParams| -> Vec<i64> {
+            let QueryParts { joins, filter, args, order, .. } = QueryParts::new(params);
+            ids(&conn, &format!("SELECT i.id FROM items i{joins}{filter} ORDER BY {order}"), &args).unwrap()
+        };
+        let all = picked(&params).len();
+        let selectable = QueryParams { selectable: true, ..params.clone() };
+        assert_eq!(picked(&selectable), [2, 3]);
+        assert_eq!(picked(&QueryParams { ownership: Some("game".into()), ..selectable.clone() }), [1]);
+        // In the game's own collection too (D-297); not in any other collection.
+        conn.execute("INSERT INTO collections (category_id, kind, name, sort_name, settings) VALUES ((SELECT id FROM categories WHERE key = 'pictures'), 'game', 'Fortnite', 'fortnite', json_object('game', 1))", []).unwrap();
+        let own = conn.last_insert_rowid();
+        conn.execute("INSERT INTO collections (category_id, name, sort_name) VALUES ((SELECT id FROM categories WHERE key = 'pictures'), 'Wins', 'wins')", []).unwrap();
+        let wins = conn.last_insert_rowid();
+        conn.execute("INSERT INTO item_collections (item_id, collection_id) VALUES (1, ?1), (1, ?2), (2, ?2)", [own, wins]).unwrap();
+        assert_eq!(picked(&QueryParams { collection: Some(own), ..selectable.clone() }), [1]);
+        assert_eq!(picked(&QueryParams { collection: Some(wins), ..selectable.clone() }), [2]);
+        // Linked, it isn't removed; unlinked, it's back in Digital and can be.
+        assert!(refuse_linked(&conn, &[1]).is_err());
+        conn.execute("UPDATE game_media SET game_id = NULL", []).unwrap();
+        assert!(refuse_linked(&conn, &[1]).is_ok());
+        assert_eq!(titles(&digital).len(), all);
+        let online = QueryParams { ownership: Some("online".into()), ..params };
+        assert_eq!(section_counts(&conn, &online).unwrap().game, 0, "only what plays online");
     }
 
     #[test]

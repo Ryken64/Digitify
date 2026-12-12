@@ -29,7 +29,7 @@ export function blockLeft(rowWidths: number[], cardWidths: number[], width: numb
 const SMALLEST = 0.8;
 const LARGEST = 1.25;
 
-export interface Justified {
+interface Justified {
   /** Where each row starts, then the count: row r holds `starts[r]` to `starts[r + 1] - 1`. */
   starts: number[];
   /** Each row's size against the chosen one (1 = as chosen). */

@@ -7,6 +7,7 @@ import { useItem } from "../../lib/queries";
 import { BackButton } from "../../components/BackButton";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
+import { useKeptVolume } from "../../lib/sound";
 
 /**
  * Where YouTube's player is hosted from: on Linux a local http page (D-032), since the interface's
@@ -44,6 +45,8 @@ export function embedUrl(source: OnlineSource, origin: string, host: string | nu
 function Player({ item, source }: { item: ItemDetail; source: OnlineSource }) {
   const [error, setError] = useState<string | null>(null);
   const host = useEmbedHost();
+  // A link Digitify plays itself, at the online player's kept volume (D-289); a site's own player has its own.
+  const sound = useKeptVolume("online");
   const embed = host === undefined ? null : embedUrl(source, window.location.origin, host);
   const tall = source.provider === "spotify" ? (source.kind === "track" ? 352 : 480) : undefined;
   const open = () => void api.onlineOpen(item.id).catch((reason) => setError(errorText(reason)));
@@ -60,9 +63,9 @@ function Player({ item, source }: { item: ItemDetail; source: OnlineSource }) {
             referrerPolicy="strict-origin-when-cross-origin"
           />
         ) : item.handler === "audio" ? (
-          <audio src={source.url} controls autoPlay />
+          <audio ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
         ) : (
-          <video src={source.url} controls autoPlay />
+          <video ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
         )}
       </div>
       <div className="online-actions">

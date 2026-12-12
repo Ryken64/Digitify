@@ -1,17 +1,21 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { AppWindow, CheckCircle2, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, Info, LoaderCircle, Pencil, RefreshCw, RotateCcw, SquareArrowOutUpRight, X } from "lucide-react";
+import { AppWindow, CheckCircle2, Settings, ChevronDown, CircleSlash, CircleAlert, Clock, FolderPlus, ImageDown, Info, LoaderCircle, Pencil, RefreshCw, RotateCcw, SquareArrowOutUpRight, X } from "lucide-react";
 import { api, errorText, onLinux, type ArcadeEmulator, type ArcadeEmulatorStatus, type ArcadeFolder, type ArcadeGame, type ArcadeStatus } from "../../lib/api";
+import { folderOf } from "../../lib/format";
 import { usePreferences } from "../../lib/preferences";
-import { Dialog, Switch } from "../../components/common";
+import { Dialog } from "../../components/common";
 import { EmulatorMark, LogoMark } from "./logos";
+import { GameMediaTab } from "./GameMedia";
+import { FolderField, OptionRow, SetupCard } from "./SetupParts";
 import { PLATFORM_NAMES, playTime, listOf, scanSummary, CONSOLE_MAKERS } from "./shared";
 
 /** Configuration (Emulators & folders until D-197, D-113): launchers, emulators, consoles, and folders and covers, in tabs. */
 
-type SetupTab = "launchers" | "emulators" | "consoles" | "folders";
+type SetupTab = "launchers" | "emulators" | "consoles" | "folders" | "media";
 
 /** Emulators & folders' groups of emulators, by the maker of the consoles they play (D-113). */
 const EMULATOR_GROUPS: { name: string; keys: ArcadeEmulator[] }[] = [
@@ -27,9 +31,11 @@ const EMULATOR_GROUPS: { name: string; keys: ArcadeEmulator[] }[] = [
  * D-240). Launchers (the stores and programs added by hand), Emulators (grouped by maker, one row
  * each, its folders opening beneath it), Consoles (which emulator plays each console) and Folders & covers.
  */
-export function Setup({ status, onChanged, onAddProgram }: { status: ArcadeStatus; onChanged: () => void; onAddProgram: () => void }) {
+export function Setup({ status, onChanged, onAddProgram, inSettings }: { status: ArcadeStatus; onChanged: () => void; onAddProgram: () => void; inSettings?: boolean }) {
   const [tab, setTab] = useState<SetupTab>("launchers");
   const [error, setError] = useState<string | null>(null);
+  // Every tab is the same size (D-277): the box keeps one height, and what doesn't fit of a tab
+  // scrolls inside it; only the tab's content changes, with a short fade.
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -50,21 +56,32 @@ export function Setup({ status, onChanged, onAddProgram }: { status: ArcadeStatu
     ["emulators", "Emulators", `${emulatorsFound}`],
     ["consoles", "Consoles", `${consolesFound}`],
     ["folders", "Folders & covers", null],
+    // Clips and screenshots of the games (D-274), all in one place.
+    ["media", "Game media", null],
   ];
   return (
     <section className="arcade-setup" aria-label="Configuration">
-      <div className="segmented arcade-setup-tabs" role="tablist" aria-label="Configuration">
-        {tabs.map(([key, label, count]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} aria-pressed={tab === key} onClick={() => setTab(key)}>
-            {label}
-            {count != null && <span className="count">{count}</span>}
-          </button>
-        ))}
+      <div className="arcade-setup-top">
+        <div className="segmented arcade-setup-tabs" role="tablist" aria-label="Configuration">
+          {tabs.map(([key, label, count]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+              {label}
+              {count != null && <span className="count">{count}</span>}
+            </button>
+          ))}
+        </div>
+        {/* Settings › Arcade, where Configuration is too with Arcade's other settings (D-278). */}
+        {!inSettings && (
+          <Link to="/settings" search={{ tab: "arcade" }} className="btn btn-sm arcade-setup-settings" title="Arcade's settings">
+            <Settings size={15} /> Settings
+          </Link>
+        )}
       </div>
       {tab === "launchers" && <LaunchersTab status={status} games={games.data} onRun={run} onAddProgram={onAddProgram} />}
       {tab === "emulators" && <EmulatorsTab status={status} onRun={run} />}
       {tab === "consoles" && <ConsolesTab status={status} games={games.data} />}
       {tab === "folders" && <FoldersTab status={status} games={games.data} onRun={run} />}
+      {tab === "media" && <GameMediaTab games={games.data} onRun={run} />}
       {error && <p className="notice danger">{error}</p>}
     </section>
   );
@@ -138,25 +155,24 @@ function SteamOptions({ onRun }: { onRun: Run }) {
   const { preferences, update } = usePreferences();
   const auto = preferences.arcade.steamHoursAuto;
   return (
-    <div className="arcade-emulator-details">
-      <div className="launcher-option">
-        <span>
-          <strong>Keep Steam's hours up to date</strong>
-          <span className="muted">
+    <div className="arcade-emulator-details setup-details">
+      <p className="setup-eyebrow">Play time</p>
+      <ul className="setup-options">
+        <li>
+          <OptionRow checked={auto} title="Keep Steam's hours up to date" onChange={(steamHoursAuto) => update((c) => ({ arcade: { ...c.arcade, steamHoursAuto } }))}>
             {auto
               ? "Digitify brings in the time Steam records for your games by itself, when it opens and every few minutes, so each game's total matches Steam's."
               : "Off: Steam's time comes in only when you bring it in."}
+          </OptionRow>
+        </li>
+        <li className="setup-option-action">
+          <span className="setup-option-text">
+            <b>Steam's hours now</b>
+            <small>See what Steam has recorded and bring it in.</small>
           </span>
-        </span>
-        <Switch checked={auto} label="Keep Steam's hours up to date" onChange={(steamHoursAuto) => update((c) => ({ arcade: { ...c.arcade, steamHoursAuto } }))} />
-      </div>
-      <div className="launcher-option">
-        <span>
-          <strong>Steam's hours now</strong>
-          <span className="muted">See what Steam has recorded and bring it in.</span>
-        </span>
-        <SteamHoursButton onRun={onRun} />
-      </div>
+          <SteamHoursButton onRun={onRun} />
+        </li>
+      </ul>
     </div>
   );
 }
@@ -361,69 +377,74 @@ function FoldersTab({ status, games, onRun }: { status: ArcadeStatus; games: Arc
       const queued = await api.arcadeFindCovers(bare.map((g) => g.id), true);
       setCoverNote(queued > 0 ? `Looking for ${queued} ${queued === 1 ? "cover" : "covers"}; they appear as they're found.` : "No cover found for them anywhere Arcade looks.");
     });
+  const arcade = preferences.arcade;
   return (
-    <div className="arcade-setup-row">
-      <div className="arcade-setup-block">
-        <h3>More game folders</h3>
-        <p className="muted">Searched for every kind of game, besides each emulator's folders.</p>
-        {status.folders.length > 0 && (
-          <ul className="arcade-folders">
-            {status.folders.map((folder) => (
-              <li key={folder.id ?? folder.path} className={folder.exists ? "" : "missing"}>
-                <span title={folder.path}>{folder.path}</span>
-                {!folder.exists && <em>not found</em>}
-                <button type="button" className="icon-btn" aria-label={`Remove ${folder.path}`} onClick={() => void onRun(() => api.arcadeFolderRemove(folder.id!))}>
-                  <X size={15} />
-                </button>
-              </li>
-            ))}
+    <div className="arcade-setup-pane fill">
+      <div className="setup-grid">
+        <SetupCard
+          title="Game folders"
+          count={status.folders.length}
+          description="Searched for every kind of game, besides each emulator's and launcher's own folders."
+          foot={
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => void addFolder()}>
+                <FolderPlus size={15} /> Add a folder…
+              </button>
+              <span className="muted">{scanNote ?? "Look for games looks again in every emulator's and launcher's folders and these, for games added or gone."}</span>
+            </>
+          }
+          action={
+            <button type="button" className="btn btn-sm" disabled={scanning || !canScan} onClick={() => void scan()}>
+              {scanning ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />} Look for games
+            </button>
+          }
+        >
+          {status.folders.length > 0 ? (
+            <ul className="setup-fields flat">
+              {status.folders.map((folder) => (
+                <li key={folder.id ?? folder.path}>
+                  <FolderField path={folder.path} missing={!folder.exists} note={!folder.exists && <em>not found</em>}>
+                    <button type="button" className="icon-btn" aria-label={`Remove ${folder.path}`} title="Stop looking in it" onClick={() => void onRun(() => api.arcadeFolderRemove(folder.id!))}>
+                      <X size={15} />
+                    </button>
+                  </FolderField>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted setup-none">None added. Arcade already looks in your emulators' and launchers' folders.</p>
+          )}
+        </SetupCard>
+        <SetupCard
+          title="Covers"
+          description="Where the games' covers come from, and their shape."
+          foot={
+            <>
+              <button type="button" className="btn btn-sm" disabled={bare.length === 0} onClick={() => void findMissing()}>
+                <ImageDown size={15} /> Find missing covers
+              </button>
+              <span className="muted">{coverNote ?? (bare.length === 0 ? "Every game has a cover." : `${bare.length} ${bare.length === 1 ? "game has" : "games have"} no cover yet. This looks online even when downloads are off.`)}</span>
+            </>
+          }
+        >
+          <ul className="setup-options">
+            <li>
+              <OptionRow checked={arcade.steamCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, steamCovers: on } }))} title="Steam-size covers">
+                Every game's box the shape of Steam's covers (600 × 900). Epic's covers fill it; a cover of another shape shows whole, its edges filled with a blur of itself; one you framed keeps its framing. Find covers and Find missing covers look for that shape first.
+              </OptionRow>
+            </li>
+            <li>
+              <OptionRow checked={arcade.followLauncherCovers} onChange={followLaunchers} title="Keep launchers' covers up to date">
+                Steam and Epic Games games showing their launcher's cover take the new one when the launcher changes it, each time Digitify opens and as games are installed. A cover you chose or found elsewhere stays.
+              </OptionRow>
+            </li>
+            <li>
+              <OptionRow checked={arcade.downloadCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, downloadCovers: on } }))} title="Download covers">
+                For each game found: GameCube, Wii, 3DS and Wii U from GameTDB by the game's ID; every console from libretro-thumbnails by the game's name; Steam and GOG games from their stores; other PC games from Steam's store and the Microsoft Store by their name. With LaunchBox's database or a SteamGridDB key (Settings › Arcade), from them too. A launcher's own cover, and the ones on this computer (Dolphin's, RetroArch's), come first.
+              </OptionRow>
+            </li>
           </ul>
-        )}
-        <div className="arcade-scan-row">
-          <button type="button" className="btn btn-sm" onClick={() => void addFolder()}>
-            <FolderPlus size={15} /> Add a folder…
-          </button>
-          <button type="button" className="btn btn-sm" disabled={scanning || !canScan} onClick={() => void scan()}>
-            {scanning ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />} Look for games
-          </button>
-        </div>
-        <p className="muted arcade-scan-note">{scanNote ?? "Looks again in every emulator's and launcher's folders and these, for games added or gone."}</p>
-      </div>
-      <div className="arcade-setup-block">
-        <h3>Covers</h3>
-        <label className="arcade-switch-row">
-          <Switch checked={preferences.arcade.steamCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, steamCovers: on } }))} label="Steam-size covers" />
-          <span>
-            Steam-size covers
-            <small>
-              Every game's box the shape of Steam's covers (600 × 900). Epic's covers fill it; a cover of another shape shows whole, its edges filled with a blur of itself; one you framed keeps its framing. Find covers and Find missing covers look for that shape first.
-            </small>
-          </span>
-        </label>
-        <label className="arcade-switch-row">
-          <Switch checked={preferences.arcade.followLauncherCovers} onChange={followLaunchers} label="Keep launchers' covers up to date" />
-          <span>
-            Keep launchers' covers up to date
-            <small>
-              Steam and Epic Games games showing their launcher's cover take the new one when the launcher changes it, each time Digitify opens and as games are installed. A cover you chose or found elsewhere stays.
-            </small>
-          </span>
-        </label>
-        <label className="arcade-switch-row">
-          <Switch checked={preferences.arcade.downloadCovers} onChange={(on) => update((c) => ({ arcade: { ...c.arcade, downloadCovers: on } }))} label="Download covers" />
-          <span>
-            Download covers
-            <small>
-              For each game found: GameCube, Wii, 3DS and Wii U from GameTDB by the game's ID; every console from libretro-thumbnails by the game's name; Steam and GOG games from their stores; other PC games from Steam's store and the Microsoft Store by their name. With LaunchBox's database or a SteamGridDB key (Settings › Arcade), from them too. A launcher's own cover, and the ones on this computer (Dolphin's, RetroArch's), come first.
-            </small>
-          </span>
-        </label>
-        <div className="arcade-missing-covers">
-          <button type="button" className="btn btn-sm" disabled={bare.length === 0} onClick={() => void findMissing()}>
-            <ImageDown size={15} /> Find missing covers
-          </button>
-          <span className="muted">{coverNote ?? (bare.length === 0 ? "Every game has a cover." : `${bare.length} ${bare.length === 1 ? "game has" : "games have"} no cover yet. This looks online even when downloads are off.`)}</span>
-        </div>
+        </SetupCard>
       </div>
     </div>
   );
@@ -454,6 +475,8 @@ function OpenButton({ name, onOpen }: { name: string; onOpen: () => Promise<void
     </button>
   );
 }
+
+/** The folder a file is in (a program's, a playlist's), to open. */
 
 /** "GameCube and Wii"; RetroArch plays its playlists' consoles. */
 function consolesOf(emulator: ArcadeEmulatorStatus): string {
@@ -526,9 +549,11 @@ function EmulatorRow({ emulator, open, onToggle, onRun }: { emulator: ArcadeEmul
         )}
       </div>
       {emulator.found && open && (
-        <div className="arcade-emulator-details">
-          <div className="arcade-emulator-program">
-            <span className="arcade-emulator-path" title={emulator.found}>{emulator.found}</span>
+        <div className="arcade-emulator-details setup-details">
+          <p className="setup-eyebrow">
+            Program<span className="muted">{emulator.picked ? " · chosen by you" : " · found by itself"}</span>
+          </p>
+          <FolderField path={emulator.found} opens={folderOf(emulator.found)}>
             {/* Find it automatically first, then Change… and Don't use (D-184). */}
             {emulator.picked && (
               <button type="button" className="icon-btn" aria-label="Find it automatically" title="Find it automatically" onClick={() => void onRun(() => api.arcadeSetEmulator(emulator.key, null))}>
@@ -545,47 +570,44 @@ function EmulatorRow({ emulator, open, onToggle, onRun }: { emulator: ArcadeEmul
             >
               <CircleSlash size={14} /> Don't use
             </button>
-          </div>
+          </FolderField>
           {playlists ? (
             <>
-              <p className="arcade-emulator-label">
-                Playlists
-                <span className="muted"> · each game starts with the core its playlist names</span>
+              <p className="setup-eyebrow">
+                Playlists<span className="muted"> · each game starts with the core its playlist names</span>
               </p>
-              <ul className="arcade-folders small">
+              <ul className="setup-fields flat">
                 {emulator.folders.map((folder) => (
-                  <li key={folder.path} className={folder.exists ? "" : "missing"}>
-                    <span title={folder.path}>{folder.path}</span>
-                    {!folder.exists && <em>not found</em>}
+                  <li key={folder.path}>
+                    <FolderField path={folder.path} opens={folderOf(folder.path)} missing={!folder.exists} note={!folder.exists && <em>not found</em>} />
                   </li>
                 ))}
               </ul>
             </>
           ) : (
             <>
-              <p className="arcade-emulator-label">
-                Game folders
-                <span className="muted">{emulator.customFolders ? " · set here" : ` · from ${emulator.name}'s settings`}</span>
+              <p className="setup-eyebrow">
+                Game folders<span className="muted">{emulator.customFolders ? " · set here" : ` · from ${emulator.name}'s settings`}</span>
               </p>
               {emulator.folders.length > 0 ? (
-                <ul className="arcade-folders small">
+                <ul className="setup-fields flat">
                   {emulator.folders.map((folder, index) => (
-                    <li key={folder.path} className={folder.exists ? "" : "missing"}>
-                      <span title={folder.path}>{folder.path}</span>
-                      {!folder.exists && <em>not found</em>}
-                      <button type="button" className="icon-btn" aria-label={`Change ${folder.path}`} title="Change…" onClick={() => void changeFolder(index)}>
-                        <Pencil size={14} />
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={`Remove ${folder.path}`} title="Remove" onClick={() => void saveFolders(emulator.folders.filter((_, i) => i !== index))}>
-                        <X size={14} />
-                      </button>
+                    <li key={folder.path}>
+                      <FolderField path={folder.path} missing={!folder.exists} note={!folder.exists && <em>not found</em>}>
+                        <button type="button" className="icon-btn" aria-label={`Change ${folder.path}`} title="Change…" onClick={() => void changeFolder(index)}>
+                          <Pencil size={14} />
+                        </button>
+                        <button type="button" className="icon-btn" aria-label={`Remove ${folder.path}`} title="Remove" onClick={() => void saveFolders(emulator.folders.filter((_, i) => i !== index))}>
+                          <X size={14} />
+                        </button>
+                      </FolderField>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted">No game folder yet.</p>
+                <p className="muted setup-none">No game folder yet.</p>
               )}
-              <div className="arcade-emulator-actions">
+              <div className="setup-card-foot">
                 <button type="button" className="btn btn-sm" onClick={() => void addFolder()}>
                   <FolderPlus size={14} /> Add folder…
                 </button>

@@ -103,7 +103,7 @@ pub struct TrackFilter {
     pub items: Option<Vec<i64>>,
 }
 
-fn tracks(conn: &Connection, filter: &TrackFilter) -> AppResult<Vec<Track>> {
+pub(crate) fn tracks(conn: &Connection, filter: &TrackFilter) -> AppResult<Vec<Track>> {
     let mut sql = String::from(TRACK_SELECT);
     let mut args: Vec<rusqlite::types::Value> = Vec::new();
     if let Some(playlist) = filter.playlist {
@@ -373,11 +373,7 @@ pub async fn playlists_list(state: State<'_, AppState>) -> AppResult<Vec<Playlis
 }
 
 fn clean_name(name: &str) -> AppResult<String> {
-    let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
-    if name.is_empty() {
-        return Err(AppError::msg("Give the playlist a name."));
-    }
-    Ok(name)
+    crate::organize::clean_name(name, 120).ok_or_else(|| AppError::msg("Give the playlist a name."))
 }
 
 #[tauri::command]
@@ -557,7 +553,7 @@ fn resolve(library: &Library, parts: &[i64]) -> AppResult<Vec<QueueEntry>> {
 }
 
 /// Starts the audio-only mpv, or returns the running one's command queue.
-async fn session(app: &AppHandle, state: &MusicState, volume: f64) -> AppResult<mpsc::UnboundedSender<String>> {
+async fn session(app: &AppHandle, state: &MusicState, volume: f64, muted: bool) -> AppResult<mpsc::UnboundedSender<String>> {
     {
         let mut guard = state.session.lock().map_err(|_| AppError::msg("music state is unavailable"))?;
         if let Some(session) = guard.as_mut() {
@@ -582,6 +578,8 @@ async fn session(app: &AppHandle, state: &MusicState, volume: f64) -> AppResult<
             // The queue repeats unless turned off (D-258), for as long as this player runs.
             "--loop-playlist=inf".into(),
             format!("--volume={}", volume.clamp(0.0, 100.0).round()),
+            // Silenced in Settings › Sound or the player (D-289): it starts so.
+            format!("--mute={}", if muted { "yes" } else { "no" }),
             "--input-default-bindings=no".into(),
             "--load-scripts=no".into(),
             "--ytdl=no".into(),
@@ -614,20 +612,21 @@ async fn session(app: &AppHandle, state: &MusicState, volume: f64) -> AppResult<
         player::send(&commands, json!({ "command": ["observe_property", index + 1, name] }));
     }
     log::info!("music player started (mpv pid {})", child.id());
+    crate::crossfade::warm();
     *state.session.lock().map_err(|_| AppError::msg("music state is unavailable"))? = Some(Session { child, commands: commands.clone() });
     Ok(commands)
 }
 
 /// Plays these tracks as the queue, starting with the one at `start`.
 #[tauri::command]
-pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, start: usize, volume: f64) -> AppResult<Vec<QueueEntry>> {
+pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, start: usize, volume: f64, muted: Option<bool>) -> AppResult<Vec<QueueEntry>> {
     let library = app.state::<AppState>().library()?;
     let wanted = tracks.get(start).copied();
     let entries = blocking(move || resolve(&library, &tracks)).await?;
     if entries.is_empty() {
         return Err(AppError::msg("None of these tracks can be found. If they're on a drive that isn't connected, connect it."));
     }
-    let commands = session(&app, &state, volume).await?;
+    let commands = session(&app, &state, volume, muted.unwrap_or(false)).await?;
     let index = wanted.and_then(|id| entries.iter().position(|e| e.track.id == id)).unwrap_or(0);
     // Paused while the queue is put together, so the first track doesn't sound for a moment before
     // the chosen one starts (D-183).
@@ -643,10 +642,10 @@ pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Ve
 
 /// Adds tracks to the queue: after the current track (`next`) or at the end.
 #[tauri::command]
-pub async fn music_enqueue(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, next: bool, volume: f64) -> AppResult<Vec<QueueEntry>> {
+pub async fn music_enqueue(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, next: bool, volume: f64, muted: Option<bool>) -> AppResult<Vec<QueueEntry>> {
     let library = app.state::<AppState>().library()?;
     let entries = blocking(move || resolve(&library, &tracks)).await?;
-    let commands = session(&app, &state, volume).await?;
+    let commands = session(&app, &state, volume, muted.unwrap_or(false)).await?;
     let ordered: Vec<&QueueEntry> = if next { entries.iter().rev().collect() } else { entries.iter().collect() };
     for entry in ordered {
         player::send(&commands, json!({ "command": ["loadfile", entry.path, if next { "insert-next" } else { "append-play" }] }));
@@ -654,9 +653,23 @@ pub async fn music_enqueue(app: AppHandle, state: State<'_, MusicState>, tracks:
     Ok(entries)
 }
 
+/// Sends a message to the queue's mpv, when it's running (for the crossfade, D-266).
+pub(crate) fn send_main(app: &AppHandle, message: Value) {
+    if let Some(state) = app.try_state::<MusicState>() {
+        if let Some(session) = state.session.lock().ok().as_ref().and_then(|guard| guard.as_ref()) {
+            player::send(&session.commands, message);
+        }
+    }
+}
+
 /// An mpv command for the music player, e.g. `["cycle", "pause"]` or `["playlist-next"]`.
 #[tauri::command]
-pub fn music_command(state: State<'_, MusicState>, args: Vec<Value>) -> AppResult<()> {
+pub fn music_command(app: AppHandle, state: State<'_, MusicState>, args: Vec<Value>) -> AppResult<()> {
+    // Anything but the volume ends a crossfade under way (D-266): a pause, a skip, a seek.
+    let volume = args.first().and_then(Value::as_str) == Some("set_property") && args.get(1).and_then(Value::as_str) == Some("volume");
+    if !volume {
+        crate::crossfade::cancel(&app);
+    }
     let guard = state.session.lock().map_err(|_| AppError::msg("music state is unavailable"))?;
     let session = guard.as_ref().ok_or_else(|| AppError::msg("nothing is playing"))?;
     player::send(&session.commands, json!({ "command": args }));
@@ -665,7 +678,8 @@ pub fn music_command(state: State<'_, MusicState>, args: Vec<Value>) -> AppResul
 
 /// Stops the music and closes its mpv.
 #[tauri::command]
-pub fn music_stop(state: State<'_, MusicState>) -> AppResult<()> {
+pub fn music_stop(app: AppHandle, state: State<'_, MusicState>) -> AppResult<()> {
+    crate::crossfade::cancel(&app);
     stop(&state);
     Ok(())
 }
@@ -689,6 +703,7 @@ fn stop(state: &MusicState) {
 
 /// Called when the app exits: mpv must never outlive Digitify.
 pub fn shutdown(app: &AppHandle) {
+    crate::crossfade::cancel(app);
     if let Some(state) = app.try_state::<MusicState>() {
         if let Ok(mut guard) = state.session.lock() {
             if let Some(mut session) = guard.take() {

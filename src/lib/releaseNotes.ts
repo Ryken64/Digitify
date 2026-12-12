@@ -12,6 +12,57 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    // 0.15.2 never went out: its notes are 0.16.0's too.
+    version: "0.16.0",
+    date: "2026-12-12",
+    added: [
+      // Arcade
+      { icon: "gamepad", title: "Your game clips and screenshots", text: "Clips and screenshots from Medal, from Steam and from any folder you pick for a game show up by themselves a few seconds after you save them. Each game gets a collection in Videos and Pictures with its cover, and its clips and screenshots appear in a row in the game's details, newest first, to open one by one. A Medal clip keeps the title you gave it in Medal (a name you give it in Digitify stays). Your files always stay where they are." },
+      { icon: "gamepad", title: "Game media, set up your way", text: "Arcade › Configuration › Game media turns Medal and Steam on or off (a new library starts with them off) and adds a Game media watched folder for any game. Each shows whether it's Watching or Not connected, as Library watched folders do. Linked shows what belongs to each game and Not matched what still needs one; the expand button opens both in a large window. Look now tells you what it found." },
+      { icon: "gamepad", title: "A game's folders & files", text: "A game's Folders & files shows, each in its own box, the folders it watches and all of its clips and screenshots. Those from Medal, Steam or a watched folder go with their source: turn it off or unlink it and they leave, then come back as they were, favorites and collections included, when you turn it on again. Files you add yourself can be moved to another game or unlinked one by one." },
+      { icon: "gamepad", title: "Clips and screenshots whole", text: "Clips and screenshots show whole, wide or tall, never cut. A clip has play, a timeline and its own volume." },
+      // Library
+      { icon: "library", title: "Game Clips and Game Screenshots", text: "Pictures has a Game Screenshots tab and Videos a Game Clips tab. Select many at once there, or in a game's collection, to make them favorites or add them to a collection. Click a part's heading to fold it away and back." },
+      { icon: "download", title: "Library watched folders", text: "Add a folder now asks whether to watch it, so new files come in by themselves. Downloads & Imports › Library watched folders lists them all, to pause, resume or remove; each keeps its category, and a folder can be watched again for another. The folders you already watched carry on." },
+      { icon: "image", title: "Paste pictures", text: "Copy a picture or a GIF on the web and press Ctrl+V in Pictures, or drag it straight onto Pictures. A GIF keeps moving and a photo its full size. Pictures copied in File Explorer paste too." },
+      { icon: "library", title: "Find duplicates", text: "Settings › Library › Library check finds the same file, picture or song more than once. Choose the one to keep; the others leave Digitify, their files staying where they are." },
+      // Viewers
+      { icon: "image", title: "Viewers in a new look", text: "Pictures, videos, movies, series, books, comics and PDFs open with a thin bar at the top and one at the bottom, like Windows 11's Photos. In full screen the bars hide after a few seconds and come back when you move the mouse. The picture viewer also shows the picture's size and has a zoom slider." },
+      // Music and sound
+      { icon: "music", title: "A volume for each sound", text: "Settings › Sound › Volume has a slider and a mute for each kind of sound: menu music, your music, videos, movies and series, game clips, interface sounds, online videos and audio CDs. Each starts at 70% and is remembered." },
+      { icon: "music", title: "Crossfade", text: "Settings › Sound › Crossfade blends the end of one song into the next, for 2 to 12 seconds. Off unless you turn it on." },
+      { icon: "music", title: "Lyrics", text: "Now playing's Lyrics tab shows a song's words, from a .lrc file next to it or from its tags. Timed lyrics follow along; click a line to play from there. Edit details can add, replace or remove a song's lyrics file." },
+      { icon: "music", title: "A fuller player", text: "The player at the top has shuffle and repeat too. On Now playing with nothing queued, Play starts a random song from your library, with the rest shuffled after it." },
+      // Around Digitify
+      { icon: "download", title: "More in Downloads & Imports", text: "Backups and Check for updates are there, and downloading LaunchBox's database shows its progress and stays in History. Library watched folders and History each open larger from their expand button." },
+      { icon: "monitor", title: "A clock in the bar", text: "The time shows at the top, next to your profile; point at it for the date." },
+    ],
+    fixed: [
+      "A folder's button in Arcade's Configuration opens that folder again, not Documents.",
+      "Dolphin's and other emulators' game folders show and open correctly.",
+      "Look now no longer says Nothing new when it did find files.",
+      "A clip or screenshot you delete leaves its game; one whose folder you move or rename keeps its favorites and collections.",
+      "Screenshots added to a game in an earlier version can be moved or unlinked like any other.",
+      "Pictures' and Videos' Digital tabs no longer count game screenshots and clips.",
+      "The Videos player no longer shows Subtitles; Movies & Series keeps them.",
+      "Arcade's Configuration is tidier: each tab in cards of the same size, with a button to Settings › Arcade.",
+      "Library categories come in a clearer order: Pictures, Videos, Music, Movies & Series, Books (an order you set stays).",
+      "Select in the Library picks items only, not collections or playlists.",
+      "Mark as watched is for movies and series only.",
+      "Covers no longer show cut or with lines after you change category or view.",
+      "A game's details fit on the screen, even in a small window, and keep their size between Screenshots and Clips.",
+      "Now playing's Queue and Lyrics keep the same size, full or empty.",
+      "Scroll to top works in Settings and on your profile too, and the buttons at the top are in a clearer order.",
+      "An empty Library category offers the same Add options as the one at the top.",
+      "Configuration's Game media checks Medal's folder once each time it refreshes, not several times.",
+      "A pasted picture whose name has an & keeps the whole name.",
+      "A video in Videos opens straight in the player, with Details at the top for its page, as a photo does in Pictures. Movies & Series still open their page first.",
+      "Details in the player keeps the video playing in a corner when Back does (Settings › Library › Watching).",
+      "The image viewer's buttons are where the video player's are: Info and Details beside Back, turning, mirroring and the background at the bottom in the middle.",
+      "Downloads & Imports' History removes one entry at a time with its ×; your library isn't touched.",
+    ],
+  },
+  {
     version: "0.15.1",
     date: "2026-12-08",
     added: [

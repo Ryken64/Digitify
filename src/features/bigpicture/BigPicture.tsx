@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CalendarHeart, Gamepad2, House, LibraryBig, LogOut, MousePointer2, Pause, Play, Search, Settings2, SkipBack, SkipForward, X, Joystick, Music, VolumeOff, Clapperboard } from "lucide-react";
+import { timeOfDay, useMinute } from "../../lib/clock";
 import { api } from "../../lib/api";
 import { exitBigPicture, focusFirst, moveFocus, takeIntro } from "../../lib/bigpicture";
 import { ambientEngine } from "../../lib/ambient/engine";
@@ -49,12 +50,7 @@ function useButtons() {
 }
 
 function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return <span className="bp-clock">{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>;
+  return <span className="bp-clock">{timeOfDay(useMinute())}</span>;
 }
 
 /** Achievements in Big Picture (D-120): the same list, on Big Picture's screen. */

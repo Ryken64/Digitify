@@ -4,10 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { api, errorText, type Handler, type ItemDetail, type PersonInput } from "../../lib/api";
 import { libraryChanged, useCategories } from "../../lib/queries";
-import { Dialog, Field } from "../../components/common";
+import { Dialog, Field, FieldGroup } from "../../components/common";
 import { SeriesEpisodesEditor } from "./SeriesEpisodes";
 import { ItemAppearance } from "./ItemAppearance";
 import { isSeries } from "./WatchPanels";
+import { LyricsEditor } from "../music/LyricsEditor";
 
 /** Disc formats a film or series in Movies & Series can come from (D-029). */
 const DISC_FORMATS: [string, string][] = [
@@ -168,7 +169,7 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
       onOpenChange={onOpenChange}
       wide
       title="Edit details"
-      description="Its details, how it looks, and for a series its episodes. Changes are saved in your library only; your media files are never modified."
+      description="Its details, how it looks, a series' episodes and an album's lyrics. Changes are saved in your library only; your media files are never modified."
       footer={
         <>
           <button type="button" className="btn" onClick={() => onOpenChange(false)}>
@@ -244,6 +245,12 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
       <Field label="Description">
         <textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
+      {/* Its songs' lyrics: a .lrc to add, replace or take off, each song's own (D-292). */}
+      {handler === "audio" && item.parts.some((part) => part.kind === "track") && (
+        <FieldGroup label="Lyrics" hint="A .lrc for each song, used before one beside the song or its tags. Changed at once; the .lrc file is only read.">
+          <LyricsEditor tracks={item.parts.filter((part) => part.kind === "track").map((part) => ({ id: part.id, number: part.number, title: part.title }))} />
+        </FieldGroup>
+      )}
       {error && <div className="dialog-error">{error}</div>}
       {/* A series' episodes: their order, thumbnails, and adding or taking out episodes (D-174). */}
       {isSeries(item) && <SeriesEpisodesEditor item={item} />}
@@ -258,6 +265,10 @@ export function RemoveItemDialog({ item, open, onOpenChange, stay = false }: { i
   const [trash, setTrash] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const managed = item.versions.flatMap((v) => v.files).filter((f) => f.storage === "managed").length;
+  // A game's clip or screenshot stays while it's linked to its game (D-295): unlinked first, back in
+  // the Library, it's removed as any other.
+  const game = item.game;
+  const what = item.category === "videos" ? "clip" : "screenshot";
 
   useEffect(() => {
     if (open) {
@@ -286,20 +297,24 @@ export function RemoveItemDialog({ item, open, onOpenChange, stay = false }: { i
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Remove “${item.title}”?`}
-      description="Its details, copies and progress are removed from Digitify. Files on your computer are not deleted."
+      title={game ? `“${item.title}” is ${game.name}'s ${what}` : `Remove “${item.title}”?`}
+      description={
+        game
+          ? `It's linked to ${game.name}, so it can't be removed from Digitify. Unlink it first in Arcade › Configuration › Game Media (or in ${game.name}'s Folders & files): back in your Library, it's removed like any other. Its file is never deleted.`
+          : "Its details, copies and progress are removed from Digitify. Files on your computer are not deleted."
+      }
       footer={
         <>
           <button type="button" className="btn" onClick={() => onOpenChange(false)}>
-            Cancel
+            {game ? "Close" : "Cancel"}
           </button>
-          <button type="button" className="btn btn-danger solid" onClick={() => void remove()}>
+          <button type="button" className="btn btn-danger solid" disabled={!!game} onClick={() => void remove()}>
             Remove from library
           </button>
         </>
       }
     >
-      {managed > 0 && (
+      {managed > 0 && !game && (
         <label className="checkbox">
           <input type="checkbox" checked={trash} onChange={(e) => setTrash(e.target.checked)} />
           Also move the {managed === 1 ? "copy" : `${managed} copies`} Digitify made in the library folder to the Recycle Bin

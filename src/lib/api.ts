@@ -10,7 +10,7 @@ function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> 
 export type Handler = "book" | "comic" | "video" | "audio" | "generic" | "image";
 /** The library filter (D-029): with files in the library, or added from a link and played online;
     in Movies & Series, a streaming service's or a copy on your network (D-242). */
-export type Ownership = "digital" | "online" | "streaming" | "network";
+export type Ownership = "digital" | "online" | "streaming" | "network" | "game";
 export type SortKey = "title" | "added" | "year" | "creator" | "rating" | "durationAsc" | "durationDesc" | "takenDesc" | "takenAsc" | "relevance" | "custom";
 export type ImportMode = "reference" | "copy";
 /** What renaming the copies did (D-195): items renamed, and those whose files were in use. */
@@ -82,6 +82,8 @@ export interface ItemCard {
   coverView?: CoverView | null;
   /** A Movies & Series link (D-241): a streaming service's (opens in the browser), or a network copy (plays here from a server on the local network). */
   link?: FilmLinkKind | null;
+  /** A game's clip or screenshot, linked to its game (D-295): selected only in Game Clips and Game Screenshots, never removed while linked. */
+  gameMedia?: boolean;
   /** Set when this stands for a collection among a view's items (D-030); its id is then negative. */
   collection?: {
     id: number;
@@ -91,6 +93,8 @@ export interface ItemCard {
     /** Music's playlists and artists, drawn as collections in every view (D-185): square, their kind's
      *  badge, and they open their own page (`key`: a playlist's id or an artist's name). */
     set?: { kind: "playlist" | "artist"; key: string };
+    /** A game's own collection of clips or screenshots (D-274), kept by Digitify. */
+    game?: number | null;
   };
 }
 
@@ -194,7 +198,7 @@ interface HistoryMember {
 export interface HistoryEntry {
   id: number;
   /** Since D-246 also a movie's or series' link, games that came to Arcade, what was there before, and removals. */
-  kind: "link" | "files" | "film" | "games" | "items" | "removed";
+  kind: "link" | "files" | "film" | "games" | "items" | "removed" | "tool";
   area: "library" | "arcade";
   title: string;
   /** Links: the service. Files: the category they went into. Games: their view. Removed: the category or view. */
@@ -251,6 +255,14 @@ export interface OnlineJob {
 }
 
 /** What's coming in, measured (D-218). */
+/** Other work coming in (D-272): LaunchBox's database and the like, with how far along. */
+export interface TransferTask {
+  id: string;
+  title: string;
+  detail: string;
+  fraction: number | null;
+}
+
 export interface TransferStats {
   /** Bytes downloaded since Digitify started: read every second for the speed. */
   downloaded: number;
@@ -452,6 +464,8 @@ export interface QueryParams {
   progress?: "unstarted" | "inProgress" | "finished" | null;
   /** Online media after the rest (D-189), as Music and Videos always have it. */
   onlineLast?: boolean;
+  /** Only what may be selected in the view (Select all): a game's clips and screenshots only in their own tabs (D-295). */
+  selectable?: boolean;
   offset: number;
   limit: number;
 }
@@ -474,7 +488,33 @@ export interface CheckedFile {
 
 export interface LibraryCheck {
   missing: CheckedFile[];
-  duplicates: CheckedFile[][];
+}
+
+/** One of the same thing in the library more than once (D-268). */
+interface Duplicate {
+  itemId: number;
+  title: string;
+  category: string;
+  handler: Handler;
+  path: string;
+  size: number | null;
+  /** A copy in the library's own folder: it goes to the Recycle Bin with the item. */
+  managed: boolean;
+  missing: boolean;
+  coverKey: string | null;
+  addedAt: string;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  artist: string | null;
+}
+
+/** The same file (identical), the same picture at another size or format, or the same song in two files. */
+export interface DuplicateGroup {
+  kind: "identical" | "picture" | "song";
+  items: Duplicate[];
+  /** The one suggested to keep. */
+  keep: number;
 }
 
 /** A folder whose new files are imported by themselves (D-060). */
@@ -483,6 +523,11 @@ interface WatchedFolder {
   path: string;
   category: string;
   missing: boolean;
+  /** Looked at every two minutes, else paused (D-285). */
+  enabled: boolean;
+  lookedAt: string | null;
+  /** How many files in the library are from it. */
+  files: number;
 }
 
 interface QueryResult {
@@ -690,6 +735,32 @@ export interface Track {
   coverShape?: CoverShape | null;
 }
 
+/** A song's lyrics (D-267): timed lines when they have times, and the words as text. */
+export interface Lyrics {
+  synced: { time: number; text: string }[] | null;
+  plain: string;
+  /** A .lrc added in Digitify (D-292), one beside the song, or its tags. */
+  source: "added" | "file" | "tags";
+}
+
+/** Where a song's lyrics come from, for Edit details (D-292). */
+export interface LyricsInfo {
+  part: number;
+  source: "added" | "file" | "tags" | null;
+  /** The .lrc's name: the one added, or the one beside the song. */
+  name: string | null;
+  synced: boolean;
+  lines: number;
+}
+
+/** A .lrc picked for a song, looked over (D-292): why it may be another song's, if it may. */
+export interface LrcCheck {
+  name: string;
+  synced: boolean;
+  lines: number;
+  doubt: string | null;
+}
+
 export interface TrackFilter {
   search?: string;
   artist?: string;
@@ -776,6 +847,19 @@ export interface WatchTarget {
   nextLabel: string | null;
   /** A network copy (D-241): the server it plays from. It can't be cast. */
   network: string | null;
+  /** Its category's key: Videos' player has no subtitles (D-286). */
+  category?: string;
+}
+
+/** A sound's volume and whether it's silenced (D-289). */
+interface SoundLevel {
+  volume: number;
+  muted: boolean;
+}
+/** Videos' and Movies & Series' volumes, for the player to start at the right one (D-289). */
+interface WatchSound {
+  videos: SoundLevel;
+  films: SoundLevel;
 }
 
 /** A Movies & Series link (D-241). */
@@ -905,6 +989,8 @@ export interface ItemDetail {
   /** The user's rating (1-5) and note (D-049). */
   rating: number | null;
   note: string | null;
+  /** A game's clip or screenshot: the game it's linked to (D-295). */
+  game: NamedRef | null;
 }
 
 export interface Collection {
@@ -915,6 +1001,100 @@ export interface Collection {
   itemCount: number;
   childCount: number;
   covers: TileCover[];
+  /** A game's own collection of clips or screenshots (D-274), kept by Digitify: not to rename, move, delete or fill. */
+  game: number | null;
+}
+
+/** One of a game's clips or screenshots (D-274), as its item in Videos or Pictures. */
+export interface GameMediaFile {
+  id: number;
+  title: string;
+  coverKey: string | null;
+  path: string;
+  source: string;
+  video: boolean;
+  /** The game's collection it's in, in Videos or Pictures (D-277). */
+  collection: number | null;
+  /** Linked one by one (D-294): added by hand, given from the Library or moved here; otherwise from one of its folders. */
+  single: boolean;
+}
+
+/** A folder of one game's own: whatever is in it is that game's (D-274). */
+interface GameMediaFolder {
+  id: number;
+  gameId: number;
+  title: string;
+  path: string;
+}
+
+export interface GameMedia {
+  clips: GameMediaFile[];
+  screenshots: GameMediaFile[];
+  folders: GameMediaFolder[];
+  /** Every folder its clips and screenshots come from (D-282): its Other folders and those Game media found (not the files linked one by one). */
+  locations: GameMediaLocation[];
+}
+
+interface GameMediaLocation {
+  /** Its first folder (an Other folder's only one). */
+  path: string;
+  /** Every folder its files are in (D-300): a Medal name's clips, screenshots and edits together. */
+  paths: string[];
+  source: string;
+  /** The name its files were matched by (Unlink takes it off), for Medal's and Steam's. */
+  name: string | null;
+  clips: number;
+  screenshots: number;
+  /** One of its Game media watched folders. */
+  folderId: number | null;
+  /** A watched folder that isn't there now (a Game media watched folder, D-302; Medal's or Steam's, D-304): Not connected rather than Watching. */
+  missing: boolean;
+}
+
+/** What a Game media look did (D-281). */
+export interface GameMediaLookReport {
+  added: number;
+  matched: number;
+  /** Found in a new place, their items following them (D-290). */
+  moved: number;
+  removed: number;
+  waiting: number;
+  newNames: number;
+  settling: number;
+  detected: number;
+}
+
+export interface GameMediaSource {
+  key: "medal" | "steam";
+  name: string;
+  enabled: boolean;
+  /** The folder chosen for it, over the one found. */
+  folder: string | null;
+  /** The folders it's read from now: the one chosen, or those found. */
+  folders: string[];
+  installed: boolean;
+  /** Its clips and screenshots that are a game's (D-281). */
+  clips: number;
+  screenshots: number;
+  /** Every clip and screenshot its folders hold, a game's or not; null while off or not yet looked. */
+  detected: number | null;
+  /** On, but none of its folders is there now: Not connected rather than Watching (D-304). */
+  missing: boolean;
+}
+
+interface GameMediaOverview {
+  sources: GameMediaSource[];
+  /** Names found that match no game, left out until linked. */
+  unlinked: { name: string; source: string; count: number }[];
+  /** Every name and folder linked to a game (D-279), matched by itself or by hand, from any source, and each game's files linked one by one (`single`, D-294). */
+  links: { name: string; gameId: number; title: string; sources: string[]; count: number; manual: boolean; folderId: number | null; single: boolean; missing: boolean }[];
+  folders: GameMediaFolder[];
+  clips: number;
+  screenshots: number;
+  /** Every clip and screenshot in the folders read (D-281), once looked. */
+  detected: number | null;
+  /** Whether a look has finished since Digitify started. */
+  looked: boolean;
 }
 
 interface CollectionLevel {
@@ -950,6 +1130,8 @@ export interface BulkActions {
   coverShapes: CoverShape[];
   series: boolean;
   direction: boolean;
+  /** How many are games' clips or screenshots, linked to their games (D-295): then only Favorite, Not favorite and Add to collection. */
+  gameMedia: number;
 }
 
 export interface PersonInput {
@@ -1034,7 +1216,7 @@ export const api = {
   query: (params: QueryParams) => invoke<QueryResult>("library_query", { params }),
   /** How many a view holds, online, streaming and on a server, in one count (D-252). */
   sectionCounts: (params: Omit<QueryParams, "offset" | "limit">) =>
-    invoke<{ total: number; online: number; streaming: number; network: number }>("library_section_counts", { params: { ...params, offset: 0, limit: 0 } }),
+    invoke<{ total: number; online: number; streaming: number; network: number; game: number }>("library_section_counts", { params: { ...params, offset: 0, limit: 0 } }),
   queryIds: (params: Omit<QueryParams, "offset" | "limit">) => invoke<number[]>("library_query_ids", { params: { ...params, offset: 0, limit: 0 } }),
   blurbs: (ids: number[]) => invoke<Blurb[]>("items_blurbs", { ids }),
   queryShapes: (params: Omit<QueryParams, "offset" | "limit">) => invoke<string>("library_query_shapes", { params: { ...params, offset: 0, limit: 0 } }),
@@ -1070,6 +1252,7 @@ export const api = {
   /** Downloads & imports (D-218): pausing downloads, their speed and limit, and the disks. */
   onlinePause: (paused: boolean) => invoke<void>("online_pause", { paused }),
   transfersStats: () => invoke<TransferStats>("transfers_stats"),
+  transfersTasks: () => invoke<TransferTask[]>("transfers_tasks"),
   transfersSetLimit: (bytesPerSecond: number) => invoke<void>("transfers_set_limit", { bytesPerSecond }),
   storageDisks: () => invoke<DiskInfo[]>("storage_disks"),
   storageUsage: () => invoke<DiskUsage[]>("storage_usage"),
@@ -1079,11 +1262,23 @@ export const api = {
   onlineOpen: (id: number) => invoke<void>("online_open", { id }),
   filmLinkInspect: (url: string) => invoke<FilmLink>("film_link_inspect", { url }),
   filmLinkAdd: (link: FilmLink) => invoke<number>("film_link_add", { link }),
+  /** Whether a pictures category is open, to take a picture dragged from a browser (D-264). */
+  picturesDropReady: (ready: boolean) => invoke<void>("pictures_drop_ready", { ready }),
+  /** One pasted picture (D-264): the clipboard's copy, and its web address to fetch the original
+      from; the file it's kept in until imported. */
+  picturesPaste: (copied: Uint8Array, url: string | null, name: string | null, fallback: string) =>
+    trackBusy(
+      "pictures_paste",
+      callCore<string>("pictures_paste", copied, {
+        headers: { "x-url": encodeURIComponent(url ?? ""), "x-name": encodeURIComponent(name ?? ""), "x-fallback": encodeURIComponent(fallback) },
+      }),
+    ),
   networkReachable: (id: number) => invoke<boolean>("network_reachable", { id }),
   onlineDownloadItems: (ids: number[], quality: DownloadQuality, audio: boolean | null) => invoke<number>("online_download_items", { ids, quality, audio }),
   ytdlpStatus: () => invoke<YtDlpStatus>("ytdlp_status"),
   historyList: () => invoke<HistoryEntry[]>("history_list"),
   historyClear: () => invoke<void>("history_clear"),
+  historyRemove: (id: number) => invoke<void>("history_remove", { id }),
   historyRetry: (id: number) => invoke<void>("history_retry", { id }),
   filmsSeries: () => invoke<FilmSeries[]>("films_series"),
   videosToFilms: (ids: number[], series: { existing: number | null; name: string | null; season: number } | null) => invoke<number[]>("videos_to_films", { request: { ids, series } }),
@@ -1099,6 +1294,21 @@ export const api = {
   arcadeFolderRemove: (id: number) => invoke<void>("arcade_folder_remove", { id }),
   // In Steam's shape first, when every box is (D-198).
   arcadeScan: (downloadCovers: boolean) => invoke<ArcadeScanReport>("arcade_scan", { downloadCovers, steamCovers: steamShapeOn() }),
+  /** Game media (D-274): a game's clips, screenshots and folders. */
+  gameMedia: (game: number) => invoke<GameMedia>("game_media", { game }),
+  gameMediaOverview: () => invoke<GameMediaOverview>("game_media_overview"),
+  gameMediaSetSource: (key: string, enabled: boolean, folder: string | null) => invoke<void>("game_media_set_source", { key, enabled, folder }),
+  /** A name found to a game; none unlinks it. */
+  gameMediaLink: (name: string, game: number | null) => invoke<void>("game_media_link", { name, game }),
+  gameMediaFolderAdd: (game: number, path: string) => invoke<void>("game_media_folder_add", { game, path }),
+  gameMediaFolderRemove: (id: number) => invoke<void>("game_media_folder_remove", { id }),
+  gameMediaAddFiles: (game: number, paths: string[]) => invoke<number>("game_media_add_files", { game, paths }),
+  /** Videos or pictures of the library no game has (D-276). */
+  gameMediaCandidates: (kind: "video" | "picture") => invoke<{ id: number; title: string; coverKey: string | null }[]>("game_media_candidates", { kind }),
+  gameMediaAddItems: (game: number, items: number[]) => invoke<number>("game_media_add_items", { game, items }),
+  gameMediaUnassign: (items: number[]) => invoke<void>("game_media_unassign", { items }),
+  gameMediaMove: (items: number[], game: number) => invoke<void>("game_media_move", { items, game }),
+  gameMediaLookNow: () => invoke<GameMediaLookReport>("game_media_look_now"),
   arcadeGames: () => invoke<ArcadeGame[]>("arcade_games"),
   arcadeSetFavorite: (id: number, favorite: boolean) => invoke<void>("arcade_set_favorite", { id, favorite }),
   arcadeSetCoverView: (id: number, view: CoverView | null) => invoke<void>("arcade_set_cover_view", { id, view }),
@@ -1109,10 +1319,12 @@ export const api = {
   backupAutoStatus: () => invoke<AutoBackupStatus>("backup_auto_status"),
   backupAutoNow: () => invoke<AutoBackupStatus>("backup_auto_now"),
   libraryCheck: () => invoke<LibraryCheck>("library_check"),
+  /** Everything in the library more than once (D-268). */
+  libraryDuplicates: () => invoke<DuplicateGroup[]>("library_duplicates"),
   watchedList: () => invoke<WatchedFolder[]>("watched_list"),
   watchedAdd: (path: string, category: string) => invoke<void>("watched_add", { path, category }),
-  watchedSetCategory: (id: number, category: string) => invoke<void>("watched_set_category", { id, category }),
   watchedRemove: (id: number) => invoke<void>("watched_remove", { id }),
+  watchedSetEnabled: (id: number, enabled: boolean) => invoke<void>("watched_set_enabled", { id, enabled }),
   watchedLookNow: () => invoke<number>("watched_look_now"),
   /** Library's Refresh (D-216): the watched folders, files gone or back, and files changed where they are, read again. */
   libraryRefresh: (category: string | null) => invoke<LibraryRefreshReport>("library_refresh", { category }),
@@ -1219,6 +1431,8 @@ export const api = {
       return report;
     }),
   fileReveal: (id: number) => invoke<void>("file_reveal", { id }),
+  /** Opens a folder in File Explorer or the file manager (D-276). */
+  folderOpen: (path: string) => invoke<void>("folder_open", { path }),
   /** Copy (D-221): the items' files on the clipboard; how many. */
   itemsCopyFiles: (ids: number[]) => invoke<number>("items_copy_files", { ids }),
 
@@ -1239,7 +1453,7 @@ export const api = {
   drivesList: () => invoke<DriveInfo[]>("drives_list"),
   driveEject: (letter: string) => invoke<void>("drive_eject", { letter }),
   discContents: (letter: string, path: string | null) => invoke<DiscContents>("disc_contents", { letter, path }),
-  discPlay: (letter: string, title: number, volume: number) => invoke<{ title: string; episode: string }>("disc_play", { letter, title, volume }),
+  discPlay: (letter: string, title: number, volume: number, muted: boolean) => invoke<{ title: string; episode: string }>("disc_play", { letter, title, volume, muted }),
   cdRip: (letter: string, request: RipRequest) => invoke<number>("cd_rip", { letter, request }),
   discImport: (letter: string, title: number) => invoke<number>("disc_import", { letter, title }),
   discJobCancel: (id: number) => invoke<void>("disc_job_cancel", { id }),
@@ -1256,11 +1470,20 @@ export const api = {
   trackPlaylists: (id: number) => invoke<number[]>("track_playlists", { id }),
   playlistRemove: (id: number, track: number) => invoke<void>("playlist_remove", { id, track }),
   playlistSet: (id: number, tracks: number[]) => invoke<void>("playlist_set", { id, tracks }),
-  musicPlay: (tracks: number[], start: number, volume: number) => invoke<QueueEntry[]>("music_play", { tracks, start, volume }),
-  musicEnqueue: (tracks: number[], next: boolean, volume: number) => invoke<QueueEntry[]>("music_enqueue", { tracks, next, volume }),
+  musicPlay: (tracks: number[], start: number, volume: number, muted: boolean) => invoke<QueueEntry[]>("music_play", { tracks, start, volume, muted }),
+  musicEnqueue: (tracks: number[], next: boolean, volume: number, muted: boolean) => invoke<QueueEntry[]>("music_enqueue", { tracks, next, volume, muted }),
   musicCommand: (args: unknown[]) => invoke<void>("music_command", { args }),
   musicStop: () => invoke<void>("music_stop"),
-  watchOpen: (id: number, part: number | null, volume: number) => invoke<WatchTarget>("watch_open", { id, part, volume }),
+  /** A track's lyrics (D-267): from a .lrc beside it or its tags; none when it has none. */
+  trackLyrics: (id: number) => invoke<Lyrics | null>("track_lyrics", { id }),
+  lyricsInfo: (parts: number[]) => invoke<LyricsInfo[]>("lyrics_info", { parts }),
+  lyricsCheck: (part: number, path: string) => invoke<LrcCheck>("lyrics_check", { part, path }),
+  lyricsAdd: (part: number, path: string) => invoke<void>("lyrics_add", { part, path }),
+  lyricsRemove: (part: number) => invoke<void>("lyrics_remove", { part }),
+  /** Crossfade (D-266): `path`, playing at `from`, fades out in a second player as the queue moves on. */
+  musicCrossfade: (path: string, from: number, seconds: number, volume: number, muted: boolean) => invoke<void>("music_crossfade", { path, from, seconds, volume, muted }),
+  /** Opens it at Videos' or Movies & Series' volume, whichever it's in (D-289). */
+  watchOpen: (id: number, part: number | null, sound: WatchSound) => invoke<WatchTarget>("watch_open", { id, part, sound }),
   /** The Chromecasts on the network (D-202), after about three seconds of listening. */
   castDevices: () => invoke<CastDevice[]>("cast_devices"),
   /** Plays a film or an episode on a Chromecast, from `start` (else where it stopped last time). */
@@ -1535,6 +1758,11 @@ export interface AppUpdate {
 }
 
 /** A video's hover preview (D-179), once made; the key changes with its file. */
+/** A game's clip straight from its file (D-275), for the popup on a game's details. */
+export function gameClipUrl(itemId: number): string {
+  return `${MEDIA}/clip/${itemId}`;
+}
+
 export function previewUrl(itemId: number, key: string): string {
   return `${MEDIA}/preview/${itemId}?k=${key}`;
 }

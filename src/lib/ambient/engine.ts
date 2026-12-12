@@ -50,6 +50,8 @@ interface EngineSettings {
 
 /** Gain of a theme's mix at full volume. */
 const THEME_LEVEL = 0.9;
+/** The interface sounds at their full volume (D-289's 100%). */
+const UI_LEVEL = 0.7;
 /** The crossfade between menus, in seconds: the arriving music fades in as the leaving one fades out
  *  (D-175: quick, since the themes share their beat and key and the new one starts in step). */
 const FADE_IN = 1.2;
@@ -97,9 +99,10 @@ const newChannel = (): Channel => ({ tracks: [], shuffle: true, queue: [], error
 
 class AmbientEngine {
   private graph: Graph | null = null;
+  private uiVolume = 0.7;
   private idleTimer = 0;
   private unlockArmed = false;
-  private settings: EngineSettings = { play: false, volume: 40, muted: false, active: { id: "main", mode: "piece", piece: "lounge" } };
+  private settings: EngineSettings = { play: false, volume: 70, muted: false, active: { id: "main", mode: "piece", piece: "lounge" } };
   private channels: Record<ChannelId, Channel> = { main: newChannel(), settings: newChannel(), bigpicture: newChannel() };
   private listeners = new Set<() => void>();
   private state: EngineState = { unlocked: true, playing: false, track: null, failed: false };
@@ -149,7 +152,7 @@ class AmbientEngine {
       return { piece: make(gain), gain, leaving: 0 };
     };
     const ui = ctx.createGain();
-    ui.gain.value = 0.7;
+    ui.gain.value = UI_LEVEL * this.uiVolume;
     ui.connect(ctx.destination);
     ctx.onstatechange = () => {
       if (ctx.state === "running") this.set({ unlocked: true });
@@ -204,6 +207,12 @@ class AmbientEngine {
     const { active } = this.settings;
     if (active.mode !== "custom") return;
     this.advance(active.id);
+  }
+
+  /** The interface sounds' volume, 0–100, from Settings › Sound (D-289); 100 is how loud they always were. */
+  setUiVolume(volume: number) {
+    this.uiVolume = Math.max(0, Math.min(1, volume / 100));
+    if (this.graph) this.graph.ui.gain.value = UI_LEVEL * this.uiVolume;
   }
 
   uiSound(kind: "hover" | "press") {

@@ -64,6 +64,12 @@ pub fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A name as two names are compared: letters and digits only, lower case (duplicates, a game's
+/// clips; D-310).
+pub fn norm(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
 /// Like `find`, looking first in `dir` (the app's folder).
 pub fn find_in(dir: &Path, name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };

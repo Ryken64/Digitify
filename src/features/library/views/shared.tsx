@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cloud, HardDrive, Server } from "lucide-react";
+import { ChevronRight, Cloud, Gamepad2, HardDrive, Server } from "lucide-react";
 import { api, type ItemCard, type QueryParams } from "../../../lib/api";
 import { coverShapeOf, FILMS, SHAPE_ASPECT, usePreferences } from "../../../lib/preferences";
 import type { CoverShape } from "../../../lib/api";
@@ -69,6 +69,8 @@ export interface ViewProps {
   /** Where each later part starts, below a line: the online items in Music and Videos under All
       (D-183), the copies on your network and the streaming services' in Movies & Series (D-242). */
   sections?: ViewSection[] | null;
+  /** A part's line pressed: folded away or shown again (D-284). */
+  onFold?: (label: string) => void;
   /** The lead cards' proportions: collections, playlists and artists square (D-185). */
   leadAspect?: number;
 }
@@ -79,10 +81,14 @@ export interface ViewSection {
   label: string;
   /** On this computer, on a server on your network, or online (D-242, D-247). */
   icon: SectionIcon;
+  /** How many it holds, shown on its line (D-284). */
+  count?: number;
+  /** Folded away: its line stays, its items don't show (D-284). */
+  folded?: boolean;
 }
 
-type SectionIcon = "digital" | "server" | "online";
-const SECTION_ICONS = { digital: HardDrive, server: Server, online: Cloud };
+type SectionIcon = "digital" | "server" | "online" | "game";
+const SECTION_ICONS = { digital: HardDrive, server: Server, online: Cloud, game: Gamepad2 };
 
 /** The height of a section's line (Digital, Server or Online) above its first item. */
 export const SECTION_HEAD = 46;
@@ -92,13 +98,33 @@ export function sectionHeads(sections: ViewSection[] | null | undefined, total: 
   return new Map((sections ?? []).filter((s) => s.from >= 0 && s.from < total).map((s) => [s.from, s]));
 }
 
-/** A section's line: its symbol, its name, and a rule across the view (D-183, D-242, D-247). */
-export function SectionDivider({ top, label, icon }: { top: number; label: string; icon: SectionIcon }) {
-  const Icon = SECTION_ICONS[icon];
+/** Whether an item stands in a folded part (D-284), by its place in the view. */
+export function foldedAt(sections: ViewSection[] | null | undefined, total: number): (index: number) => boolean {
+  const ranges = (sections ?? []).map((section, i, all) => ({ from: section.from, to: all[i + 1]?.from ?? total, folded: !!section.folded })).filter((r) => r.folded);
+  return (index) => ranges.some((r) => index >= r.from && index < r.to);
+}
+
+/**
+ * A section's line: its symbol, its name, how many, and a rule across the view (D-183, D-242,
+ * D-247). Pressed, it folds its part away and shows it again (D-284), as Arcade's list does.
+ */
+export function SectionDivider({ top, section, onFold }: { top: number; section: ViewSection; onFold?: (label: string) => void }) {
+  const Icon = SECTION_ICONS[section.icon];
   return (
     <div className="section-divider" style={{ transform: `translateY(${top}px)` }} role="heading" aria-level={2}>
-      <Icon size={16} strokeWidth={2.4} aria-hidden />
-      <span>{label}</span>
+      <button
+        type="button"
+        className="section-fold"
+        aria-expanded={!section.folded}
+        title={section.folded ? `Show ${section.label}` : `Fold ${section.label}`}
+        onClick={() => onFold?.(section.label)}
+        disabled={!onFold}
+      >
+        <ChevronRight size={15} strokeWidth={2.6} className="section-chevron" aria-hidden />
+        <Icon size={16} strokeWidth={2.4} aria-hidden />
+        <span>{section.label}</span>
+        {section.count != null && <span className="count">{section.count.toLocaleString()}</span>}
+      </button>
     </div>
   );
 }

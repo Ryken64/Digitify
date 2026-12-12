@@ -80,6 +80,11 @@
   animation: pop-in 420ms var(--spring) both;
   animation-delay: calc(min(var(--i, 0), 24) * 28ms);
 }
+/* A game pointed at, pressed or focused while they come in is shown in its place at once (D-296),
+   as the library's covers. */
+.arcade-grid.entering > .arcade-tile:is(:hover, :focus-within, [data-arrived]) {
+  animation: none;
+}
 
 /* ---------------------------------------------------------------- D-042: Library's header, slimmer featured cards */
 

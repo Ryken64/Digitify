@@ -35,7 +35,7 @@ function shelfBox(shape: CoverShape | "book", height: number): { height: number;
 function ShelfItem({ item, index, height, spines }: { item: ItemCard; index: number; height: number; spines: boolean }) {
   const band = caseBand(item);
   const { shape, aspect } = useCoverShape()(item);
-  const { selecting, checked, props } = useSelectable(item.id, index);
+  const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   const check = selecting && (
     <span className={`card-check${checked ? " on" : ""}`} aria-hidden>
       {checked && <Check size={15} strokeWidth={3.2} />}

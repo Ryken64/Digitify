@@ -1,8 +1,9 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Disc3, FileMusic, FilePlus, Folder, FolderPlus, X } from "lucide-react";
-import { usePreferences, type MenuMusic } from "../../lib/preferences";
+import { Clapperboard, Disc3, FileMusic, FilePlus, Folder, FolderPlus, Gamepad2, Globe, ListMusic, MousePointerClick, Music, RotateCcw, Video, Volume2, VolumeX, X } from "lucide-react";
+import { CROSSFADE_SECONDS, DEFAULT_MUTES, DEFAULT_VOLUME, DEFAULT_VOLUMES, usePreferences, type MenuMusic, type Volumes } from "../../lib/preferences";
+import { useMusic } from "../../lib/music/MusicProvider";
 import { api, type ItemCard, type MusicSource } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useAmbient, type MenuId, type PlaylistInfo } from "../../lib/ambient/AmbientProvider";
@@ -228,16 +229,162 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
   );
 }
 
-/** Settings › Sound: ambient music (D-016), each menu's own music (D-174), interface sounds, and Now playing's look (D-260). */
+/** One sound's volume in Settings › Sound (D-289): its slider, its percent, and its own silence. */
+function VolumeRow({ icon, title, text, volume, muted, onVolume, onMute }: { icon: ReactNode; title: string; text: string; volume: number; muted: boolean; onVolume: (volume: number) => void; onMute: (muted: boolean) => void }) {
+  const shown = Math.round(Math.min(100, Math.max(0, volume)));
+  return (
+    <div className={`setting volume-row${muted ? " muted" : ""}`}>
+      <span className="volume-row-icon" aria-hidden>
+        {icon}
+      </span>
+      <div className="setting-text">
+        <strong>{title}</strong>
+        <p>{text}</p>
+      </div>
+      <div className="setting-control volume-row-control">
+        <button type="button" className="round-btn" aria-pressed={muted} aria-label={muted ? `Unmute ${title}` : `Mute ${title}`} title={muted ? "Unmute" : "Mute"} onClick={() => onMute(!muted)}>
+          {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={shown}
+          aria-label={`${title} volume`}
+          style={{ "--fill": `${muted ? 0 : shown}%` } as CSSProperties}
+          onChange={(event) => onVolume(Number(event.target.value))}
+        />
+        <output>{muted ? "Muted" : `${shown}%`}</output>
+      </div>
+    </div>
+  );
+}
+
+/** Settings › Sound: each sound's volume (D-289), ambient music (D-016), each menu's own music
+ *  (D-174), interface sounds, and Now playing's look (D-260). */
 export function SoundSettings() {
   const { music, updateMusic, playlists, interfaceSounds, setInterfaceSounds } = useAmbient();
   const { preferences, update } = usePreferences();
+  const player = useMusic();
   const custom = music.source === "custom";
+  const { volumes, mutes } = preferences;
+  // Moving a slider unmutes it, as everywhere else.
+  const setVolume = (key: Exclude<keyof Volumes, "interface">, volume: number) =>
+    update((current) => ({ volumes: { ...current.volumes, [key]: volume }, mutes: { ...current.mutes, [key]: false } }));
+  const setMuted = (key: Exclude<keyof Volumes, "interface">, muted: boolean) => update((current) => ({ mutes: { ...current.mutes, [key]: muted } }));
+  // Library music playing: its player is set, and keeps what it's set to (D-185, D-289).
+  const playing = !player.idle;
+  // Reset All to Default (D-291): every sound back at 70% and heard, the players that are playing
+  // too. Only when asked: a volume kept is never put back by itself.
+  const atDefault =
+    Object.values(volumes).every((volume) => volume === DEFAULT_VOLUME) &&
+    Object.values(mutes).every((muted) => !muted) &&
+    music.volume === DEFAULT_VOLUME &&
+    !music.muted &&
+    interfaceSounds &&
+    (!playing || ((!player.volumeKnown || player.volume === DEFAULT_VOLUME) && !(player.mutedKnown && player.muted)));
+  const resetAll = () => {
+    update({ volumes: { ...DEFAULT_VOLUMES }, mutes: { ...DEFAULT_MUTES } });
+    updateMusic({ volume: DEFAULT_VOLUME, muted: false });
+    if (!interfaceSounds) setInterfaceSounds(true);
+    if (playing) {
+      player.setVolume(DEFAULT_VOLUME);
+      if (player.muted) player.toggleMute();
+    }
+  };
 
   return (
     <>
     <section className="panel" id="sound">
-      <h2>Sound</h2>
+      <div className="panel-head">
+        <h2>Volume</h2>
+        <button type="button" className="btn btn-sm" disabled={atDefault} title={atDefault ? "Every sound is at 70%" : "Every sound back at 70%, none muted"} onClick={resetAll}>
+          <RotateCcw size={14} /> Reset All to Default
+        </button>
+      </div>
+      <p className="hint">Each sound has a volume of its own, kept for next time. The players' own volume and mute change these too.</p>
+      <VolumeRow
+        icon={<Music size={18} />}
+        title="Menu music"
+        text="The menus' music: the main menu, Settings and Big Picture. Also in the music capsule at the top of the window."
+        volume={music.volume}
+        muted={music.muted}
+        onVolume={(volume) => updateMusic({ volume, muted: false })}
+        onMute={(muted) => updateMusic({ muted })}
+      />
+      <VolumeRow
+        icon={<ListMusic size={18} />}
+        title="Library music"
+        text="Songs from your library, in the player at the top of the window and on Now playing."
+        volume={playing && player.volumeKnown ? player.volume : volumes.music}
+        muted={playing && player.mutedKnown ? player.muted : mutes.music}
+        onVolume={(volume) => {
+          if (!playing) return setVolume("music", volume);
+          player.setVolume(volume);
+          if (player.muted) player.toggleMute();
+        }}
+        onMute={(muted) => (playing ? player.muted !== muted && player.toggleMute() : setMuted("music", muted))}
+      />
+      <VolumeRow
+        icon={<Video size={18} />}
+        title="Videos"
+        text="Videos' player, for what's in Videos, game clips opened from the Library too."
+        volume={volumes.video}
+        muted={mutes.video}
+        onVolume={(volume) => setVolume("video", volume)}
+        onMute={(muted) => setMuted("video", muted)}
+      />
+      <VolumeRow
+        icon={<Clapperboard size={18} />}
+        title="Movies & Series"
+        text="Movies & Series' player, and a film played from a disc."
+        volume={volumes.films}
+        muted={mutes.films}
+        onVolume={(volume) => setVolume("films", volume)}
+        onMute={(muted) => setMuted("films", muted)}
+      />
+      <VolumeRow
+        icon={<Gamepad2 size={18} />}
+        title="Game clips"
+        text="A game's clips, played in its page in Arcade."
+        volume={volumes.clips}
+        muted={mutes.clips}
+        onVolume={(volume) => setVolume("clips", volume)}
+        onMute={(muted) => setMuted("clips", muted)}
+      />
+      <VolumeRow
+        icon={<MousePointerClick size={18} />}
+        title="Interface sounds"
+        text="The soft tones as you point and press, and Big Picture's opening sound. Muting them turns them off."
+        volume={volumes.interface}
+        muted={!interfaceSounds}
+        onVolume={(volume) => {
+          update((current) => ({ volumes: { ...current.volumes, interface: volume } }));
+          if (!interfaceSounds) setInterfaceSounds(true);
+        }}
+        onMute={(muted) => setInterfaceSounds(!muted)}
+      />
+      <VolumeRow
+        icon={<Globe size={18} />}
+        title="Online player"
+        text="A link Digitify plays itself. A site's own player (YouTube, Spotify and the like) keeps its own volume."
+        volume={volumes.online}
+        muted={mutes.online}
+        onVolume={(volume) => setVolume("online", volume)}
+        onMute={(muted) => setMuted("online", muted)}
+      />
+      <VolumeRow
+        icon={<Disc3 size={18} />}
+        title="Audio CD"
+        text="A CD's tracks, played in Discs before they're ripped."
+        volume={volumes.disc}
+        muted={mutes.disc}
+        onVolume={(volume) => setVolume("disc", volume)}
+        onMute={(muted) => setMuted("disc", muted)}
+      />
+    </section>
+    <section className="panel" id="menu-music">
+      <h2>Menu music</h2>
       <Setting title="Menu music" text="Plays softly while you browse, and pauses by itself while Digitify plays video. Also switched on and off next to Customize Home.">
         <Switch checked={music.enabled} onChange={(enabled) => updateMusic({ enabled })} label="Ambient music" />
       </Setting>
@@ -276,31 +423,35 @@ export function SoundSettings() {
       <h3 className="settings-subhead">Big Picture</h3>
       <MenuMusicSettings menu="bigpicture" />
       <h3 className="settings-subhead">Everywhere</h3>
-      <Setting title="Volume" text="One volume for every menu's music. Also in the music capsule at the top of the window.">
-        <div className="setting-control">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={music.volume}
-            aria-label="Music volume"
-            style={{ width: 180, "--fill": `${music.volume}%` } as CSSProperties}
-            onChange={(event) => updateMusic({ volume: Number(event.target.value), muted: false })}
-          />
-          <output>{music.volume}%</output>
-        </div>
-      </Setting>
       <Setting title="Pause while reading" text="The reader stays quiet; the music picks up again when you close it.">
         <Switch checked={music.pauseWhileReading} onChange={(pauseWhileReading) => updateMusic({ pauseWhileReading })} label="Pause while reading" />
       </Setting>
       <Setting title="Pause when minimized" text="The music picks up again when you come back to Digitify.">
         <Switch checked={music.pauseWhenMinimized} onChange={(pauseWhenMinimized) => updateMusic({ pauseWhenMinimized })} label="Pause when minimized" />
       </Setting>
-      <Setting title="Interface sounds" text="Soft tones when you point at tiles and covers, and when you press buttons.">
+    </section>
+    <section className="panel" id="interface-sounds">
+      <h2>Interface sounds</h2>
+      <Setting title="Interface sounds" text="Soft tones when you point at tiles and covers, and when you press buttons. Their volume is under Volume.">
         <Switch checked={interfaceSounds} onChange={setInterfaceSounds} label="Interface sounds" />
       </Setting>
     </section>
     {/* The music player's page (D-260; in Appearance at first, D-258, where it wasn't found). */}
+    <section className="panel" id="playback">
+      <h2>Playback</h2>
+      <Setting
+        title="Crossfade"
+        text="The end of one song and the start of the next sound together for these seconds, one fading out as the other comes in. Songs already follow each other without a gap; a song played on repeat, or one you skip to, doesn't fade."
+      >
+        <select className="select" style={{ width: 160 }} aria-label="Crossfade" value={preferences.crossfadeSeconds} onChange={(event) => update({ crossfadeSeconds: Number(event.target.value) })}>
+          {CROSSFADE_SECONDS.map((seconds) => (
+            <option key={seconds} value={seconds}>
+              {seconds === 0 ? "Off" : `${seconds} seconds`}
+            </option>
+          ))}
+        </select>
+      </Setting>
+    </section>
     <section className="panel" id="now-playing">
       <h2>Now playing</h2>
       <Setting title="Song's cover behind it" text="Now playing, in the app and in Big Picture, shows the song's cover blurred behind it, in its colors. Off, it has the page's own background.">

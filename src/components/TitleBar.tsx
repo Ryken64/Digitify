@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ProfileButton } from "../features/profile/ProfileButton";
+import { timeOfDay, useMinute } from "../lib/clock";
 import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
@@ -237,17 +238,6 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
         )}
         <div className="appbar-drag" data-tauri-drag-region />
         {music.active ? <MiniPlayer /> : <MusicPill />}
-        {searchEnabled && (
-          <button
-            type="button"
-            className="round-btn"
-            aria-label="Big Picture"
-            title="Big Picture (full screen, for a controller and the TV)"
-            onClick={() => void enterBigPicture(() => void navigate({ to: "/bp" }))}
-          >
-            <Gamepad2 size={18} strokeWidth={2.4} />
-          </button>
-        )}
         {/* Casting to a Chromecast (D-202): back to its remote from anywhere. */}
         {searchEnabled && cast && isCasting(cast) && location.pathname !== "/cast" && (
           <Link to="/cast" className="round-btn casting-button" aria-label={`Casting ${cast.title} to ${cast.device}`} title={`Casting to ${cast.device}: ${cast.title}`}>
@@ -260,6 +250,8 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
             <Disc3 size={18} strokeWidth={2.4} />
           </Link>
         )}
+        {/* The time, as the computer and Big Picture show it, beside your profile (D-287). */}
+        {searchEnabled && <AppClock />}
         {/* Downloads and imports are in the bar at the bottom (D-217). Your profile (D-149). */}
         {searchEnabled && <ProfileButton />}
         {searchEnabled && (
@@ -267,8 +259,31 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
             <Settings size={18} strokeWidth={2.4} />
           </Link>
         )}
+        {/* Your profile, Settings, then Big Picture at the end (D-277). */}
+        {searchEnabled && (
+          <button
+            type="button"
+            className="round-btn"
+            aria-label="Big Picture"
+            title="Big Picture (full screen, for a controller and the TV)"
+            onClick={() => void enterBigPicture(() => void navigate({ to: "/bp" }))}
+          >
+            <Gamepad2 size={18} strokeWidth={2.4} />
+          </button>
+        )}
         <WindowButtons />
       </div>
     </header>
+  );
+}
+
+/** The title bar's clock (D-287): the time of day, its date on hover. */
+function AppClock() {
+  const now = useMinute();
+  const date = now.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  return (
+    <time className="appbar-clock" dateTime={now.toISOString()} title={date} aria-label={`${timeOfDay(now)}, ${date}`}>
+      {timeOfDay(now)}
+    </time>
   );
 }

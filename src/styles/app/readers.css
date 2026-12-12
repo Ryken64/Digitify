@@ -30,7 +30,8 @@
   display: flex;
   overflow: auto;
 }
-.reader.calm .reader-stage {
+/* The pointer hides over the pages only full screen (D-288). */
+.reader.calm:not(.docked) .reader-stage {
   cursor: none;
 }
 /* Not zoomed, the pages never need scrolling sideways (D-256): pages sliding in reach past the
@@ -1714,4 +1715,189 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
   .cast-cover {
     max-width: 180px;
   }
+}
+
+/* ------------------------------------------------------------------ the viewers' bars (D-288)
+   One look for the photo viewer, the video player and the readers, after Windows' Photos: a thin
+   bar along the top (what you can do on the left, the name in the middle, the window's buttons on
+   the right) and one along the bottom (what it is on the left, the view on the right). In a window
+   they're docked: the photo, video or pages sit between them, never under them, and they stay.
+   Full screen they float over it, see-through and blurred, and hide when the pointer rests.
+   Big Picture keeps its own bars (D-071). */
+.reader {
+  --bar-top: 48px;
+  --bar-bottom: 52px;
+}
+.reader.watch {
+  --bar-bottom: 90px;
+}
+.reader-bar-side,
+.reader-bar-middle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.reader-bar-side {
+  flex: 1 1 0;
+}
+.reader-bar-side.end {
+  justify-content: flex-end;
+}
+.reader-bar-middle {
+  flex: none;
+}
+.reader-bar-middle.grow {
+  flex: 1 1 auto;
+  gap: 8px;
+}
+.reader-bar:has(> .reader-bar-middle.grow) > .reader-bar-side {
+  flex: none;
+}
+.reader-bar.top > .reader-title {
+  align-items: center;
+  max-width: min(560px, 36vw);
+  text-align: center;
+}
+html:not(.bp-mode) .reader-bar {
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(14, 20, 28, 0.6);
+  box-shadow: none;
+  backdrop-filter: blur(26px) saturate(1.4);
+}
+html:not(.bp-mode) .reader-bar.top {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  height: var(--bar-top);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+html:not(.bp-mode) .reader-bar.bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  height: var(--bar-bottom);
+  padding: 0 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  transform: none;
+}
+html:not(.bp-mode) .reader-bar.top.hidden {
+  transform: translateY(-100%);
+}
+html:not(.bp-mode) .reader-bar.bottom.hidden {
+  transform: translateY(100%);
+}
+/* In a window: solid, part of the window, what's shown between them. */
+html:not(.bp-mode) .reader.docked .reader-bar {
+  background: #121a24;
+  backdrop-filter: none;
+}
+.reader.docked .reader-stage,
+.reader.docked .pv-stage,
+.reader.docked .ebook-stage,
+.reader.docked .watch-surface {
+  top: var(--bar-top);
+  bottom: var(--bar-bottom);
+}
+/* Performance mode draws no blur: the floating bars are nearly solid there. */
+html[data-perf="light"] .reader-bar {
+  backdrop-filter: none;
+}
+html[data-perf="light"]:not(.bp-mode) .reader:not(.docked) .reader-bar {
+  background: rgba(14, 20, 28, 0.92);
+}
+
+/* Flat buttons, as Windows' own (D-288): only what's on stands out. */
+html:not(.bp-mode) .reader-bar .round-btn {
+  width: 36px;
+  height: 36px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .round-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .round-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  transform: none;
+}
+html:not(.bp-mode) .reader-bar .round-btn.active,
+html:not(.bp-mode) .reader-bar .round-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-bright) 24%, transparent);
+  color: var(--accent-text);
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .round-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+html:not(.bp-mode) .reader-bar .window-buttons {
+  gap: 2px;
+}
+html:not(.bp-mode) .reader-bar .window-buttons .round-btn {
+  width: 44px;
+}
+html:not(.bp-mode) .reader-bar .window-buttons .round-btn.close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+html:not(.bp-mode) .reader-bar .watch-play {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  color: #fff;
+}
+html:not(.bp-mode) .reader-bar .watch-play:hover:not(:disabled) {
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 35%, transparent);
+}
+html:not(.bp-mode) .reader-bar .btn {
+  height: 34px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-bright) 24%, transparent);
+  color: var(--accent-text);
+}
+html:not(.bp-mode) .reader-bar .segmented,
+html:not(.bp-mode) .reader-bar .reader-zoom {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+}
+html:not(.bp-mode) .reader-bar .pv-divider {
+  height: 20px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The video's bar: where it is along the top, the buttons under it. */
+html:not(.bp-mode) .watch-bar {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 14px 6px;
+}
+.watch-controls > .reader-bar-side,
+.watch-controls > .reader-bar-middle {
+  gap: 6px;
 }
