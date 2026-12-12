@@ -6,12 +6,13 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ProfileButton } from "../features/profile/ProfileButton";
 import { timeOfDay, useMinute } from "../lib/clock";
-import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
+import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, PanelTop, Search, Settings } from "lucide-react";
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
 import { MiniPlayer } from "./MiniPlayer";
 import { MusicPill } from "./MusicPill";
 import { useMusic } from "../lib/music/MusicProvider";
+import { useFloatingMusic } from "../lib/music/floating";
 import { useDiscs } from "../lib/discs";
 import { usePreferences } from "../lib/preferences";
 import { api, artworkUrl, type ArcadePlaying } from "../lib/api";
@@ -136,6 +137,7 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
   const libraryScope = useLibraryScope();
   const navigate = useNavigate();
   const music = useMusic();
+  const floating = useFloatingMusic();
   const { preferences } = usePreferences();
   const searchKey = keysFor("app.search", preferences.shortcuts)[0];
   const { drives } = useDiscs();
@@ -147,18 +149,50 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
   const [query, setQuery] = useState(urlQuery);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef(0);
+  // A narrow bar (D-325): the search box becomes a round button when it would be too small to show
+  // what's typed, and opens the same box under it. It's measured, not guessed from the window's
+  // width, so the music, a disc or casting showing all count; it comes back once there's room for it
+  // again (a margin either way, so it doesn't flicker).
+  const pill = useRef<HTMLDivElement>(null);
+  const spare = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLLabelElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    if (!searchEnabled) return;
+    const fit = () =>
+      setCompact((was) => (was ? (spare.current?.getBoundingClientRect().width ?? 0) + 42 < 270 : (box.current?.getBoundingClientRect().width ?? 999) < 190));
+    const observer = new ResizeObserver(fit);
+    for (const element of [pill.current, spare.current, box.current]) if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [searchEnabled, compact]);
+  useEffect(() => {
+    if (!compact) setSearchOpen(false);
+  }, [compact]);
+  // The box under the button: typing in it at once, closed by Escape or a click elsewhere.
+  useEffect(() => {
+    if (!searchOpen) return;
+    input.current?.focus();
+    input.current?.select();
+    const away = (event: PointerEvent) => {
+      if (!(event.target as Element).closest?.(".search-compact")) setSearchOpen(false);
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [searchOpen]);
 
   useEffect(() => setQuery(urlQuery), [urlQuery]);
 
-  // The "Search the library" shortcut (Ctrl+F unless changed) focuses the search.
+  // The "Search the library" shortcut (Ctrl+F unless changed) focuses the search (opens it, compact).
   useEffect(() => {
     const focus = () => {
+      if (compact) return setSearchOpen(true);
       input.current?.focus();
       input.current?.select();
     };
     window.addEventListener("digitify:search", focus);
     return () => window.removeEventListener("digitify:search", focus);
-  }, []);
+  }, [compact]);
 
   const search = (text: string, immediate = false) => {
     setQuery(text);
@@ -171,9 +205,30 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
     else timer.current = window.setTimeout(go, 250);
   };
 
+  const searchBox = (
+    <label className="search-pill" ref={compact ? undefined : box}>
+      <Search size={17} strokeWidth={2.6} aria-hidden />
+      <span className="sr-only">Search your library</span>
+      <input
+        ref={input}
+        type="search"
+        placeholder="Search your collection"
+        value={query}
+        onChange={(event) => search(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            search(query, true);
+            setSearchOpen(false);
+          } else if (event.key === "Escape") setSearchOpen(false);
+        }}
+      />
+      {searchKey && <kbd>{comboLabel(searchKey).replace(/ \+ /g, " ")}</kbd>}
+    </label>
+  );
+
   return (
     <header className="appbar" data-tauri-drag-region>
-      <div className="appbar-pill" data-tauri-drag-region>
+      <div className="appbar-pill" data-tauri-drag-region ref={pill}>
         <Link to="/" className="brand" aria-label="Home" title="Home">
           <Logo size={34} />
           <span aria-hidden>Digitify</span>
@@ -226,23 +281,37 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
             </Link>
           </nav>
         )}
-        {searchEnabled && (
-          <label className="search-pill">
-            <Search size={17} strokeWidth={2.6} aria-hidden />
-            <span className="sr-only">Search your library</span>
-            <input
-              ref={input}
-              type="search"
-              placeholder="Search your collection"
-              value={query}
-              onChange={(event) => search(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && search(query, true)}
-            />
-            {searchKey && <kbd>{comboLabel(searchKey).replace(/ \+ /g, " ")}</kbd>}
-          </label>
+        {searchEnabled && !compact && searchBox}
+        {searchEnabled && compact && (
+          <div className="search-compact">
+            <button
+              type="button"
+              className={`round-btn${query ? " has-query" : ""}`}
+              aria-label="Search your library"
+              aria-expanded={searchOpen}
+              title={searchKey ? `Search your collection (${comboLabel(searchKey)})` : "Search your collection"}
+              onClick={() => setSearchOpen(!searchOpen)}
+            >
+              <Search size={18} strokeWidth={2.4} />
+            </button>
+            {searchOpen && (
+              <div className="search-pop" role="dialog" aria-label="Search your collection">
+                {searchBox}
+              </div>
+            )}
+          </div>
         )}
-        <div className="appbar-drag" data-tauri-drag-region />
-        {music.active ? <MiniPlayer /> : <MusicPill />}
+        <div className="appbar-drag" data-tauri-drag-region ref={spare} />
+        {/* Undocked (D-328), the player floats; Dock puts it back here. */}
+        {music.active && floating.undocked ? (
+          <button type="button" className="round-btn music-dock" aria-label="Dock the music player" title="Dock the floating player back here" onClick={floating.dock}>
+            <PanelTop size={18} strokeWidth={2.4} />
+          </button>
+        ) : music.active ? (
+          <MiniPlayer />
+        ) : (
+          <MusicPill />
+        )}
         {/* Casting to a Chromecast (D-202): back to its remote from anywhere. */}
         {searchEnabled && cast && isCasting(cast) && location.pathname !== "/cast" && (
           <Link to="/cast" className="round-btn casting-button" aria-label={`Casting ${cast.title} to ${cast.device}`} title={`Casting to ${cast.device}: ${cast.title}`}>

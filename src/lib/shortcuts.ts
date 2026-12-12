@@ -6,13 +6,14 @@
  * A key is written as a combination such as "Ctrl+F", "Shift+ArrowRight", "Space" or "+".
  */
 
-export type ShortcutScope = "app" | "library" | "readers" | "video";
+export type ShortcutScope = "app" | "library" | "readers" | "video" | "global";
 
 export const SCOPE_NAMES: Record<ShortcutScope, string> = {
   app: "Everywhere",
   library: "Library views",
   readers: "Readers (pages and ebooks)",
   video: "Video player",
+  global: "Outside Digitify",
 };
 
 export const SHORTCUTS = [
@@ -55,6 +56,15 @@ export const SHORTCUTS = [
   { id: "video.nextEpisode", scope: "video", label: "Next episode", keys: ["Shift+N"] },
   { id: "video.fullscreen", scope: "video", label: "Full screen", keys: ["F", "F11"] },
   { id: "video.close", scope: "video", label: "Close a menu, full screen, then go back", keys: ["Escape"] },
+
+  // Global (D-329): with Digitify behind a game or another program, when switched on.
+  { id: "global.musicPause", scope: "global", label: "Play or pause library music", keys: ["Ctrl+Alt+P"] },
+  { id: "global.musicNext", scope: "global", label: "Next track", keys: ["Ctrl+Alt+ArrowRight"] },
+  { id: "global.musicPrevious", scope: "global", label: "Previous track", keys: ["Ctrl+Alt+ArrowLeft"] },
+  { id: "global.volumeUp", scope: "global", label: "Music volume up", keys: ["Ctrl+Alt+ArrowUp"] },
+  { id: "global.volumeDown", scope: "global", label: "Music volume down", keys: ["Ctrl+Alt+ArrowDown"] },
+  { id: "global.mute", scope: "global", label: "Mute or unmute the music", keys: ["Ctrl+Alt+M"] },
+  { id: "global.float", scope: "global", label: "Undock or dock the music player", keys: ["Ctrl+Alt+U"] },
 ] as const satisfies readonly { id: string; scope: ShortcutScope; label: string; keys: readonly string[] }[];
 
 export type ShortcutId = (typeof SHORTCUTS)[number]["id"];
@@ -151,12 +161,23 @@ export function hint(id: ShortcutId): string {
   return first ? ` (${comboLabel(first)})` : "";
 }
 
-/** The other actions that a combination would also trigger, in scopes that are active together. */
+/** The other actions that a combination would also trigger, in scopes that are active together.
+ *  A global key (D-329) is taken from every window, Digitify's too, so it meets them all. */
 export function conflicts(id: ShortcutId, combo: string, map: ShortcutMap): ShortcutId[] {
   const scope = SHORTCUTS.find((s) => s.id === id)?.scope;
   return SHORTCUTS.filter(
-    (s) => s.id !== id && (s.scope === scope || s.scope === "app" || scope === "app") && keysFor(s.id, map).includes(combo),
+    (s) => s.id !== id && (s.scope === scope || s.scope === "app" || scope === "app" || s.scope === "global" || scope === "global") && keysFor(s.id, map).includes(combo),
   ).map((s) => s.id);
+}
+
+/** A key a global shortcut can have (D-329): with Ctrl, Alt or Win, so a game's own keys stay its own. */
+export function globalKeyAllowed(combo: string): boolean {
+  return /^(Ctrl|Alt|Win)\+/.test(combo) || /\+(Alt|Win)\+/.test(combo);
+}
+
+/** The global shortcuts as the core registers them: [action, key] for each key. */
+export function globalShortcutList(map: ShortcutMap): [string, string][] {
+  return SHORTCUTS.filter((s) => s.scope === "global").flatMap((s) => keysFor(s.id, map).filter(globalKeyAllowed).map((combo): [string, string] => [s.id, combo]));
 }
 
 export function sanitizeShortcuts(raw: unknown): ShortcutMap {

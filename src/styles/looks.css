@@ -209,8 +209,8 @@
 /* ---------------------------------------------------------------- Cinematic (D-015, optional) */
 
 :root[data-look="cinematic"] {
-  --font-ui: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Archivo Variable", "Archivo", "Inter Variable", "Segoe UI", sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Segoe UI", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  --font-display: "Archivo Variable", "Archivo", "Inter Variable", "Segoe UI", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius: 12px;
@@ -337,8 +337,8 @@
 /* Sky, water and glass: a bright sky over aqua, frosted glass panels, glossy aqua buttons with a
    lit top half, soft bubbles. A humanist sans (Segoe UI where there is one, Nunito elsewhere). */
 :root[data-look="aero"] {
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nunito Variable", "Nunito", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", "Nunito Variable", "Nunito", system-ui, sans-serif;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nunito Variable", "Nunito", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Nunito Variable", "Nunito", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius: 16px;
@@ -505,8 +505,8 @@
 /* Calm and flat, like a game launcher: neutral greys, one accent, no gloss, no glow, small corners,
    a flat title bar, Inter. */
 :root[data-look="minimal"] {
-  --font-ui: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Segoe UI", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  --font-display: "Inter Variable", "Inter", "Segoe UI", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius: 8px;

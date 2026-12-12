@@ -94,8 +94,8 @@ export function sinceLabel(since: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
-/** The initials shown where there's no picture. */
+/** The initials shown where there's no picture: whole characters, so an emoji or an accented letter isn't cut in half (D-331). */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "").slice(0, 2)).toUpperCase();
+  const words = name.trim().split(/\s+/).filter(Boolean).map((word) => [...new Intl.Segmenter().segment(word)].map((part) => part.segment));
+  return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? []).slice(0, 2).join("")).toUpperCase();
 }

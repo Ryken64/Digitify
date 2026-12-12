@@ -12,6 +12,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.2",
+    date: "2026-12-12",
+    added: [
+      { icon: "music", title: "Songs play when you open them", text: "Open a song in the Library and it plays, with the rest of the list after it. Details on Now playing opens its page." },
+      { icon: "library", title: "Open on Details, if you prefer", text: "Settings › Library › Opening can make Pictures, Videos or Music open on their page first." },
+      { icon: "music", title: "A floating player", text: "Undock, in the title bar's player, puts a small player over every window, games too, without taking the game's keyboard. Drag it from anywhere; Dock puts it back." },
+      { icon: "gamepad", title: "Music keys outside Digitify", text: "Settings › Keyboard › Outside Digitify: play, pause, skip and the volume with Ctrl + Alt keys while a game is in front. Off until you switch it on." },
+      { icon: "library", title: "Add straight into a collection", text: "Files dropped, and pictures pasted, while a collection is open go into it. What's already in the Library goes in too, never twice." },
+      { icon: "gamepad", title: "Refresh Medal Name", text: "Edit details of a Medal clip or screenshot brings back its title from Medal." },
+    ],
+    fixed: [
+      "More Medal clips show their Medal titles: those in the Library before Game media found them, and those still named as their files.",
+      "In a narrow window the top bar no longer overlaps itself: it gives way step by step, and Search becomes a button.",
+      "Accents, symbols and emojis show as written everywhere: lyrics files saved by older programs, Arcade's list of programs (\"Pokémon\" no longer \"Pok?mon\"), and the tray's tooltip.",
+      "Searching for an emoji or a symbol finds the titles with it, instead of listing everything.",
+    ],
+  },
+  {
     version: "0.16.1",
     date: "2026-12-12",
     added: [

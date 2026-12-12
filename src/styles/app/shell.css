@@ -90,7 +90,7 @@ button,
   width: auto;
   min-width: 0;
 }
-@media (max-width: 1240px) {
+@media (max-width: 1500px) {
   .appbar-pill > .music-pill {
     --music-pill: 572px;
   }
@@ -621,4 +621,215 @@ span.music-play {
   align-items: center;
   gap: 8px;
   color: var(--muted);
+}
+
+/* A narrow bar (D-325). The search box as a round button, its box opening under it, as wide as the
+   search box is at its widest. */
+.search-compact {
+  position: relative;
+  flex: 0 0 auto;
+}
+.search-compact > .round-btn.has-query {
+  color: var(--accent-text);
+  border-color: var(--accent-bright);
+}
+.search-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  z-index: 60;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  padding: 8px;
+  transform: translateX(-30%);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--pill) + 8px);
+  background: var(--panel);
+  box-shadow: var(--raise);
+}
+.search-pop .search-pill {
+  max-width: none;
+  width: 100%;
+}
+.search-pop .search-pill kbd {
+  display: inline-block;
+}
+/* The music in the bar gives up room in order, and never lets one of its parts slide under another:
+   its cover keeps its size, then volume, shuffle and repeat go; previous, play, next and mute stay. */
+.appbar-pill > .music-pill {
+  container-type: inline-size;
+}
+.appbar-pill > .mini-player {
+  min-width: 232px;
+}
+.appbar-pill > .music-pill .mini-player-open {
+  min-width: 48px;
+}
+@container (max-width: 470px) {
+  .mini-player > .music-volume,
+  .mini-player > .volume-value {
+    display: none;
+  }
+}
+/* Too little room to read the song's name: its cover alone (it still opens Now playing). */
+@container (max-width: 380px) {
+  .mini-player .music-text {
+    display: none;
+  }
+  .appbar-pill > .mini-player .mini-player-open {
+    flex: 0 0 auto;
+  }
+}
+/* (The capsule itself is the container, so its own centering is set by the window's width.) */
+@media (max-width: 1100px) {
+  .appbar-pill > .mini-player {
+    justify-content: center;
+  }
+}
+@container (max-width: 318px) {
+  .mini-player > [aria-label="Shuffle"],
+  .mini-player > [aria-label^="Repeat"] {
+    display: none;
+  }
+}
+
+/* The floating music player (D-328): its own window, transparent but for the capsule, which has the
+   title bar's look on the page's colour; less solid at rest (Settings › Sound), whole when pointed at.
+   Small, to sit over a game: 324 × 88, every control of the bar's player kept. Dragged from anywhere
+   but a control; the grip at its left says so. */
+:root[data-window="floating"],
+:root[data-window="floating"] body,
+:root[data-window="floating"] #root {
+  background: transparent;
+}
+.floating-player {
+  position: absolute;
+  inset: 4px 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 2px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--gloss), var(--bg);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  opacity: var(--floating-opacity, 0.95);
+  transition: opacity 0.2s ease;
+  user-select: none;
+  cursor: grab;
+}
+.floating-player:hover {
+  opacity: 1;
+}
+.floating-player button,
+.floating-player input {
+  cursor: pointer;
+}
+.floating-player :disabled {
+  cursor: default;
+}
+.floating-grip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 14px;
+  margin-right: -2px;
+  border-radius: 8px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+.floating-player:hover .floating-grip {
+  opacity: 1;
+  color: var(--text);
+}
+.floating-cover {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--muted);
+}
+.floating-cover[data-shape="disc"] {
+  border-radius: 50%;
+}
+.floating-cover > * {
+  width: 100%;
+  height: 100%;
+}
+.floating-cover > svg {
+  width: 22px;
+  height: 22px;
+}
+.floating-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.floating-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.floating-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.floating-text .music-title {
+  font-size: 12.5px;
+}
+.floating-text .music-status {
+  font-size: 11px;
+}
+.floating-player .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.floating-controls {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.floating-controls .music-play {
+  width: 28px;
+  height: 28px;
+  margin: 0 2px;
+}
+.floating-gap {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 4px;
+}
+/* Its window is narrow, but the bar's rules for a narrow window aren't its own: the sliders stay. */
+.floating-player .music-volume {
+  display: block;
+}
+.floating-controls .music-volume {
+  width: 54px;
+}
+.floating-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 14px;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.floating-time .floating-seek {
+  flex: 1 1 0;
+  width: auto;
+  height: 12px;
+  margin: 0;
 }

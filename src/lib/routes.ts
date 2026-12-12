@@ -10,14 +10,30 @@ interface Opened {
   missing?: boolean;
 }
 
+/** Pictures, Videos and Music opening on their page first (D-324), from Settings › Library. */
+export interface DetailsFirst {
+  pictures: boolean;
+  videos: boolean;
+  music: boolean;
+}
+let detailsFirst: DetailsFirst = { pictures: false, videos: false, music: false };
+/** Set by the preferences as they change, so every link to an item follows Settings. */
+export function setDetailsFirst(value: DetailsFirst) {
+  detailsFirst = value;
+}
+
 /**
- * Where an item opens: photos straight in the image viewer (D-033), and a video of Videos with its
- * file here straight in the player (D-312), each with Details for its page; everything else, Movies &
- * Series included, on its page. A video online only, missing or only on a disc opens its page.
+ * Where an item opens: photos straight in the image viewer (D-033), a video of Videos with its file
+ * here straight in the player (D-312), and a song with its file here straight playing, on Now playing
+ * (D-323), each with Details for its page; everything else, Movies & Series included, on its page. A
+ * video or song online only or missing opens its page, and so does each of the three when Settings
+ * says its page comes first (D-324).
  */
-export function itemPath(item: Opened): "/view/$id" | "/watch/$id" | "/item/$id" {
-  if (item.handler === "image") return "/view/$id";
-  if (item.handler === "video" && item.category === "videos" && item.hasDigital && !item.online && !item.missing) return "/watch/$id";
+export function itemPath(item: Opened): "/view/$id" | "/watch/$id" | "/play/$id" | "/item/$id" {
+  const here = item.hasDigital !== false && !item.online && !item.missing;
+  if (item.handler === "image" && !detailsFirst.pictures) return "/view/$id";
+  if (item.handler === "video" && item.category === "videos" && item.hasDigital && here && !detailsFirst.videos) return "/watch/$id";
+  if (item.handler === "audio" && here && !detailsFirst.music) return "/play/$id";
   return "/item/$id";
 }
 

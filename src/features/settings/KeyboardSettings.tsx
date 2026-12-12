@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Plus, RotateCcw, X } from "lucide-react";
 import { usePreferences } from "../../lib/preferences";
+import { useGlobalShortcutStatus } from "../../lib/globalShortcuts";
+import { Switch } from "../../components/common";
+import { Setting } from "./Setting";
 import {
   SCOPE_NAMES,
   SHORTCUTS,
   comboLabel,
   comboOf,
   conflicts,
+  globalKeyAllowed,
   keysFor,
   setRecordingShortcut,
   type ShortcutId,
@@ -24,6 +28,9 @@ export function KeyboardSettings() {
   const [scope, setScope] = useState<ShortcutScope>("app");
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [pending, setPending] = useState<{ id: ShortcutId; combo: string; others: ShortcutId[] } | null>(null);
+  // A key a global shortcut can't have (D-329): one without Ctrl, Alt or Win.
+  const [notGlobal, setNotGlobal] = useState<{ id: ShortcutId; combo: string } | null>(null);
+  const globalStatus = useGlobalShortcutStatus();
 
   const save = (changes: [ShortcutId, string[]][]) => {
     const next: ShortcutMap = { ...map };
@@ -54,6 +61,11 @@ export function KeyboardSettings() {
       if (!combo || event.key === "Tab") return;
       setRecording(null);
       if (keysFor(recording, map).includes(combo)) return;
+      if (recording.startsWith("global.") && !globalKeyAllowed(combo)) {
+        setNotGlobal({ id: recording, combo });
+        return;
+      }
+      setNotGlobal(null);
       const others = conflicts(recording, combo, map);
       if (others.length) setPending({ id: recording, combo, others });
       else assign(recording, combo, []);
@@ -85,6 +97,23 @@ export function KeyboardSettings() {
       <p className="shortcut-intro">
         <Keyboard size={15} aria-hidden /> Add a key with <strong>+</strong>, then press the keys you want (Esc cancels). An action can have several keys.
       </p>
+      {/* Outside Digitify (D-329): off until switched on; what the system allows, said here. */}
+      {scope === "global" && (
+        <div className="shortcut-global">
+          <Setting
+            title="Work outside Digitify"
+            text="These keys control the music with a game or another program in front. Each needs Ctrl, Alt or Win, and while this is on the computer gives it to Digitify alone, the game in front too. A game run as administrator keeps them; on Linux they need X11."
+          >
+            <Switch checked={preferences.globalShortcuts} label="Global shortcuts" onChange={(globalShortcuts) => update({ globalShortcuts })} />
+          </Setting>
+          {preferences.globalShortcuts && globalStatus.error && <div className="notice warning">{globalStatus.error}</div>}
+          {preferences.globalShortcuts && globalStatus.refused.length > 0 && (
+            <div className="notice warning">
+              {globalStatus.refused.map((combo) => comboLabel(combo)).join(", ")}: taken by another program, so {globalStatus.refused.length === 1 ? "it doesn't" : "they don't"} work outside Digitify. Pick another key.
+            </div>
+          )}
+        </div>
+      )}
       <div className="shortcut-list">
         {SHORTCUTS.filter((s) => s.scope === scope).map((shortcut) => {
           const keys = keysFor(shortcut.id, map);
@@ -121,6 +150,18 @@ export function KeyboardSettings() {
                   </button>
                 )}
               </div>
+              {notGlobal?.id === shortcut.id && (
+                <div className="notice warning shortcut-conflict">
+                  <span>
+                    <kbd>{comboLabel(notGlobal.combo)}</kbd> can't work outside Digitify: a global key needs Ctrl, Alt or Win, so a game keeps its own keys.
+                  </span>
+                  <span className="shortcut-conflict-actions">
+                    <button type="button" className="btn btn-sm" onClick={() => setNotGlobal(null)}>
+                      OK
+                    </button>
+                  </span>
+                </div>
+              )}
               {pending?.id === shortcut.id && (
                 <div className="notice warning shortcut-conflict">
                   <span>

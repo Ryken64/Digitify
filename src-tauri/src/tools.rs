@@ -91,6 +91,78 @@ pub fn command(program: &Path) -> Command {
     command
 }
 
+/// The text of a file someone brought (D-331): UTF-8 (with or without its mark), UTF-16 with its
+/// mark, or else Windows-1252, as older programs on Windows saved it. Read as UTF-8 regardless, its
+/// accents and symbols ("Corazón", "½", "«»") came out as "�".
+pub fn text(bytes: &[u8]) -> String {
+    let utf16 = |bytes: &[u8], little: bool| {
+        let units: Vec<u16> = bytes.chunks_exact(2).map(|p| if little { u16::from_le_bytes([p[0], p[1]]) } else { u16::from_be_bytes([p[0], p[1]]) }).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
+        [0xff, 0xfe, rest @ ..] => utf16(rest, true),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, false),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(text) => text.to_string(),
+            Err(_) => bytes.iter().map(|&b| windows_1252(b)).collect(),
+        },
+    }
+}
+
+/// [`text`] of the file at `path`.
+pub fn read_text(path: &Path) -> std::io::Result<String> {
+    std::fs::read(path).map(|bytes| text(&bytes))
+}
+
+/// One byte of Windows-1252: Latin-1, but for the punctuation and letters at 0x80 to 0x9F.
+fn windows_1252(byte: u8) -> char {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    match byte {
+        0x80..=0x9f => HIGH[(byte - 0x80) as usize],
+        _ => byte as char,
+    }
+}
+
+/// Windows PowerShell running `script`, passed encoded so no quoting can break it, and told to
+/// write as UTF-8 (D-331): otherwise it writes in the console's code page, where a name's letters
+/// outside it come back as "?" or broken ("Pokémon" as "Pok�mon").
+#[cfg(windows)]
+pub fn powershell(script: &str) -> Command {
+    let script = format!("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; {script}");
+    let encoded: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+    let mut powershell = command(Path::new("powershell"));
+    powershell.args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &base64(&encoded)]);
+    powershell
+}
+
+#[cfg(test)]
+mod text_tests {
+    #[test]
+    fn text_files_in_every_encoding_keep_their_letters() {
+        let words = "Corazón, mañana — ½ «hola» ™ €";
+        assert_eq!(super::text(words.as_bytes()), words);
+        assert_eq!(super::text(&[b"\xef\xbb\xbf".as_slice(), words.as_bytes()].concat()), words, "UTF-8 with its mark");
+        let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain(words.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        assert_eq!(super::text(&utf16), words, "UTF-16");
+        let windows: Vec<u8> = b"Coraz\xf3n, ma\xf1ana \x97 \xbd \xabhola\xbb \x99 \x80".to_vec();
+        assert_eq!(super::text(&windows), words, "Windows-1252");
+        assert_eq!(super::text("🎮 日本語".as_bytes()), "🎮 日本語");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod powershell_tests {
+    #[test]
+    fn powershell_keeps_every_letter_symbol_and_emoji() {
+        let text = "Pokémon™ Ñandú ½ «» — ★ 🎮 日本語";
+        let output = super::powershell("Write-Output ([string]::Concat([char[]]@(80,111,107,233,109,111,110,8482,32,209,97,110,100,250,32,189,32,171,187,32,8212,32,9733,32,55356,57262,32,26085,26412,35486)))").output().unwrap();
+        assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), text);
+    }
+}
+
 /// A command for a program of the system's own (mpv, ffmpeg, xdg-open, udisksctl…).
 ///
 /// Inside the Linux AppImage, its launcher points `LD_LIBRARY_PATH`, `PATH` and the GTK, GIO,

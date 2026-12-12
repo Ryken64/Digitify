@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { useRouterState } from "@tanstack/react-router";
 import { ClipboardPaste, Globe, LoaderCircle, X } from "lucide-react";
 import { api, errorText, type Category } from "../../lib/api";
+import { useCollectionTree } from "../../lib/queries";
 import { Dialog } from "../../components/common";
 
 /** A picture pasted, waiting to be added (D-264). */
@@ -157,6 +159,14 @@ export function PastePicturesDialog({
   const [error, setError] = useState<string | null>(null);
   const [nothing, setNothing] = useState(false);
   const seeded = useRef<Pasted[] | null>(null);
+  // Pasted or dropped inside one of Pictures' collections (D-326, D-330): they go into it too. A
+  // game's own isn't among them (Game media keeps it), so there they go into the category only.
+  const opened = useRouterState({
+    select: (state) => (state.location.pathname === `/library/${category.key}` ? Number((state.location.search as { collection?: unknown }).collection) || null : null),
+  });
+  const tree = useCollectionTree(open && opened != null ? category.key : null);
+  const into = (opened != null && tree.data?.find((node) => node.id === opened)) || null;
+  const collection = into?.id ?? null;
 
   useEffect(() => {
     if (open) {
@@ -220,7 +230,7 @@ export function PastePicturesDialog({
     }
     if (paths.length > 0) {
       try {
-        await api.importStart(paths, "copy", category.key);
+        await api.importStart(paths, "copy", category.key, null, collection);
       } catch (reason) {
         failed.push(errorText(reason));
       }
@@ -241,7 +251,7 @@ export function PastePicturesDialog({
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
       wide
-      title={`Paste pictures into ${category.name}`}
+      title={into ? `Paste pictures into ${into.name}, in ${category.name}` : `Paste pictures into ${category.name}`}
       description="Copy a picture or a GIF (in your browser, right-click it and choose Copy image), then press Ctrl+V here, or drag it here from the browser. As many as you like."
       footer={
         <>

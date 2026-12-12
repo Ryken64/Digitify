@@ -78,7 +78,7 @@ export function ImportReviewDialog() {
     <Dialog
       open={importer.pending !== null}
       onOpenChange={(open) => !open && importer.closeReview()}
-      title={importer.pendingCategory ? `Add to ${importer.pendingCategory.name}` : "Import into your library"}
+      title={importer.pendingCategory ? `Add to ${importer.pendingCollection ? importer.pendingCollection.name : importer.pendingCategory.name}` : "Import into your library"}
       description={`${paths.length === 1 ? "1 item" : `${paths.length} items`} selected: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}. Only what the category holds is added; anything else is left out.${importer.pendingCategory?.handler === "audio" || categories.data?.find((c) => c.key === category)?.handler === "audio" ? " Videos keep their sound, as MP3s in the library folder; the videos stay as they are." : ""}`}
       footer={
         <>
@@ -114,6 +114,11 @@ export function ImportReviewDialog() {
       {importer.pendingCategory ? (
         <p className="import-into">
           Into <strong>{importer.pendingCategory.name}</strong>
+          {importer.pendingCollection && (
+            <>
+              , in its collection <strong>{importer.pendingCollection.name}</strong> (what's there already goes into it too, not added twice)
+            </>
+          )}
         </p>
       ) : (
         <Field label="Category" hint="What the files are added to. Only what it holds is added (pictures to Pictures, videos to Videos or Movies & Series…).">
@@ -193,7 +198,7 @@ export function DropOverlay() {
           <div>
             {drop.state === "ok" || drop.state === "checking" ? <Download size={32} aria-hidden /> : <Ban size={32} aria-hidden />}
             {drop.state === "ok" ? (
-              <span>Drop to add to {drop.category?.name}</span>
+              <span>Drop to add to {drop.collection ? `${drop.collection.name}, in ${drop.category?.name}` : drop.category?.name}</span>
             ) : drop.state === "checking" ? (
               <span>Looking at what's for {drop.category?.name}…</span>
             ) : (

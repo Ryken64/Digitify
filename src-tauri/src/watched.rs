@@ -227,7 +227,7 @@ fn look_in(app: &AppHandle, only: Option<&str>) -> AppResult<usize> {
         }
         handed += fresh.len();
         log::info!("watched folder {folder}: {} new files for {category}", fresh.len());
-        crate::import::start(app.clone(), library.clone(), ImportRequest { paths: fresh, mode: ImportMode::Reference, category: Some(category), watched: true, films: None })?;
+        crate::import::start(app.clone(), library.clone(), ImportRequest { paths: fresh, mode: ImportMode::Reference, category: Some(category), watched: true, films: None, collection: None })?;
     }
     Ok(handed)
 }

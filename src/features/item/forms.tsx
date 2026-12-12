@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
+import { Plus, RefreshCw, X } from "lucide-react";
 import { api, errorText, type Handler, type ItemDetail, type PersonInput } from "../../lib/api";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { Dialog, Field, FieldGroup } from "../../components/common";
@@ -101,6 +101,22 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
   const [people, setPeople] = useState<PersonInput[]>([]);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  // Refresh Medal Name (D-327): what it did, or why it couldn't.
+  const [medalNote, setMedalNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [medalBusy, setMedalBusy] = useState(false);
+  const refreshMedalName = async () => {
+    setMedalBusy(true);
+    try {
+      const named = await api.gameMediaMedalName(item.id);
+      setTitle(named);
+      setMedalNote({ ok: true, text: `Its title in Medal, “${named}”, is its name again. Medal's changes to it show here from now on.` });
+      libraryChanged(queryClient);
+    } catch (reason) {
+      setMedalNote({ ok: false, text: errorText(reason) });
+    } finally {
+      setMedalBusy(false);
+    }
+  };
   const categoryInfo = categories.data?.find((c) => c.key === category);
 
   useEffect(() => {
@@ -119,6 +135,7 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
       kind: str(metadata.kind) || (item.handler === "comic" ? "comic" : "book"),
     });
     setError(null);
+    setMedalNote(null);
     // Only when the dialog opens: changes made meanwhile (the appearance, applied at once) must not
     // reset what's being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,6 +208,17 @@ export function EditItemDialog({ item, open, onOpenChange }: { item: ItemDetail;
           <input className="input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
         </Field>
       </div>
+      {/* A Medal clip or screenshot (D-327): its name in Medal back, over one given here, when asked. */}
+      {item.medal && (
+        <div className="medal-name">
+          <button type="button" className="btn btn-sm" disabled={medalBusy} onClick={() => void refreshMedalName()}>
+            <RefreshCw size={14} className={medalBusy ? "spin" : undefined} /> Refresh Medal Name
+          </button>
+          <small className={medalNote && !medalNote.ok ? "medal-name-note failed" : "medal-name-note"}>
+            {medalNote ? medalNote.text : "Its name is the one Medal gives it; one given here stays until you refresh it."}
+          </small>
+        </div>
+      )}
       <div className="field-row">
         {/* An item stays in its category (D-126). */}
         <Field label="Category">

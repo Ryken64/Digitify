@@ -20,6 +20,7 @@ mod ebooks;
 mod episodes;
 mod error;
 mod files;
+mod floating;
 mod films;
 mod formats;
 mod history;
@@ -173,6 +174,7 @@ pub fn run() {
             optical::watch(app.handle().clone());
             app.manage(ambient::AmbientState::default());
             app.manage(media::MediaState::default());
+            app.manage(floating::GlobalShortcuts::default());
             media::start(app);
             tray::start(app);
             app.manage(pages::PageEngine::default());
@@ -186,6 +188,14 @@ pub fn run() {
         })
         // Closing the window can keep Digitify running in the tray (D-059).
         .on_window_event(|window, event| {
+            // The floating player (D-328) goes with Digitify's window.
+            if let tauri::WindowEvent::Destroyed = event {
+                if window.label() == "main" {
+                    if let Some(floating) = window.app_handle().get_webview_window(floating::FLOATING) {
+                        let _ = floating.destroy();
+                    }
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" && tray::close_to_tray(window.app_handle()) && window.app_handle().tray_by_id("main").is_some() {
                     api.prevent_close();
@@ -226,6 +236,10 @@ pub fn run() {
             arcade::game_media::game_media_overview,
             arcade::game_media::game_media_set_source,
             arcade::game_media::game_media_link,
+            arcade::game_media::game_media_medal_name,
+            floating::music_float,
+            floating::app_show,
+            floating::global_shortcuts_set,
             arcade::game_media::game_media_folder_add,
             arcade::game_media::game_media_folder_remove,
             arcade::game_media::game_media_add_files,

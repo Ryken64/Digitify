@@ -4,6 +4,8 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { api, pictureUrl } from "../lib/api";
 import { AmbientProvider } from "../lib/ambient/AmbientProvider";
 import { MusicProvider } from "../lib/music/MusicProvider";
+import { FloatingMusicProvider } from "../lib/music/floating";
+import { GlobalShortcuts } from "../lib/globalShortcuts";
 import { DiscsProvider } from "../lib/discs";
 import { DiscNotice } from "../features/discs/DiscsPage";
 import { ImporterProvider } from "../lib/importer";
@@ -100,8 +102,10 @@ export function Root() {
     <PreferencesProvider initial={status.data.preferences}>
       <AmbientProvider>
         <MusicProvider>
+        <FloatingMusicProvider>
         <DiscsProvider>
         <AppShortcuts />
+        <GlobalShortcuts />
         <MediaKeys />
         <SleepTimerRunner />
         <TrayHold />
@@ -164,6 +168,7 @@ export function Root() {
           </ImporterProvider>
         )}
         </DiscsProvider>
+        </FloatingMusicProvider>
         </MusicProvider>
       </AmbientProvider>
     </PreferencesProvider>

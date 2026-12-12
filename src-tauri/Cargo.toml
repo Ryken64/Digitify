@@ -1,6 +1,6 @@
 [package]
 name = "digitify"
-version = "0.16.1"
+version = "0.16.2"
 description = "Digitify: a home for all your media (Library) and a universal launcher for your games (Arcade)"
 authors = ["Digitify contributors"]
 license = "MIT"
@@ -58,6 +58,7 @@ souvlaki = "0.8"
 # tiny_http also hosts YouTube's player on Linux (D-032).
 mdns-sd = "0.22.1"
 tiny_http = "0.12"
+tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Pictures dragged from a browser (D-264): a drop target around wry's. The version wry already uses.

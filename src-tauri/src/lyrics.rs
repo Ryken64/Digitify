@@ -122,7 +122,7 @@ pub fn beside(song: &Path) -> Option<PathBuf> {
 pub fn of_file(path: &Path) -> Option<Lyrics> {
     if let Some(lrc) = beside(path) {
         if let Ok(bytes) = std::fs::read(&lrc) {
-            if let Some(mut found) = parse(&String::from_utf8_lossy(&bytes)) {
+            if let Some(mut found) = parse(&text_of(&bytes)) {
                 found.source = "file";
                 return Some(found);
             }
@@ -133,17 +133,9 @@ pub fn of_file(path: &Path) -> Option<Lyrics> {
     [ItemKey::Lyrics, ItemKey::UnsyncLyrics].into_iter().find_map(|key| tag.get_string(key).and_then(parse))
 }
 
-/// The text of a `.lrc` file: UTF-8 (with or without its mark) or UTF-16 with its mark.
+/// The text of a `.lrc` file, in whichever encoding it was saved (D-331).
 fn text_of(bytes: &[u8]) -> String {
-    let utf16 = |bytes: &[u8], little: bool| {
-        let units: Vec<u16> = bytes.chunks_exact(2).map(|p| if little { u16::from_le_bytes([p[0], p[1]]) } else { u16::from_be_bytes([p[0], p[1]]) }).collect();
-        String::from_utf16_lossy(&units)
-    };
-    match bytes {
-        [0xff, 0xfe, rest @ ..] => utf16(rest, true),
-        [0xfe, 0xff, rest @ ..] => utf16(rest, false),
-        _ => String::from_utf8_lossy(bytes).into_owned(),
-    }
+    crate::tools::text(bytes)
 }
 
 /// The lyrics given to a track in Digitify (D-292): the .lrc's name and its words.

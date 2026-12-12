@@ -11,7 +11,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { router } from "./app/router";
+import { FloatingPlayerApp } from "./features/music/FloatingPlayer";
+import { FLOATING_WINDOW } from "./lib/music/floating";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -20,7 +23,8 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      {/* The floating music player's window (D-328) shows it alone; the main window, Digitify. */}
+      {getCurrentWindow().label === FLOATING_WINDOW ? <FloatingPlayerApp /> : <RouterProvider router={router} />}
     </QueryClientProvider>
   </StrictMode>,
 );

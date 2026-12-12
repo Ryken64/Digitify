@@ -59,6 +59,11 @@ pub struct ImportRequest {
     /// names say (episodes named `S01E02` make a series, D-018).
     #[serde(default)]
     pub films: Option<crate::films::FilmsChoice>,
+    /// Dropped inside one of the category's collections (D-326): what's added goes into it, and so
+    /// does what was already in the library (it isn't added twice). Not a game's own collection,
+    /// which Game media keeps.
+    #[serde(default)]
+    pub collection: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -209,6 +214,9 @@ fn run(
                 progress.current = target.name.clone();
                 emit(app, progress);
                 let added = crate::films::import_series(library, &videos, request.mode, target)?;
+                if let Some(collection) = request.collection {
+                    place(library, videos.iter(), collection)?;
+                }
                 progress.imported = added;
                 progress.duplicates = videos.len().saturating_sub(added);
                 progress.processed = videos.len();
@@ -287,9 +295,47 @@ fn run(
             let _ = app.emit("library-changed", ());
         }
     }
+    if let Some(collection) = request.collection {
+        place(library, candidates.iter().flat_map(|c| c.paths()), collection)?;
+    }
     progress.phase = "done";
     progress.current = None;
     Ok(())
+}
+
+/// The items holding these files (added now, or there already) put in `collection` (D-326): only
+/// those of its category, and never into a game's collection. Gives how many went in.
+fn place<'a>(library: &Library, paths: impl Iterator<Item = &'a PathBuf>, collection: i64) -> AppResult<usize> {
+    let prints: Vec<(String, i64)> = paths
+        .filter_map(|path| {
+            let size = std::fs::metadata(path).ok()?.len();
+            Some((files::quick_hash(path, size).ok()?, size as i64))
+        })
+        .collect();
+    library.db.with(|conn| {
+        let target: Option<(i64, bool)> = conn
+            .query_row("SELECT category_id, kind = 'game' FROM collections WHERE id = ?1", [collection], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?;
+        let Some((category, false)) = target else { return Ok(0) };
+        let mut items = std::collections::BTreeSet::new();
+        {
+            let mut find = conn.prepare_cached(
+                "SELECT v.item_id FROM files f JOIN versions v ON v.id = f.version_id JOIN items i ON i.id = v.item_id WHERE f.quick_hash = ?1 AND f.size = ?2 AND i.category_id = ?3",
+            )?;
+            for (hash, size) in &prints {
+                for item in find.query_map(params![hash, size, category], |row| row.get::<_, i64>(0))? {
+                    items.insert(item?);
+                }
+            }
+        }
+        let mut placed = 0;
+        for item in items {
+            if crate::organize::collect(conn, item, collection)? {
+                placed += 1;
+            }
+        }
+        Ok(placed)
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -651,7 +697,7 @@ fn video_to_mp3(video: &Path, into: &Path) -> AppResult<PathBuf> {
 
 /// Title from a file name: "Metropolis (1927).mkv" → ("Metropolis", 1927); dots and underscores
 /// become spaces when the name has none.
-fn title_from_name(path: &Path) -> (String, Option<i64>) {
+pub(crate) fn title_from_name(path: &Path) -> (String, Option<i64>) {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let mut text = if stem.contains(' ') { stem } else { stem.replace(['.', '_'], " ") };
     let mut year = None;
@@ -1609,6 +1655,47 @@ mod tests {
 #[cfg(test)]
 mod reread_tests {
     use super::*;
+
+    #[test]
+    fn dropped_in_a_collection_goes_into_it_once() {
+        let root = std::env::temp_dir().join(format!("digitify-d327-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = crate::library_folder::LibraryFolder::prepare(&root.join("lib")).unwrap();
+        let db = crate::db::Database::open(&folder.db_path(), &folder.backups_dir()).unwrap();
+        let library = Library { db, folder };
+        let (beach, park) = (root.join("Beach.png"), root.join("Park.png"));
+        photo(&beach, 40, [200, 40, 40]);
+        photo(&park, 40, [40, 200, 40]);
+        let category: i64 = library.db.with(|conn| Ok(conn.query_row("SELECT id FROM categories WHERE key = 'pictures'", [], |row| row.get(0))?)).unwrap();
+        for path in [&beach, &park] {
+            let Prepared::Draft(draft) = prepare(&library, &Candidate::Picture { path: path.clone(), album: Vec::new() }).unwrap() else { panic!("not a draft") };
+            save(&library, *draft, ImportMode::Reference, category, "Pictures").unwrap();
+        }
+        let (album, game, other) = library
+            .db
+            .with(|conn| {
+                conn.execute("INSERT INTO collections (category_id, kind, name, sort_name) VALUES (?1, 'manual', 'Trips', 'trips')", [category])?;
+                let album = conn.last_insert_rowid();
+                conn.execute("INSERT INTO collections (category_id, kind, name, sort_name) VALUES (?1, 'game', 'Fortnite', 'fortnite')", [category])?;
+                let game = conn.last_insert_rowid();
+                conn.execute("INSERT INTO collections (category_id, kind, name, sort_name) VALUES ((SELECT id FROM categories WHERE key = 'videos'), 'manual', 'Clips', 'clips')", [])?;
+                Ok((album, game, conn.last_insert_rowid()))
+            })
+            .unwrap();
+        let count = |collection: i64| -> i64 { library.db.with(|conn| Ok(conn.query_row("SELECT count(*) FROM item_collections WHERE collection_id = ?1", [collection], |row| row.get(0))?)).unwrap() };
+        // Both, the one just added and the one there before: into the album, once each.
+        assert_eq!(place(&library, [&beach, &park].into_iter(), album).unwrap(), 2);
+        assert_eq!(place(&library, [&beach].into_iter(), album).unwrap(), 1, "dropped again: still once");
+        assert_eq!(count(album), 2);
+        // A game's collection, and another category's, take nothing.
+        assert_eq!(place(&library, [&beach].into_iter(), game).unwrap(), 0);
+        assert_eq!(place(&library, [&beach].into_iter(), other).unwrap(), 0);
+        assert_eq!((count(game), count(other)), (0, 0));
+        let items: i64 = library.db.with(|conn| Ok(conn.query_row("SELECT count(*) FROM items", [], |row| row.get(0))?)).unwrap();
+        assert_eq!(items, 2, "nothing added twice");
+        drop(library);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     fn photo(path: &Path, width: u32, color: [u8; 3]) {
         image::RgbImage::from_pixel(width, 30, image::Rgb(color)).save(path).unwrap();

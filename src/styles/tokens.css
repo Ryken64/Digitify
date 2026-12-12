@@ -4,7 +4,7 @@
    The accent is user-configurable and set at runtime by the preferences provider:
    --accent, --accent-ink, --accent-soft, --accent-text, --accent-bright, --accent-glow, --accent-ring. */
 :root {
-  --font-ui: "Nunito Variable", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Nunito Variable", "Nunito", "Segoe UI", system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 
   --radius-xs: 8px;
   --radius-sm: 12px;

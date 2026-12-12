@@ -140,7 +140,7 @@ pub fn item_collections(conn: &Connection, item: i64) -> AppResult<Vec<NamedRef>
 /// Puts an item in one more collection of its category (D-185), keeping the others. Online music
 /// goes in none (D-185); online videos, streaming cards and network copies do (D-244). False when
 /// it's left out.
-fn collect(conn: &Connection, item: i64, collection: i64) -> AppResult<bool> {
+pub(crate) fn collect(conn: &Connection, item: i64, collection: i64) -> AppResult<bool> {
     if crate::library::online_music(conn, item)? {
         return Ok(false);
     }

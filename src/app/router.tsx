@@ -8,6 +8,7 @@ import { ArcadePage } from "../features/arcade/ArcadePage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { SearchPage } from "../features/search/SearchPage";
 import { NowPlayingPage } from "../features/music/NowPlayingPage";
+import { PlaySongPage } from "../features/music/PlaySong";
 import { AchievementsPage } from "../features/home/YearViews";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { LibraryCheckPage } from "../features/settings/LibraryCheck";
@@ -115,6 +116,8 @@ const routeTree = rootRoute.addChildren([
     component: SettingsPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/now-playing", component: NowPlayingPage }),
+  // A song opened from a list plays, on Now playing (D-323).
+  createRoute({ getParentRoute: () => rootRoute, path: "/play/$id", component: PlaySongPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/achievements", component: AchievementsPage }),
   // Your profile (D-149).
   createRoute({ getParentRoute: () => rootRoute, path: "/profile", component: ProfilePage }),

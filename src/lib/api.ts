@@ -1011,6 +1011,8 @@ export interface ItemDetail {
   note: string | null;
   /** A game's clip or screenshot: the game it's linked to (D-295). */
   game: NamedRef | null;
+  /** One of Medal's, linked to its game: Edit details offers Refresh Medal Name (D-327). */
+  medal: boolean;
 }
 
 export interface Collection {
@@ -1320,6 +1322,8 @@ export const api = {
   gameMediaSetSource: (key: string, enabled: boolean, folder: string | null) => invoke<void>("game_media_set_source", { key, enabled, folder }),
   /** A name found to a game; none unlinks it. */
   gameMediaLink: (name: string, game: number | null) => invoke<void>("game_media_link", { name, game }),
+  /** Refresh Medal Name (D-327): the title it has in Medal now, put on it; gives it. */
+  gameMediaMedalName: (item: number) => invoke<string>("game_media_medal_name", { item }),
   gameMediaFolderAdd: (game: number, path: string) => invoke<void>("game_media_folder_add", { game, path }),
   gameMediaFolderRemove: (id: number) => invoke<void>("game_media_folder_remove", { id }),
   gameMediaAddFiles: (game: number, paths: string[]) => invoke<number>("game_media_add_files", { game, paths }),
@@ -1458,8 +1462,8 @@ export const api = {
   /** Copy (D-221): the items' files on the clipboard; how many. */
   itemsCopyFiles: (ids: number[]) => invoke<number>("items_copy_files", { ids }),
 
-  importStart: (paths: string[], mode: ImportMode, category: string | null, films: FilmsChoice | null = null) =>
-    invoke<number>("import_start", { request: { paths, mode, category, films } }),
+  importStart: (paths: string[], mode: ImportMode, category: string | null, films: FilmsChoice | null = null, collection: number | null = null) =>
+    invoke<number>("import_start", { request: { paths, mode, category, films, collection } }),
   filmsGuess: (paths: string[]) => invoke<FilmsGuess>("films_guess", { paths }),
   /** What a drop into a category can't take (D-228): the names of files it doesn't hold and of folders with nothing it holds. */
   importDropCheck: (paths: string[], category: string) => invoke<string[]>("import_drop_check", { paths, category }),
@@ -1496,6 +1500,12 @@ export const api = {
   musicEnqueue: (tracks: number[], next: boolean, volume: number, muted: boolean) => invoke<QueueEntry[]>("music_enqueue", { tracks, next, volume, muted }),
   musicCommand: (args: unknown[]) => invoke<void>("music_command", { args }),
   musicStop: () => invoke<void>("music_stop"),
+  /** The floating music player (D-328): opened (where it was left) or closed; gives whether it's open. */
+  musicFloat: (open: boolean, x: number | null = null, y: number | null = null) => invoke<boolean>("music_float", { open, x, y }),
+  /** Digitify's window back in front (from the floating player, D-328). */
+  appShow: () => invoke<void>("app_show"),
+  /** The global shortcuts (D-329), [action, key] each; none switches them off. Gives the keys refused. */
+  globalShortcutsSet: (shortcuts: [string, string][]) => invoke<string[]>("global_shortcuts_set", { shortcuts }),
   /** A track's lyrics (D-267): from a .lrc beside it or its tags; none when it has none. */
   trackLyrics: (id: number) => invoke<Lyrics | null>("track_lyrics", { id }),
   lyricsInfo: (parts: number[]) => invoke<LyricsInfo[]>("lyrics_info", { parts }),

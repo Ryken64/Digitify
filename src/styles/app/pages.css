@@ -2125,3 +2125,26 @@
 .lyrics-online-note {
   font-size: 0.75rem;
 }
+
+/* Refresh Medal Name in Edit details (D-327). */
+.medal-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 14px;
+}
+.medal-name-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.medal-name-note.failed {
+  color: var(--danger, #e5484d);
+}
+
+/* Settings › Keyboard › Outside Digitify (D-329): its switch and what the system said. */
+.shortcut-global {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}

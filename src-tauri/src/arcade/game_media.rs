@@ -438,8 +438,29 @@ pub fn medal_titles_in(data: &Path) -> MedalTitles {
         }
     }
     let mut titles = MedalTitles::new();
-    let copy = std::env::temp_dir().join(format!("digitify-medal-{}", std::process::id()));
-    for (i, db) in databases.iter().enumerate() {
+    read_medal_copies(data, "SELECT video_path, image_path, metadata FROM contents", |row| {
+        let (video, image, metadata): (Option<String>, Option<String>, Vec<u8>) = (row.get(0)?, row.get(1)?, row.get(2)?);
+        if let Some(title) = medal_title(&metadata) {
+            for path in [video, image].into_iter().flatten().filter(|p| !p.is_empty()) {
+                titles.insert(path_key(&path), title.clone());
+            }
+        }
+        Ok(())
+    });
+    if let Ok(mut cache) = MEDAL_TITLES.lock() {
+        *cache = Some((data.to_path_buf(), state, titles.clone()));
+    }
+    titles
+}
+
+/// Each row of `query` in each of Medal's databases in `data`, read from a copy with its journal
+/// (titles given lately are in it): Medal's own files are only read, and the copies go afterwards.
+fn read_medal_copies(data: &Path, query: &str, mut each: impl FnMut(&rusqlite::Row) -> rusqlite::Result<()>) {
+    let journal = |db: &Path| PathBuf::from(format!("{}-wal", db.display()));
+    // A folder of its own each time: the look every few seconds and Refresh Medal Name can read at once.
+    static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let copy = std::env::temp_dir().join(format!("digitify-medal-{}-{}", std::process::id(), READS.fetch_add(1, Ordering::Relaxed)));
+    for (i, db) in medal_databases(data).iter().enumerate() {
         let _ = std::fs::remove_dir_all(&copy);
         if std::fs::create_dir_all(&copy).is_err() {
             break;
@@ -451,34 +472,90 @@ pub fn medal_titles_in(data: &Path) -> MedalTitles {
         if journal(db).is_file() {
             let _ = std::fs::copy(journal(db), journal(&here));
         }
-        let read = || -> rusqlite::Result<Vec<(Option<String>, Option<String>, Vec<u8>)>> {
+        let mut read = || -> rusqlite::Result<()> {
             let conn = Connection::open(&here)?;
-            let mut statement = conn.prepare("SELECT video_path, image_path, metadata FROM contents")?;
-            let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?.collect();
-            rows
-        };
-        match read() {
-            Ok(rows) => {
-                for (video, image, metadata) in rows {
-                    let Some(title) = medal_title(&metadata) else { continue };
-                    for path in [video, image].into_iter().flatten().filter(|p| !p.is_empty()) {
-                        titles.insert(path_key(&path), title.clone());
-                    }
-                }
+            let mut statement = conn.prepare(query)?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                each(row)?;
             }
-            Err(e) => log::warn!("Medal's titles not read from {}: {e}", db.display()),
+            Ok(())
+        };
+        if let Err(e) = read() {
+            log::warn!("Medal's database {} not read: {e}", db.display());
         }
     }
     let _ = std::fs::remove_dir_all(&copy);
-    if let Ok(mut cache) = MEDAL_TITLES.lock() {
-        *cache = Some((data.to_path_buf(), state, titles.clone()));
-    }
-    titles
+}
+
+/// The clips and screenshots Medal has in its deleted list (D-327), by their file: their titles
+/// aren't kept on this computer any more (an uploaded one's is only on medal.tv).
+pub fn medal_deleted_in(data: &Path) -> HashSet<String> {
+    let mut deleted = HashSet::new();
+    read_medal_copies(data, "SELECT blob FROM deleted_contents", |row| {
+        let blob: Vec<u8> = row.get(0)?;
+        // Its paths are written with their backslashes doubled.
+        let text = String::from_utf8_lossy(&blob).replace("\\\\", "\\").to_lowercase();
+        for at in text.match_indices(":\\").map(|(i, _)| i.saturating_sub(1)) {
+            let rest = &text[at..];
+            if let Some(end) = [".mp4", ".png", ".jpg", ".jpeg", ".webm", ".mkv", ".gif"].iter().filter_map(|ext| rest.find(ext).map(|i| i + ext.len())).min() {
+                deleted.insert(rest[..end].to_string());
+            }
+        }
+        Ok(())
+    });
+    deleted
+}
+
+fn medal_data() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Medal"))
 }
 
 /// The titles of the clips in this computer's Medal.
 fn medal_titles() -> MedalTitles {
-    std::env::var_os("APPDATA").map(|d| medal_titles_in(&PathBuf::from(d).join("Medal"))).unwrap_or_default()
+    medal_data().map(|d| medal_titles_in(&d)).unwrap_or_default()
+}
+
+/// Whether a title is still the one its file's name gave it, as the Library names what it adds
+/// ("MedalTVFortnite20261105174444213"): not one given in Digitify (D-327).
+fn file_named(title: &str, path: &str) -> bool {
+    // Its file's name alone, whichever way its folders are written (Medal's are Windows paths).
+    let path = Path::new(path.rsplit(['/', '\\']).next().unwrap_or(path));
+    let title = title.trim();
+    title.eq_ignore_ascii_case(&stem(path)) || title.eq_ignore_ascii_case(crate::import::title_from_name(path).0.trim())
+}
+
+/// Refresh Medal Name (D-327): the clip or screenshot takes the title it has in Medal now, over a
+/// name given in Digitify; Medal's titles follow it again from then on. Only Medal's (linked to a
+/// game); its other details aren't touched. Gives the title put on it.
+pub fn refresh_medal_name(conn: &Connection, item: i64, titles: &MedalTitles, deleted: &HashSet<String>) -> AppResult<String> {
+    let path: String = conn
+        .query_row("SELECT path FROM game_media WHERE item_id = ?1 AND source = 'medal' AND game_id IS NOT NULL ORDER BY pinned DESC LIMIT 1", [item], |row| row.get(0))
+        .optional()?
+        .ok_or_else(|| AppError::msg("This isn't one of Medal's clips or screenshots."))?;
+    let key = path_key(&path);
+    let Some(title) = titles.get(&key) else {
+        return Err(AppError::msg(if deleted.contains(&key) {
+            "Medal has this one in its deleted list, so its title isn't on this computer any more (if it was uploaded, it's only on medal.tv). Its name stays as it is."
+        } else {
+            "Medal has no title for this one on this computer (none was given there, or it's Untitled). Its name stays as it is."
+        }));
+    };
+    conn.execute("UPDATE items SET title = ?2, sort_title = ?3 WHERE id = ?1", params![item, title, crate::library::sort_key(title)])?;
+    crate::library::reindex(conn, item)?;
+    conn.execute("UPDATE game_media SET titled = ?2 WHERE item_id = ?1 AND source = 'medal'", params![item, title])?;
+    Ok(title.clone())
+}
+
+#[tauri::command]
+pub async fn game_media_medal_name(state: State<'_, AppState>, item: i64) -> AppResult<String> {
+    with_library(&state, move |library| {
+        let data = medal_data().ok_or_else(|| AppError::msg("Medal's folder wasn't found on this computer."))?;
+        let titles = medal_titles_in(&data);
+        let deleted = medal_deleted_in(&data);
+        library.db.with(|conn| refresh_medal_name(conn, item, &titles, &deleted))
+    })
+    .await
 }
 
 /// Whether a clip's title is still the one Game media gave it at first ("Fortnite · 2026-08-30
@@ -490,13 +567,15 @@ fn first_title(title: &str, stem: &str) -> bool {
 
 /// Medal's titles put on its clips (D-311): a clip still called as Digitify named it takes the title
 /// it has in Medal, and a new one when it's changed there. One renamed in Digitify keeps its name,
-/// and so does one with no title in Medal. Gives how many changed.
+/// and so does one with no title in Medal. One that was in the Library before (adopted) takes it
+/// too while it still has the name Game media gave it (D-322); with a name of its own (its file's,
+/// or one given), it keeps it. Gives how many changed.
 fn put_medal_titles(conn: &mut Connection, titles: &MedalTitles) -> AppResult<usize> {
     if titles.is_empty() {
         return Ok(0);
     }
     let rows: Vec<(String, i64, String, Option<String>)> = conn
-        .prepare("SELECT g.path, g.item_id, i.title, g.titled FROM game_media g JOIN items i ON i.id = g.item_id WHERE g.source = 'medal' AND g.game_id IS NOT NULL AND g.adopted = 0")?
+        .prepare("SELECT g.path, g.item_id, i.title, g.titled FROM game_media g JOIN items i ON i.id = g.item_id WHERE g.source = 'medal' AND g.game_id IS NOT NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let tx = conn.transaction()?;
@@ -505,7 +584,8 @@ fn put_medal_titles(conn: &mut Connection, titles: &MedalTitles) -> AppResult<us
         let Some(title) = titles.get(&path_key(&path)) else { continue };
         // A clip that came back as Digitify names it at first (unlinked and linked again, D-314) is
         // ours too, whatever title it had before.
-        let ours = titled.as_deref() == Some(current.as_str()) || current == *title || first_title(&current, &stem(Path::new(&path)));
+        // Or one still named as its file is (D-327): Medal's title is what shows, not the file's name.
+        let ours = titled.as_deref() == Some(current.as_str()) || current == *title || first_title(&current, &stem(Path::new(&path))) || file_named(&current, &path);
         if !ours {
             continue;
         }
@@ -2037,6 +2117,53 @@ mod tests {
     }
 
     #[test]
+    fn refresh_medal_name_puts_medals_title_back_and_says_why_when_it_cant() {
+        let conn = crate::db::memory();
+        conn.execute("INSERT INTO arcade_games (path, platform, title, sort_title) VALUES ('/f.exe', 'pc', 'Fortnite', 'fortnite')", []).unwrap();
+        let clip = |path: &str, title: &str, source: &str| -> i64 {
+            conn.execute("INSERT INTO items (category_id, title, sort_title, description) VALUES ((SELECT id FROM categories WHERE key = 'videos'), ?1, ?1, 'kept')", [title]).unwrap();
+            let item = conn.last_insert_rowid();
+            conn.execute("INSERT INTO game_media (path, game_id, item_id, source, kind, name) VALUES (?1, 1, ?2, ?3, 'video', 'Fortnite')", params![path, item, source]).unwrap();
+            item
+        };
+        let renamed = clip(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261204144001271.mp4", "My own name", "medal");
+        let gone = clip(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261203000659338.mp4", "Fortnite · 2026-12-03 00:06", "medal");
+        let untitled = clip(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261130101010101.mp4", "Fortnite · 2026-11-30 10:10", "medal");
+        let steam = clip(r"C:\Steam\shot.png", "A shot", "steam");
+        let titles: MedalTitles = [(path_key(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261204144001271.mp4"), "Goober Game".to_string())].into_iter().collect();
+        let deleted: HashSet<String> = [path_key(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261203000659338.mp4")].into_iter().collect();
+        let row = |item: i64| -> (String, String, Option<String>) {
+            conn.query_row("SELECT i.title, i.description, g.titled FROM items i JOIN game_media g ON g.item_id = i.id WHERE i.id = ?1", [item], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+        };
+        // Over a name given in Digitify, asked for: Medal's title, its other details as they were.
+        assert_eq!(refresh_medal_name(&conn, renamed, &titles, &deleted).unwrap(), "Goober Game");
+        assert_eq!(row(renamed), ("Goober Game".into(), "kept".into(), Some("Goober Game".into())));
+        // Deleted in Medal, untitled there, or not Medal's: says so, and nothing changes.
+        assert!(refresh_medal_name(&conn, gone, &titles, &deleted).unwrap_err().to_string().contains("deleted list"));
+        assert!(refresh_medal_name(&conn, untitled, &titles, &deleted).unwrap_err().to_string().contains("no title"));
+        assert!(refresh_medal_name(&conn, steam, &titles, &deleted).is_err());
+        assert_eq!(row(gone).0, "Fortnite · 2026-12-03 00:06");
+        assert_eq!(row(steam).0, "A shot");
+    }
+
+    #[test]
+    fn medals_deleted_list_read_by_file() {
+        let data = std::env::temp_dir().join(format!("digitify-medal-deleted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).unwrap();
+        let medal = Connection::open(data.join("medal-1.db")).unwrap();
+        medal.execute_batch("CREATE TABLE deleted_contents (local_content_id TEXT, deleted_at INTEGER, blob BLOB);").unwrap();
+        // As Medal writes it: the path inside, its backslashes doubled.
+        let blob = [b"\xdc\x16#\xa7video_path\xc8c".as_slice(), br"C:\\Medal\\Clips\\Fortnite\\MedalTVFortnite20261203000659338.mp4", b"\xa7image_path\x00"].concat();
+        medal.execute("INSERT INTO deleted_contents VALUES ('a', 1, ?1)", [blob]).unwrap();
+        drop(medal);
+        let deleted = medal_deleted_in(&data);
+        assert!(deleted.contains(&path_key(r"C:\Medal\Clips\Fortnite\MedalTVFortnite20261203000659338.mp4")), "{deleted:?}");
+        assert_eq!(deleted.len(), 1);
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
     fn medals_titles_on_clips_but_not_over_a_name_given_in_digitify() {
         let mut conn = crate::db::memory();
         conn.execute("INSERT INTO arcade_games (path, platform, title, sort_title) VALUES ('/f.exe', 'pc', 'Fortnite', 'fortnite')", []).unwrap();
@@ -2050,15 +2177,19 @@ mod tests {
         let (named, named_item) = clip("MedalTVFortnite20261204144001271", "Fortnite · 2026-12-04 14:40", false);
         let (renamed, renamed_item) = clip("MedalTVFortnite20261205033419667", "My best win", false);
         let (edit, edit_item) = clip("MedalTVFortnite20261203232042400-trim-1796396", "Fortnite · 2026-12-03 23:20 (edit)", false);
+        // In the Library before (adopted), still as Game media named it (D-322): Medal's title.
         let (yours, yours_item) = clip("MedalTVFortnite20261201213528591", "Fortnite · 2026-12-01 21:35", true);
+        // In the Library before with its file's name: Medal's title shows instead (D-327).
+        let (own, own_item) = clip("MedalTVFortnite20261202101010101", "MedalTVFortnite20261202101010101", true);
         let (_, untitled_item) = clip("MedalTVFortnite20261130101010101", "Fortnite · 2026-11-30 10:10", false);
         let title = |conn: &Connection, item: i64| -> String { conn.query_row("SELECT title FROM items WHERE id = ?1", [item], |r| r.get(0)).unwrap() };
-        let mut titles: MedalTitles = [(&named, "Goober Game"), (&renamed, "No AFK"), (&edit, "Ghosty Busty"), (&yours, "Im Dead")].into_iter().map(|(p, t)| (path_key(p), t.to_string())).collect();
-        assert_eq!(put_medal_titles(&mut conn, &titles).unwrap(), 2);
+        let mut titles: MedalTitles = [(&named, "Goober Game"), (&renamed, "No AFK"), (&edit, "Ghosty Busty"), (&yours, "Im Dead"), (&own, "Kum")].into_iter().map(|(p, t)| (path_key(p), t.to_string())).collect();
+        assert_eq!(put_medal_titles(&mut conn, &titles).unwrap(), 4);
         assert_eq!(title(&conn, named_item), "Goober Game");
         assert_eq!(title(&conn, edit_item), "Ghosty Busty");
         assert_eq!(title(&conn, renamed_item), "My best win", "renamed in Digitify: kept");
-        assert_eq!(title(&conn, yours_item), "Fortnite · 2026-12-01 21:35", "yours in the Library before: kept");
+        assert_eq!(title(&conn, yours_item), "Im Dead", "in the Library before, as Game media named it: Medal's title");
+        assert_eq!(title(&conn, own_item), "Kum", "named as its file: Medal's title");
         assert_eq!(title(&conn, untitled_item), "Fortnite · 2026-11-30 10:10", "no title in Medal: kept");
         let found: i64 = conn.query_row("SELECT count(*) FROM items_fts WHERE items_fts MATCH 'goober'", [], |r| r.get(0)).unwrap();
         assert_eq!(found, 1, "found by its new title");

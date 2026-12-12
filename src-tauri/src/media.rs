@@ -101,7 +101,11 @@ pub fn media_now_playing(app: tauri::AppHandle, state: State<'_, MediaState>, no
         }
         _ => "Digitify".to_string(),
     };
-    crate::tray::set_tooltip(&app, &tooltip.chars().take(120).collect::<String>());
+    // Windows keeps 127 UTF-16 units of a tooltip, where an emoji takes two: cut between whole
+    // characters, so none is split into a "?" (D-331).
+    let mut units = 0;
+    let fits: String = tooltip.chars().take_while(|c| { units += c.len_utf16(); units <= 120 }).collect();
+    crate::tray::set_tooltip(&app, &fits);
     let Ok(mut slot) = state.controls.lock() else { return Ok(()) };
     let Some(controls) = slot.as_mut() else { return Ok(()) };
     let playback = match now.state.as_str() {

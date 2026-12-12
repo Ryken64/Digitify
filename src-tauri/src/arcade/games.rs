@@ -441,7 +441,7 @@ impl Disc {
 
 /// The first data file a CUE sheet names, beside it.
 fn cue_bin(cue: &Path) -> Option<PathBuf> {
-    let text = std::fs::read_to_string(cue).ok().filter(|t| t.len() < 64 * 1024)?;
+    let text = crate::tools::read_text(cue).ok().filter(|t| t.len() < 64 * 1024)?;
     text.lines().find_map(|line| {
         let rest = line.trim().strip_prefix("FILE ")?;
         let name = if let Some(quoted) = rest.strip_prefix('"') { quoted.split('"').next()? } else { rest.split_whitespace().next()? };
@@ -455,7 +455,7 @@ pub fn parts_of(path: &Path) -> Vec<PathBuf> {
     match extension(path).as_str() {
         "m3u" => m3u_entries(path),
         "gdi" => {
-            let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+            let Ok(text) = crate::tools::read_text(path) else { return Vec::new() };
             if text.len() > 64 * 1024 {
                 return Vec::new();
             }
@@ -463,7 +463,7 @@ pub fn parts_of(path: &Path) -> Vec<PathBuf> {
             text.lines().skip(1).filter_map(|line| line.split_whitespace().nth(4)).map(|name| dir.join(name.trim_matches('"'))).collect()
         }
         "cue" => {
-            let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+            let Ok(text) = crate::tools::read_text(path) else { return Vec::new() };
             if text.len() > 64 * 1024 {
                 return Vec::new();
             }
@@ -480,7 +480,8 @@ pub fn parts_of(path: &Path) -> Vec<PathBuf> {
 }
 
 fn m3u_entries(path: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    // Any encoding (D-331): a list saved by an older program names "Pokémon (Disc 1).cue" in Windows-1252.
+    let Ok(text) = crate::tools::read_text(path) else { return Vec::new() };
     if text.len() > 64 * 1024 {
         return Vec::new();
     }

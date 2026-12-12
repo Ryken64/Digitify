@@ -473,6 +473,19 @@ export function SoundSettings() {
           ))}
         </div>
       </Setting>
+      {/* The floating player (D-328): Undock in the title bar's player. */}
+      <Setting
+        title="Floating player"
+        text="Undock, in the title bar's player, puts the player in a small window over every other, games in a window or borderless too (not over exclusive full screen). It never takes the keyboard from the game. At rest it's this solid; pointed at, whole."
+      >
+        <select className="select" style={{ width: 160 }} aria-label="Floating player opacity" value={preferences.floatingOpacity} onChange={(event) => update({ floatingOpacity: Number(event.target.value) })}>
+          {[1, 0.95, 0.85, 0.7, 0.55, 0.4].map((opacity) => (
+            <option key={opacity} value={opacity}>
+              {opacity === 1 ? "Solid" : `${Math.round(opacity * 100)}%`}
+            </option>
+          ))}
+        </select>
+      </Setting>
     </section>
     </>
   );

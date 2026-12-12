@@ -857,17 +857,18 @@ html.reordering * {
   background: transparent;
   box-shadow: none;
 }
-/* Narrower windows: the search box gives way first, then the labels, so every button stays visible. */
+/* Narrower windows (D-325): Home, Library and Arcade's words go first, then Digitify's and some of
+   the music's room, and only then does the search box become a button, so every button stays. */
 .appbar-pill .search-pill {
   flex: 1 1 140px;
   min-width: 120px;
 }
-@media (max-width: 1500px) {
+@media (max-width: 1600px) {
   .brand span {
     display: none;
   }
 }
-@media (max-width: 1360px) {
+@media (max-width: 1700px) {
   .appbar-nav-label {
     display: none;
   }

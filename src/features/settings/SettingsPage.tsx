@@ -445,6 +445,19 @@ export function SettingsPage() {
               <Setting title="Shelf view" text="What the shelves in the shelf view are made of.">
                 <ShelfLookPicker />
               </Setting>
+              {/* Where Pictures, Videos and Music open from a list (D-324): straight in, or on their page. */}
+              <h3 className="settings-subhead">Opening</h3>
+              {(
+                [
+                  ["pictures", "Pictures open on Details", "A photo or GIF opens on its page, with View there.", "A photo or GIF opens straight in the image viewer, with Details there for its page."],
+                  ["videos", "Videos open on Details", "A video opens on its page, with Play there.", "A video opens straight in the player, with Details there for its page."],
+                  ["music", "Music opens on Details", "A song opens on its page, with Play there.", "A song plays straight away, on Now playing, with Details there for its page."],
+                ] as const
+              ).map(([key, title, on, off]) => (
+                <Setting key={key} title={title} text={preferences.detailsFirst[key] ? on : off}>
+                  <Switch checked={preferences.detailsFirst[key]} label={title} onChange={(value) => update({ detailsFirst: { ...preferences.detailsFirst, [key]: value } })} />
+                </Setting>
+              ))}
               <h3 className="settings-subhead">Importing</h3>
               <Setting title="When importing" text="Keep files where they are, or copy them into the library folder.">
                 <select className="select" style={{ width: 230 }} value={preferences.importMode} onChange={(event) => update({ importMode: event.target.value as typeof preferences.importMode })}>

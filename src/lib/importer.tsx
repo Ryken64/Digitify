@@ -15,7 +15,15 @@ import { PICTURES_DROPPED, droppedAddresses } from "../features/pictures/PastePi
 interface DropState {
   state: "nowhere" | "checking" | "ok" | "refused";
   category: Category | null;
+  /** The collection open in it (D-326), which what's dropped goes into too; not a game's own. */
+  collection: DropCollection | null;
   refused: string[];
+}
+
+/** A collection files are dropped into (D-326). */
+export interface DropCollection {
+  id: number;
+  name: string;
 }
 
 interface ImporterContext {
@@ -23,6 +31,8 @@ interface ImporterContext {
   pending: string[] | null;
   /** The category they go into (D-125): the one they were added from, or none yet (dropped files). */
   pendingCategory: Category | null;
+  /** The collection they go into too (D-326): dropped inside one. */
+  pendingCollection: DropCollection | null;
   jobs: ImportProgress[];
   /** Files being dragged over the window, and whether they can be dropped (D-228). */
   drop: DropState | null;
@@ -75,9 +85,11 @@ export function refusal(drop: DropState): string {
 export function ImporterProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const [pending, setPendingPaths] = useState<string[] | null>(null);
   const [pendingCategory, setPendingCategory] = useState<Category | null>(null);
-  const setPending = useCallback((paths: string[] | null, category: Category | null = null) => {
+  const [pendingCollection, setPendingCollection] = useState<DropCollection | null>(null);
+  const setPending = useCallback((paths: string[] | null, category: Category | null = null, collection: DropCollection | null = null) => {
     setPendingPaths(paths);
     setPendingCategory(category);
+    setPendingCollection(collection);
   }, []);
   const [jobs, setJobs] = useState<ImportProgress[]>([]);
   const [drop, setDrop] = useState<DropState | null>(null);
@@ -86,10 +98,14 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
   // The category open in the Library, read when files are dragged in (D-228): /library/<its key>,
   // not Everything or Favorites, which hold every kind.
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const openCollection = useRouterState({ select: (state) => Number((state.location.search as { collection?: unknown }).collection) || null });
   const categories = useCategories();
   const here = useRef<Category | null>(null);
   const scope = pathname.startsWith("/library/") ? decodeURIComponent(pathname.slice("/library/".length).split("/")[0]) : null;
   here.current = (scope && categories.data?.find((c) => c.key === scope)) || null;
+  // Inside one of its collections (D-326): ?collection=<id> on the category's page.
+  const inside = useRef<number | null>(null);
+  inside.current = here.current ? openCollection : null;
   useEffect(() => {
     if (!dropError) return;
     const timer = window.setTimeout(() => setDropError(null), 6000);
@@ -114,12 +130,21 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
     if (!enabled) return;
     // The look at what's being dragged, kept for the drop.
     let check: Promise<DropState> | null = null;
+    // The collection open, by its name; a game's own isn't among them (Game media keeps it), so
+    // what's dropped there goes into the category only.
+    const collectionOf = (category: Category, id: number | null): Promise<DropCollection | null> =>
+      id == null
+        ? Promise.resolve(null)
+        : api.collectionTree(category.key).then(
+            (tree) => tree.find((node) => node.id === id) ?? null,
+            () => null,
+          ).then((node) => (node ? { id: node.id, name: node.name } : null));
     const look = (paths: string[]): Promise<DropState> => {
       const category = here.current;
-      if (!category) return Promise.resolve({ state: "nowhere", category: null, refused: [] });
-      return api.importDropCheck(paths, category.key).then(
-        (refused): DropState => ({ state: refused.length ? "refused" : "ok", category, refused }),
-        (): DropState => ({ state: "refused", category, refused: paths.map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? p) }),
+      if (!category) return Promise.resolve({ state: "nowhere", category: null, collection: null, refused: [] });
+      return Promise.all([api.importDropCheck(paths, category.key), collectionOf(category, inside.current)]).then(
+        ([refused, collection]): DropState => ({ state: refused.length ? "refused" : "ok", category, collection, refused }),
+        (): DropState => ({ state: "refused", category, collection: null, refused: paths.map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? p) }),
       );
     };
     // A picture dragged from a browser comes as its web address on Linux (D-264): Pictures takes it.
@@ -143,7 +168,7 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
       if (type === "enter") {
         setDropError(null);
         const paths = event.payload.paths;
-        setDrop({ state: here.current ? "checking" : "nowhere", category: here.current, refused: [] });
+        setDrop({ state: here.current ? "checking" : "nowhere", category: here.current, collection: null, refused: [] });
         const mine = (check = look(paths));
         void mine.then((result) => {
           if (check === mine) setDrop((current) => (current ? result : current));
@@ -157,7 +182,7 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
         check = null;
         setDrop(null);
         void pending.then((result) => {
-          if (result.state === "ok" && result.category && paths.length > 0) setPending(paths, result.category);
+          if (result.state === "ok" && result.category && paths.length > 0) setPending(paths, result.category, result.collection);
           else setDropError(refusal(result));
         });
       }
@@ -184,19 +209,22 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
       if (!pending) return;
       setError(null);
       try {
-        await api.importStart(pending, mode, category, films);
+        // Into the collection it was dropped in too, while it's still that collection's category.
+        const into = pendingCollection && category === pendingCategory?.key ? pendingCollection.id : null;
+        await api.importStart(pending, mode, category, films, into);
         setPending(null);
       } catch (reason) {
         setError(errorText(reason));
       }
     },
-    [pending, setPending],
+    [pending, pendingCategory, pendingCollection, setPending],
   );
 
   const value = useMemo<ImporterContext>(
     () => ({
       pending,
       pendingCategory,
+      pendingCollection,
       jobs,
       drop,
       dropError,
@@ -212,7 +240,7 @@ export function ImporterProvider({ children, enabled }: { children: ReactNode; e
       cancel: (jobId) => void api.importCancel(jobId),
       dismiss: (jobId) => setJobs((current) => current.filter((job) => job.jobId !== jobId)),
     }),
-    [pending, pendingCategory, jobs, drop, dropError, error, pickFiles, pickFolder, start, setPending],
+    [pending, pendingCategory, pendingCollection, jobs, drop, dropError, error, pickFiles, pickFolder, start, setPending],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

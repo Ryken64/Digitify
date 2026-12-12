@@ -76,21 +76,25 @@ function CategoryView({ category, collection, tab }: { category: Category; colle
   // under a bar with Back to all the collections, its name, Add media, Rename and Delete.
   if (collection != null && !music) {
     return (
-      <LibraryView
-        key={`collection:${collection}`}
-        viewKey={`${category.key}:collection`}
-        base={{ category: category.key, collection }}
-        title={category.name}
-        icon={<CategoryIcon icon={category.icon} size={26} />}
-        handler={category.handler}
-        tabs={<CategoryTabs category={category} tab="collections" />}
-        beforeItems={<CollectionBar category={category} id={collection} />}
-        empty={
-          <div className="empty">
-            <p>This collection is empty. “Add media” puts some of {category.name} in it.</p>
-          </div>
-        }
-      />
+      <>
+        {/* Pasted or dragged from a browser inside one of Pictures' collections: into it (D-330). */}
+        {category.handler === "image" && <PasteShortcut category={category} />}
+        <LibraryView
+          key={`collection:${collection}`}
+          viewKey={`${category.key}:collection`}
+          base={{ category: category.key, collection }}
+          title={category.name}
+          icon={<CategoryIcon icon={category.icon} size={26} />}
+          handler={category.handler}
+          tabs={<CategoryTabs category={category} tab="collections" />}
+          beforeItems={<CollectionBar category={category} id={collection} />}
+          empty={
+            <div className="empty">
+              <p>This collection is empty. “Add media” puts some of {category.name} in it.</p>
+            </div>
+          }
+        />
+      </>
     );
   }
   return (

@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Pause, PictureInPicture2, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useMusic } from "../lib/music/MusicProvider";
+import { useFloatingMusic } from "../lib/music/floating";
 import { coverShapeOf, usePreferences } from "../lib/preferences";
 import { Cover } from "./common";
 import { MixCover, MixLine, MixText, mixStyle } from "./Crossfade";
@@ -15,6 +16,7 @@ import { Marquee } from "./Marquee";
  */
 export function MiniPlayer() {
   const music = useMusic();
+  const floating = useFloatingMusic();
   const navigate = useNavigate();
   const { preferences } = usePreferences();
   const track = music.current;
@@ -82,6 +84,10 @@ export function MiniPlayer() {
         onChange={(event) => music.setVolume(Number(event.target.value))}
       />
       <span className="volume-value">{Math.round(Math.min(100, music.volume))}%</span>
+      {/* Out of the bar, over every window (D-328). */}
+      <button type="button" className="icon-btn music-undock" aria-label="Undock the player" title="Undock: a floating player over every window" onClick={floating.undock}>
+        <PictureInPicture2 size={17} />
+      </button>
       {mixing && <MixLine mixing={mixing} />}
     </div>
   );

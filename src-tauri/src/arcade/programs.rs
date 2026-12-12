@@ -57,8 +57,7 @@ fn found() -> Vec<(String, PathBuf)> {
             try { $t = $sh.CreateShortcut($_.FullName).TargetPath } catch { $t = $null }; \
             if ($t -and $t.ToLower().EndsWith('.exe') -and (Test-Path -LiteralPath $t)) { [void]$out.Add(@{ name = $_.BaseName; exe = $t }) } } }; \
         ConvertTo-Json -InputObject @($out) -Compress";
-    let encoded: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
-    let Ok(output) = crate::tools::command(Path::new("powershell")).args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &crate::tools::base64(&encoded)]).output() else {
+    let Ok(output) = crate::tools::powershell(script).output() else {
         return Vec::new();
     };
     let text = String::from_utf8_lossy(&output.stdout);

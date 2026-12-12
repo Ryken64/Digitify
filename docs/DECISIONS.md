@@ -105,6 +105,78 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-331 · Accents, symbols and emojis kept everywhere
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported text shown as "?" instead of its accents, symbols or emojis, above all from files named or written with them)
+- **Decision:** files and names with any letters, symbols or emojis (tested with "Canción ñandú — ™ ★ 🎮 日本語", ID3 tags in UTF-16 and UTF-8, a comic's pages and ComicInfo) keep them on their pages, in the players, the floating player, Now playing and the readers. Where they were lost, fixed:
+  - **Text files in other encodings:** a song's `.lrc` (and a game's `.cue`, `.m3u` and `.gdi`) is read as UTF-8, UTF-16 with its mark, or else Windows-1252, as older programs saved them; before, a Windows-1252 file showed "Coraz�n", and a UTF-16 `.lrc` beside a song wasn't read as such. One shared reader does it.
+  - **Windows PowerShell's answers** (Arcade's list of programs to add, their icons) are asked for in UTF-8: "Pokémon TCG Live" came as "Pok�mon".
+  - **Search:** emojis and symbols are looked for in titles (the search index keeps only letters and digits), with or without the emoji style mark; before, searching "🎮" listed everything.
+  - **Cut text:** the tray's tooltip and the profile's initials are cut between whole characters, never through an emoji.
+  - **Fonts:** the emoji fonts of Windows, macOS and Linux (Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji) come before the generic font, so emojis show in colour wherever the system has them.
+- **Why:** a name is the owner's; Digitify should show it as it is.
+
+### D-330 · Pictures pasted inside a collection go into it
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that dropping into a collection, D-326, work for Paste pictures too)
+- **Decision:** with one of Pictures' collections open, Ctrl + V, a picture dragged from a browser and Add › Paste pictures open Paste pictures as in the category (D-264), titled "Paste pictures into <collection>, in Pictures"; what's added goes into that collection too, as a drop does (D-326). Outside a collection, or in a game's own, they go into Pictures only, as before.
+- **Why:** pasting was the one way of adding pictures that wasn't offered inside a collection, where Ctrl + V did nothing.
+
+### D-329 · Global shortcuts for the music
+- **Date:** 2026-12-12 · **Approved by:** project owner (approved the proposal: a set of global keys of their own, off by default, with modifiers only, and the tauri-plugin-global-shortcut dependency)
+- **Decision:**
+  - Settings › Keyboard has **Outside Digitify**: Play or pause (Ctrl + Alt + P), Next and Previous track (Ctrl + Alt + → / ←), Music volume up and down by 5 (Ctrl + Alt + ↑ / ↓), Mute (Ctrl + Alt + M) and Undock or dock the music player (Ctrl + Alt + U), each changeable as every shortcut is.
+  - **Work outside Digitify**, off until switched on, has them work with a game or another program in front. Each key needs Ctrl, Alt or Win (one without is refused, and said why), so a game keeps its own keys; while on, the system gives that key to Digitify alone, so it meets every other shortcut in Digitify. A key another program has is named in a note. The in-app shortcuts (Everywhere) stay as they were.
+  - The core takes the keys with **tauri-plugin-global-shortcut** (MIT/Apache-2.0), started only when they're switched on, so a system without global keys never stops Digitify from opening. Media keys still work as before.
+  - Limits, said in Settings: a game run as administrator keeps its keys from a program that isn't (Windows' rule); on Linux they need X11 (not Wayland alone).
+- **Why:** controlling the music during a game was asked for; keys with a modifier and off by default don't take a game's own keys unasked.
+
+### D-328 · A floating music player (Undock / Dock)
+- **Date:** 2026-12-12 · **Approved by:** project owner (approved the proposal after its research)
+- **Decision:**
+  - **Undock**, at the end of the title bar's player, opens the player in a small window of its own, compact to sit over a game (336 × 100, the capsule 324 × 88): the cover, the song and its artists, Shuffle, Previous, Play / Pause, Next, Repeat, Mute, the volume, the time and a bar to move in the song. Over every other window, games in a window or borderless included, on every desktop, with no button in the taskbar.
+  - It never becomes the window in front: a click on it leaves the keyboard to the game. It's dragged from anywhere but its buttons and sliders (the song's name, the time, the spaces between), with a grip at its left edge to show it, and the hand cursor over it; it opens again where it was left (if that's still on a screen; else at the bottom right of Digitify's screen).
+  - The cover opens Now playing in Digitify; **Dock** (on it, or in the title bar, where the player gives way to a Dock button while it floats) puts the player back in the bar. Closing Digitify closes it.
+  - It holds no player of its own: the main window's music tells it what plays and does what its buttons ask, so the queue, crossfade, the volume kept for next time and the media keys are the same ones.
+  - Settings › Sound › Now playing › **Floating player**: how solid it is at rest (Solid to 40 %); pointed at, it's whole.
+  - **Not over exclusive full screen**: that would need hooking into the game's drawing, as Discord's and Steam's overlays do, which anti-cheat can take for cheating; it isn't done, so the owner's game accounts are never put at risk. On Linux with Wayland, staying on top and its place are up to the desktop.
+- **Why:** a player to hand during a game, without leaving it.
+
+### D-327 · Medal's names over file names, and Refresh Medal Name
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that Medal's name always prevail over the file's, never replaced by it on a later look, with a Refresh Medal Name in Edit details for Medal's own, and a name given by hand kept until refreshed)
+- **Decision:**
+  - Each look at Medal (D-311) also gives its title to a clip or screenshot still named as its file is ("MedalTVFortnite20261105174444213", as the Library names what it adds), besides those with Game media's name. A name given in Digitify stays, as before: Digitify keeps the title Medal gave last (titled) and only follows Medal while the item still has it, its file's name or Game media's. A look never puts a file's name back.
+  - **Edit details** of a Medal clip or screenshot linked to its game (not Steam's, a watched folder's or one added by hand) has **Refresh Medal Name**: its title in Medal now becomes its name, over one given here, and Medal's changes follow it again. Its other details stay. Medal's databases are read from a copy, as before, never changed.
+  - With no title to take, it says why and changes nothing: Medal has no title for it on this computer (none given, or Untitled), or Medal has it in its deleted list, whose titles aren't kept on this computer (an uploaded one's is only on medal.tv). Digitify doesn't go online for it (D-008).
+- **Why:** the file's name is Medal's own record of the clip, not a name the owner chose; and a name chosen by hand should stay until the owner asks for Medal's back.
+
+### D-326 · Dropped inside a collection, files go into it
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that dropping files work in every view of a category, a collection included, reusing the import, without duplicates)
+- **Decision:** files or folders dropped while one of a category's collections is open (or pictures pasted there) are imported as any drop is (D-232: the same review, formats and Downloads & Imports), then put in that collection. The review and the drop's overlay name it. What was in the Library already goes into the collection too, never added twice (found by its fingerprint and size, as Library check finds duplicates). A game's collections aren't offered, and Add files keeps adding to the category alone.
+- **Why:** dropping into an open collection and finding the files outside it was unexpected; one import, with the collection as a destination, keeps a single path for all of them.
+
+### D-325 · A top bar that adapts to the window
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported the music cover over Shuffle and a cramped search in a narrow window; asked for one bar that adapts step by step, with Search as a button and a pop-up when there's no room)
+- **Decision:** one bar at every size, giving way in order as the window narrows:
+  1. Home, Library and Arcade's words (icons stay), and Digitify's name;
+  2. some of the music's room, then its volume slider and percentage, then the song's title and artist (its cover still opens Now playing, controls centred), then Shuffle and Repeat;
+  3. the search box becomes a round **Search** button when it would be under 190 px wide; it opens the same box in a pop-up under it (focused; Enter, Escape or a click outside closes it; Ctrl + F opens it). The button shows a dot while a search is typed.
+  The clock, the profile, Settings, Big Picture and the window's buttons always stay. The music cover keeps its width, so nothing in the music player is covered.
+- **Why:** a bar that overlaps itself hides the controls it holds; giving way in a fixed order keeps it the same bar at every size.
+
+### D-324 · Pictures, Videos and Music can open on Details first
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for a setting to make Details the default when opening a picture, a video or a song, on or off for each of Pictures, Videos and Music)
+- **Decision:** Settings › Library › **Opening** has three switches, off by default: **Pictures open on Details**, **Videos open on Details**, **Music opens on Details**. On, an item of that kind opens its page from every list (the Library's views, Home, the command palette), with View or Play there; off, it opens as before (the image viewer, D-033; the player, D-312; playing, D-323). Movies & Series always open their page.
+- **Why:** some prefer to see an item before it starts.
+
+### D-323 · A song plays when it's opened
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that a song play on a click, as videos and pictures open straight in, with its page reached from the music player)
+- **Decision:** a song with its file here, opened from a list, plays at once with the rest of the list after it (D-091), and Now playing opens in its place (Back returns to the list); its **Details** opens the song's page. The song already playing isn't started again. A song online only or missing opens its page, as a video does. Its ⋯ menu's Details and Play are as they were.
+- **Why:** pictures and videos open straight in; a song should too.
+
+### D-322 · Medal titles on clips that were in the Library before
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported Medal clips that kept "Fortnite · date" though Medal has their titles)
+- **Decision:** a Medal clip that was in the Library before Game media found it (adopted) takes its Medal title too, while it still has the name Game media gave it ("Fortnite · 2026-11-05 17:44"); with a name of its own (its file's, or one given), it keeps it, as before (D-311). Of the four clips reported, two were adopted and now take their titles; the other two are deleted in Medal (in its deleted list, with no title), so there is no title to take; their files are still in Medal's folder.
+- **Why:** "adopted" said the item was in the Library first, not that its name was the owner's.
+
 ### D-321 · Lyrics changed from Now playing, and Queue or Lyrics as you left it
 - **Date:** 2026-12-12 · **Approved by:** project owner (asked for a button over the lyrics to find or swap them without Edit details, and for Now playing to stay on the tab last left, with a setting for always Queue or always Lyrics)
 - **Decision:**

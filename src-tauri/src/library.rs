@@ -43,6 +43,16 @@ pub fn fts_query(text: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
+/// The emojis and symbols searched for (D-331): the search index keeps only letters and digits,
+/// so "🎮" or "★" alone matched everything. Each run of them (not plain punctuation, nor the
+/// emoji style mark U+FE0F, which a title may or may not carry) is looked for in titles instead.
+pub fn symbol_terms(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_alphanumeric() || c.is_whitespace() || c.is_ascii())
+        .map(|run| run.replace('\u{FE0F}', ""))
+        .filter(|run| !run.is_empty())
+        .collect()
+}
+
 /// Sort key for titles: case-insensitive, ignoring a leading English article.
 pub fn sort_key(title: &str) -> String {
     let lower = title.trim().to_lowercase();
@@ -542,6 +552,10 @@ impl QueryParts {
             joins.push_str(" JOIN items_fts f ON f.rowid = i.id");
             args.push(SqlValue::Text(expr.clone()));
             conditions.push(format!("items_fts MATCH ?{}", args.len()));
+        }
+        for symbol in params.search.as_deref().map(symbol_terms).unwrap_or_default() {
+            args.push(SqlValue::Text(symbol));
+            conditions.push(format!("instr(replace(i.title || ' ' || coalesce(i.subtitle, ''), char(65039), ''), ?{}) > 0", args.len()));
         }
         if let Some(category) = &params.category {
             args.push(SqlValue::Text(category.clone()));
@@ -1263,6 +1277,8 @@ pub struct ItemDetail {
     pub note: Option<String>,
     /// A game's clip or screenshot: the game it's linked to (D-295).
     pub game: Option<NamedRef>,
+    /// One of Medal's, linked to its game: Edit details offers Refresh Medal Name (D-327).
+    pub medal: bool,
 }
 
 #[tauri::command]
@@ -1304,6 +1320,7 @@ fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemD
                     rating: row.get(15)?,
                     note: row.get(16)?,
                     game: None,
+                    medal: false,
                 })
             },
         )
@@ -1318,6 +1335,8 @@ fn item_detail(conn: &Connection, library: &Library, id: i64) -> AppResult<ItemD
             |row| Ok(NamedRef { id: row.get(0)?, name: row.get(1)? }),
         )
         .optional()?;
+
+    detail.medal = conn.query_row("SELECT EXISTS (SELECT 1 FROM game_media WHERE item_id = ?1 AND source = 'medal' AND game_id IS NOT NULL)", [id], |row| row.get(0))?;
 
     detail.people = conn
         .prepare(
@@ -1846,6 +1865,27 @@ mod tests {
         assert_eq!(fts_query("Moby  dick").as_deref(), Some("\"moby\"* \"dick\"*"));
         assert_eq!(fts_query("\"a\" OR b*").as_deref(), Some("\"a\"* \"or\"* \"b\"*"));
         assert_eq!(fts_query("  -- "), None);
+    }
+
+    #[test]
+    fn emojis_and_symbols_are_searched_in_titles() {
+        assert_eq!(symbol_terms("Canción 🎮 ★★ - ¿qué? ❤️"), vec!["🎮", "★★", "¿", "❤"]);
+        assert!(symbol_terms("Moby -- dick?").is_empty(), "plain punctuation isn't searched for");
+        let mut conn = crate::db::memory();
+        for title in ["Canción ñandú 🎮", "Corazón ❤️ ★", "Plain title", "Love ❤"] {
+            conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES ((SELECT id FROM categories WHERE key = 'music'), ?1, ?2)", params![title, sort_key(title)]).unwrap();
+            reindex(&conn, conn.last_insert_rowid()).unwrap();
+        }
+        let found = |conn: &mut Connection, search: &str| -> Vec<String> {
+            let params = QueryParams { search: Some(search.into()), limit: 50, ..Default::default() };
+            let mut titles: Vec<String> = query(conn, &params).unwrap().items.into_iter().map(|card| card.title).collect();
+            titles.sort();
+            titles
+        };
+        assert_eq!(found(&mut conn, "🎮"), vec!["Canción ñandú 🎮"]);
+        assert_eq!(found(&mut conn, "❤️"), vec!["Corazón ❤️ ★", "Love ❤"], "with or without the emoji style mark");
+        assert_eq!(found(&mut conn, "corazon ★"), vec!["Corazón ❤️ ★"], "words and symbols together");
+        assert!(found(&mut conn, "🎸").is_empty(), "an emoji no title has finds nothing, not everything");
     }
 
     #[test]

@@ -79,9 +79,7 @@ pub(super) fn extract_windows(pairs: &[(&Path, &Path)]) {
         foreach ($p in ($env:DIGITIFY_ICON_LIST | ConvertFrom-Json)) { \
           try { $i = [System.Drawing.Icon]::ExtractAssociatedIcon($p.exe); \
                 if ($i) { $b = $i.ToBitmap(); $b.Save($p.png, [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); $i.Dispose() } } catch {} }";
-    let encoded: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
-    let result = crate::tools::command(Path::new("powershell"))
-        .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &crate::tools::base64(&encoded)])
+    let result = crate::tools::powershell(script)
         .env("DIGITIFY_ICON_LIST", serde_json::Value::Array(list).to_string())
         .output();
     if let Err(e) = result {
