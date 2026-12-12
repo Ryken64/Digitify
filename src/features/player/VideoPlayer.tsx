@@ -888,7 +888,7 @@ function VideoPlayer({ source }: { source: Source }) {
         </div>
         <div className="reader-bar-side end" data-tauri-drag-region>
           {bigPicture && <BpClock />}
-          {!fullscreen && <WindowButtons />}
+          {!fullscreen && <WindowButtons back={{ run: back, what: "the player" }} />}
         </div>
       </header>
 

@@ -1,8 +1,8 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { PlaylistButton } from "../../components/ItemQuick";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Music, Pause, Play, Repeat, Repeat1, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Music, Pause, Play, Repeat, Repeat1, Replace, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
@@ -13,6 +13,7 @@ import { Cover } from "../../components/common";
 import { SeekBar } from "../../components/SeekBar";
 import { duration } from "../../lib/format";
 import { LyricsView } from "./Lyrics";
+import { LyricsEditor } from "./LyricsEditor";
 import { Crossfader, MixCover, MixText, mixStyle } from "../../components/Crossfade";
 
 /**
@@ -22,7 +23,7 @@ import { Crossfader, MixCover, MixText, mixStyle } from "../../components/Crossf
  */
 export function NowPlayingPage() {
   const music = useMusic();
-  const { preferences } = usePreferences();
+  const { preferences, update } = usePreferences();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const track = music.current;
@@ -41,8 +42,17 @@ export function NowPlayingPage() {
   // The blurred cover behind, unless Settings › Appearance turns it off (D-258).
   const cover = track?.coverKey && preferences.nowPlayingCover ? artworkUrl(track.coverKey, "cover") : null;
   const last = music.queue.length - 1;
-  // The panel beside the player: the queue, or the song's lyrics (D-267).
-  const [panel, setPanel] = useState<"queue" | "lyrics">("queue");
+  // The panel beside the player: the queue, or the song's lyrics (D-267); where it was last left, or
+  // always one, as Settings › Sound says (D-321).
+  const [panel, setPanelNow] = useState<"queue" | "lyrics">(() => (preferences.nowPlayingPanel === "last" ? preferences.nowPlayingLastPanel : preferences.nowPlayingPanel));
+  const setPanel = (next: "queue" | "lyrics") => {
+    setPanelNow(next);
+    if (next !== preferences.nowPlayingLastPanel) update({ nowPlayingLastPanel: next });
+  };
+  // Lyrics changed from here (D-321): Find lyrics, Replace… or remove, over the lyrics shown.
+  const [changingLyrics, setChangingLyrics] = useState(false);
+  useEffect(() => setChangingLyrics(false), [track?.id]);
+  const shownLyrics = useQuery({ queryKey: ["lyrics", track?.id], queryFn: () => api.trackLyrics(track!.id), enabled: !!track && panel === "lyrics" });
   // A crossfade under way (D-273): the ending song's cover, colors and name dissolve into this one's.
   const mixing = idle ? null : music.mixing;
   const fromCover = mixing?.from.coverKey && preferences.nowPlayingCover ? artworkUrl(mixing.from.coverKey, "cover") : null;
@@ -159,6 +169,11 @@ export function NowPlayingPage() {
                 </button>
               ))}
             </div>
+            {panel === "lyrics" && track && shownLyrics.data && (
+              <button type="button" className="btn btn-sm btn-ghost" aria-expanded={changingLyrics} title="Find other lyrics, use a .lrc, or remove these" onClick={() => setChangingLyrics(!changingLyrics)}>
+                {changingLyrics ? <Check size={13} /> : <Replace size={13} />} {changingLyrics ? "Done" : "Change lyrics"}
+              </button>
+            )}
             {panel === "queue" && (
               <>
                 <span className="now-queue-count">{music.queue.length === 1 ? "1 track" : `${music.queue.length} tracks`}</span>
@@ -168,6 +183,11 @@ export function NowPlayingPage() {
               </>
             )}
           </div>
+          {panel === "lyrics" && track && shownLyrics.data && changingLyrics && (
+            <div className="now-lyrics-change">
+              <LyricsEditor key={track.id} tracks={[{ id: track.id, number: track.number, title: track.title }]} findFirst />
+            </div>
+          )}
           {panel === "lyrics" && <LyricsView track={track} time={music.time} onSeek={(seconds) => music.seek(seconds)} />}
           {/* Only when it really is empty (D-185): stopped with songs still in it, they show. */}
           {panel === "queue" && music.queue.length === 0 && <p className="now-queue-empty">The queue is empty. Play a song, an album or a playlist from Music, or add songs to the queue from their menu.</p>}

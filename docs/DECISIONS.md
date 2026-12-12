@@ -105,6 +105,74 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-321 · Lyrics changed from Now playing, and Queue or Lyrics as you left it
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for a button over the lyrics to find or swap them without Edit details, and for Now playing to stay on the tab last left, with a setting for always Queue or always Lyrics)
+- **Decision:**
+  - **Change lyrics.** When a song has lyrics, Now playing's Lyrics tab has **Change lyrics** in its head (as the queue has Stop and clear). It opens the song's row from Edit details over the lyrics (Find lyrics, Replace… or Add .lrc…, remove), with LRCLIB's finds already open (D-316); **Done** closes it, and so does the next song. A song with none already has those buttons (D-316).
+  - **The tab as you left it.** Now playing opens on the tab last left, Queue or Lyrics, after closing it, going elsewhere, or restarting Digitify.
+  - **Settings › Sound › Now playing › Opens on:** **Where you left it** (the default), **Queue** or **Lyrics**.
+- **Why:** lyrics are fixed where they're read; a tab chosen is kept.
+
+### D-320 · A profile picture or banner from Pictures, and GIFs that move
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked to choose the profile's picture and banner from the library too, GIFs included, and for GIFs as picture or banner)
+- **Decision:**
+  - Edit profile has **From Pictures…** beside Choose a picture… and Use a cover…, for the picture and the banner. It lists Pictures' pictures (up to 300, newest first) with **All · Images · GIFs** (D-315) and **Find by name**; a GIF moves in the list.
+  - A picture chosen there is read from its file where it is; the library and the file aren't changed.
+  - **A GIF is kept as it is** (up to 20 MB), as `avatar.gif` or `banner.gif` in the profile's folder, so it moves on the profile, in the title bar and wherever the picture shows. Any other picture is kept as before (a JPEG no bigger than 1200 or 2400 px). A new one takes the old one's place, whichever kind it was; Remove takes either. A GIF from Choose a picture… moves too.
+  - The share card draws a GIF's first frame.
+- **Why:** pictures already in Digitify shouldn't need to be found again in File Explorer, and a GIF should move.
+
+### D-319 · A book or a picture opened closes the video in the corner
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked that the corner video close when a book is opened to read or a picture to look at)
+- **Decision:** opening a reader or the image viewer closes the video in the corner, as its X does (where it was is kept for next time). Browsing, item pages and the other players keep it.
+- **Why:** reading or looking at a picture isn't watching too.
+
+### D-318 · Volume on the video in the corner
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for the volume on the corner video, so the video needn't be made big for it)
+- **Decision:** the corner video's bar has **Mute** and a **volume** slider, before Play/Pause. They follow mpv (a change in Settings › Sound too, D-291), and what's set is kept for the next video of its kind (Videos', or Movies & Series', D-289), as the player keeps it. The slider doesn't start a drag, and a double click on it doesn't make the video big.
+- **Why:** turning a video down while browsing shouldn't need the full player.
+
+### D-317 · The window's X closes the viewer, the players and the readers
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported that people press the window's X to close the player and close Digitify instead)
+- **Decision:**
+  - Over the **image viewer**, the **video player** and the **readers** (books, comics, manga, any category), the window's X does what their own Back does: the viewer and the readers close; the player goes back as Back does (to the corner when Back keeps the video playing).
+  - Its tooltip says so: "Close the player (Digitify stays open)".
+  - **Holding it still quits Digitify** when Hold the X to quit is on (D-085). Everywhere else the X is as it was.
+- **Why:** an X over a player reads as the player's.
+
+### D-316 · Lyrics found on LRCLIB
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for lyrics to be found from Digitify with LRCLIB, as covers are; approved the design as proposed)
+- **Decision:**
+  - **Where.** Each song in Edit details › Lyrics has **Find lyrics**, beside Add .lrc…. A song with no lyrics shows the same buttons in Now playing.
+  - **Find lyrics:**
+    - Looks for the song's own record on LRCLIB first (title, artist, album and length, within two seconds), then for those of its title and artist, then of its title alone. Up to 20 are listed: the song's own first ("This song"), then those of its title, the timed, the nearest in length.
+    - Each shows its title, artist, album and length; Timed, Words only or Instrumental; and its first lines.
+    - A box takes another title or artist to look for.
+    - One that may be another song's (another title, a length more than two seconds off) is asked about first: Use becomes **Use it anyway**. An instrumental can't be used.
+  - **Find for all.** An album's Edit details looks for its songs without lyrics at once: only each song's own record (an exact match), one song at a time, 300 ms apart, as LRCLIB asks. It says how many it found and points to Find lyrics for the rest. A song with no artist isn't looked for there.
+  - **What's kept.** The lyrics picked are kept in the library alone, as a .lrc added in Digitify (D-292): timed ones when LRCLIB has them, with LRCLIB's id, shown as "Artist – Title, from LRCLIB". Replace… and remove work as for a .lrc. Nothing is written to the music files or beside them.
+  - **What's sent.** Only the song's title, artist, album and length, and only when Find lyrics or Find for all is pressed. Digitify names itself to LRCLIB (name, version and project page), as LRCLIB asks; a "too many requests" answer is waited out once. Offline, the button says it couldn't reach LRCLIB.
+  - LRCLIB alone: it's free, needs no key and has timed lyrics. Musixmatch needs a paid key and forbids keeping lyrics; Genius has no timed lyrics and no API for them; NetEase and QQ Music have no official API.
+- **Why:** lyrics found as covers are, kept on this computer only, with nothing sent unasked.
+
+### D-315 · Pictures' tabs: All, Images, GIFs, Digital, Game Screenshots
+- **Date:** 2026-12-12 · **Approved by:** project owner (asked for a tab of GIFs and one of every other image, as Movies & Series have Movies and Series, with no section of their own: GIFs stay under Digital)
+- **Decision:**
+  - Pictures' row is **All · Images · GIFs · Digital · Game Screenshots**, one row as Movies & Series' (D-242).
+  - **GIFs** are the pictures whose file is a GIF, by its type (`image/gif`) or its name (`.gif`). **Images** are all the others, whatever their format.
+  - Both show every one of their kind, wherever it came from: a game's GIF screenshot is in GIFs, a game's PNG in Images. Inside them the sections are as in All (Digital, then Game Screenshots); there is no GIF section.
+  - The image viewer steps through the tab it was opened from (D-033), so a GIF opened in GIFs goes to the next GIF.
+  - An animated WebP or PNG is in Images: telling one from a still would mean reading every file.
+- **Why:** GIFs are found apart from photos, without a new division in the library.
+
+### D-314 · Medal's titles back on clips linked again
+- **Date:** 2026-12-12 · **Approved by:** project owner (reported that Fortnite's clips, unlinked and linked again, showed their file names instead of their Medal titles)
+- **Decision:**
+  - A clip unlinked from its game leaves the Library (D-298) and comes back, when linked again, named as Game media names it at first. Digitify still had the Medal title it had put on it noted, and took the name for one given by hand, so it left it.
+  - Now a clip whose name is still the first one Game media gives (game · date and time) always takes its Medal title. A clip put away forgets the title noted for it.
+  - Clips already showing their file names take their Medal titles again at the next look, with nothing to do. A name given in Digitify is still kept (D-311).
+- **Why:** linking again should give back what was there.
+
 ### D-313 · Details keeps the video playing; the image viewer's buttons as the player's; one History entry removed
 - **Date:** 2026-12-12 · **Approved by:** project owner (asked that Details in the player follow Back's setting and keep the video playing, that the image viewer's top-left and bottom-middle buttons swap places to match the video player, and that History's entries be removed one at a time)
 - **Decision:**

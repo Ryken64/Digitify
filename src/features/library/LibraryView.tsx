@@ -4,8 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import { motionAllowed } from "../reader/chrome";
 import { Popover } from "radix-ui";
-import { BookOpen, BookOpenText, Clapperboard, Gamepad2, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
-import { api, errorText, type ItemCard, type Ownership, type QueryParams, type SortKey } from "../../lib/api";
+import { BookOpen, BookOpenText, Clapperboard, Gamepad2, Image, ImagePlay, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
+import { api, errorText, type ItemCard, type Ownership, type PictureKind, type QueryParams, type SortKey } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
 import { GridDragProvider, moved } from "../../lib/gridDrag";
@@ -162,14 +162,24 @@ function PlayAll({ params }: { params: Omit<QueryParams, "offset" | "limit"> }) 
 }
 
 /** All, what has files in the library, and (in Music and Videos) what was added from a link and plays online (D-029). */
-type Filter = Ownership | "";
+type Filter = Ownership | PictureKind | "";
 /** The filter's choices, each with its symbol (D-122): everything, what's on this computer, what plays online. */
 const ALL_TAB = { value: "" as Filter, label: "All", icon: Layers };
 const DIGITAL_TAB = { value: "digital" as Filter, label: "Digital", icon: HardDrive };
 const ONLINE_TAB = { value: "online" as Filter, label: "Online", icon: Cloud };
 const OWNERSHIP: { value: Filter; label: string; icon: typeof Layers }[] = [ALL_TAB, DIGITAL_TAB, ONLINE_TAB];
-/** Pictures' and Videos' own (D-283): the games' screenshots and clips after Digital, before Online. */
-const PICTURE_TABS: typeof OWNERSHIP = [ALL_TAB, DIGITAL_TAB, { value: "game", label: "Game Screenshots", icon: Gamepad2 }];
+/**
+ * Pictures' and Videos' own (D-283): the games' screenshots and clips after Digital, before Online.
+ * Pictures' row also holds what a picture is, as Movies & Series' does (D-315): its images, its GIFs.
+ */
+const PICTURE_KINDS: Filter[] = ["image", "gif"];
+const PICTURE_TABS: typeof OWNERSHIP = [
+  ALL_TAB,
+  { value: "image", label: "Images", icon: Image },
+  { value: "gif", label: "GIFs", icon: ImagePlay },
+  DIGITAL_TAB,
+  { value: "game", label: "Game Screenshots", icon: Gamepad2 },
+];
 const VIDEO_TABS: typeof OWNERSHIP = [ALL_TAB, DIGITAL_TAB, { value: "game", label: "Game Clips", icon: Gamepad2 }, ONLINE_TAB];
 
 /**
@@ -412,7 +422,8 @@ export function LibraryView({
   useEffect(() => setCollectionFilter(""), [viewKey]);
   const remembered: Filter = inCollection ? collectionFilter : (preferences.ownership[shared] ?? preferences.ownership[other] ?? "");
   const filter: Filter = filters.some((option) => option.value === remembered) ? remembered : "";
-  const ownership: Ownership | "" = filter;
+  const pictureKind = PICTURE_KINDS.includes(filter) ? (filter as PictureKind) : "";
+  const ownership: Ownership | "" = pictureKind ? "" : (filter as Ownership | "");
   // The sort is remembered per view; a custom order belongs to its view too.
   const orderKey = base.search
     ? null
@@ -446,7 +457,7 @@ export function LibraryView({
   const films = kinds === FILM_KINDS;
   const filmPlace = films && FILM_PLACES.includes(kindFilter) ? (kindFilter as Ownership) : "";
   const kind = filmPlace ? "" : kindFilter;
-  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: filmPlace || ownership || null, custom: sort === "custom" ? orderKey : null, kind: kind || null, ...(everything ? { onlineLast: true } : {}) };
+  const params = { ...base, ...(finding && !base.search ? { search: finding } : {}), sort: sort || null, ownership: filmPlace || ownership || null, custom: sort === "custom" ? orderKey : null, kind: kind || pictureKind || null, ...(everything ? { onlineLast: true } : {}) };
   // The image viewer steps through what this view shows (D-033).
   photoContext.params = params;
   const { cache, total: itemTotal, error } = usePagedItems(params);

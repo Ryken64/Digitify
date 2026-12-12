@@ -75,6 +75,18 @@ pub fn explain(service: &str, error: ureq::Error) -> AppError {
 
 /// Sends a request, waiting once if the service asks to slow down.
 pub fn send(service: &str, request: ureq::Request, form: Option<&[(&str, &str)]>) -> AppResult<ureq::Response> {
+    call(service, request, form, false)?.ok_or_else(|| AppError::msg(format!("It isn't on {service} anymore: it was removed, or the link is wrong.")))
+}
+
+/// A JSON answer, or none when the service has nothing there (404): a lookup that found nothing.
+pub fn json_found(service: &str, request: ureq::Request) -> AppResult<Option<Value>> {
+    match call(service, request, None, true)? {
+        Some(response) => response.into_json::<Value>().map(Some).map_err(|_| AppError::msg(format!("{service} sent an answer Digitify couldn't read."))),
+        None => Ok(None),
+    }
+}
+
+fn call(service: &str, request: ureq::Request, form: Option<&[(&str, &str)]>, missing_ok: bool) -> AppResult<Option<ureq::Response>> {
     for attempt in 0..2 {
         space(request.url());
         let result = match form {
@@ -82,7 +94,8 @@ pub fn send(service: &str, request: ureq::Request, form: Option<&[(&str, &str)]>
             None => request.clone().call(),
         };
         match result {
-            Ok(response) => return Ok(response),
+            Ok(response) => return Ok(Some(response)),
+            Err(ureq::Error::Status(404, _)) if missing_ok => return Ok(None),
             Err(ureq::Error::Status(429, response)) if attempt == 0 => {
                 let wait = response.header("retry-after").and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(5);
                 if wait > MAX_RETRY_AFTER {

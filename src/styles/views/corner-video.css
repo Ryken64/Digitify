@@ -45,6 +45,12 @@
 .pip .icon-btn {
   cursor: pointer;
 }
+/* Its volume (D-318), beside mute. */
+.pip .pip-volume {
+  flex: 0 0 auto;
+  width: 72px;
+  cursor: pointer;
+}
 .pip.dragging,
 .pip.dragging .pip-bar {
   cursor: grabbing;

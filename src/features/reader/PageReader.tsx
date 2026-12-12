@@ -504,7 +504,7 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
           onOpenChange={(open) => setPanel(open ? "display" : null)}
         />
         <NightFilterButton />
-        {!fullscreen && !bigPicture && <WindowButtons />}
+        {!fullscreen && !bigPicture && <WindowButtons back={{ run: onClose, what: "the reader" }} />}
         </div>
       </header>
 

@@ -46,7 +46,7 @@ export function ReaderPage() {
           <ArrowLeft size={18} strokeWidth={2.6} />
         </button>
         <span className="appbar-drag" data-tauri-drag-region />
-        <WindowButtons />
+        <WindowButtons back={{ run: close, what: "the reader" }} />
       </header>
       <div className="reader-message">
         {book.isError ? (

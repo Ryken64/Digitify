@@ -403,7 +403,7 @@ export function PictureViewerPage() {
         </div>
         <div className="reader-bar-side end" data-tauri-drag-region>
           {bigPicture && <BpClock />}
-          {!fullscreen && !bigPicture && <WindowButtons />}
+          {!fullscreen && !bigPicture && <WindowButtons back={{ run: close, what: "the viewer" }} />}
         </div>
       </header>
 

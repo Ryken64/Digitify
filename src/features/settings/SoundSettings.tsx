@@ -457,6 +457,22 @@ export function SoundSettings() {
       <Setting title="Song's cover behind it" text="Now playing, in the app and in Big Picture, shows the song's cover blurred behind it, in its colors. Off, it has the page's own background.">
         <Switch checked={preferences.nowPlayingCover} label="Song's cover behind Now playing" onChange={(nowPlayingCover) => update({ nowPlayingCover })} />
       </Setting>
+      {/* Queue or Lyrics beside the player (D-321): where you left it, or always one. */}
+      <Setting title="Opens on" text="Beside the player: the Queue or the Lyrics, as you last left them, or always the same one.">
+        <div className="segmented" role="group" aria-label="Now playing opens on">
+          {(
+            [
+              ["last", "Where you left it"],
+              ["queue", "Queue"],
+              ["lyrics", "Lyrics"],
+            ] as const
+          ).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={preferences.nowPlayingPanel === value} onClick={() => update({ nowPlayingPanel: value })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </Setting>
     </section>
     </>
   );

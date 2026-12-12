@@ -3,7 +3,7 @@ import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Award, BadgeCheck, BookOpen, Camera, Clapperboard, Copy, Download, Flame, Gamepad2, Headphones, ImagePlus, LibraryBig, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
+import { Award, BadgeCheck, BookOpen, Camera, Clapperboard, Copy, Download, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
 import { api, artworkUrl, errorText, type ArcadeGame, type ProfileLevel, type ProfileView } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { CategoryIcon, Cover, Dialog, Field } from "../../components/common";
@@ -255,6 +255,7 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(profile.data?.name ?? "");
   const [motto, setMotto] = useState(profile.data?.motto ?? "");
   const [choosing, setChoosing] = useState<"avatar" | "banner" | null>(null);
+  const [picking, setPicking] = useState<"avatar" | "banner" | null>(null);
   const [adjusting, setAdjusting] = useState<"avatar" | "banner" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
@@ -301,6 +302,9 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
             </button>
             <button type="button" className="btn btn-sm" onClick={() => setChoosing(kind)}>
               <ImagePlus size={15} /> Use a cover…
+            </button>
+            <button type="button" className="btn btn-sm" title="A picture or a GIF from Pictures" onClick={() => setPicking(kind)}>
+              <Images size={15} /> From Pictures…
             </button>
             {picture && (
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => void run(() => api.profileClearImage(kind))}>
@@ -389,6 +393,18 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
             void run(async () => {
               await api.profileSetView(adjusting, view);
               setAdjusting(null);
+            })
+          }
+        />
+      )}
+      {picking && (
+        <PicturesChooser
+          kind={picking}
+          onClose={() => setPicking(null)}
+          onChosen={(item) =>
+            void run(async () => {
+              await api.profileSetImage(picking, { item });
+              setPicking(null);
             })
           }
         />
@@ -564,6 +580,63 @@ function AdjustDialog({ kind, onClose, onSave }: { kind: "avatar" | "banner"; on
       }
     >
       <PictureAdjuster picture={picture} view={view} onChange={setView} kind={kind} shape={profile.data?.shape} />
+    </Dialog>
+  );
+}
+
+const PICTURE_KINDS: [string, string, typeof Layers][] = [
+  ["", "All", Layers],
+  ["image", "Images", Image],
+  ["gif", "GIFs", ImagePlay],
+];
+
+/**
+ * A picture from Pictures as the picture or the banner (D-320): all of them, the images or the GIFs,
+ * found by name; a GIF moves here and on the profile.
+ */
+function PicturesChooser({ kind, onClose, onChosen }: { kind: "avatar" | "banner"; onClose: () => void; onChosen: (item: number) => void }) {
+  const [which, setWhich] = useState("");
+  const [find, setFind] = useState("");
+  const pictures = useQuery({
+    queryKey: ["profile-pictures", which, find],
+    queryFn: () => api.query({ category: "pictures", kind: which || null, search: find.trim() || null, sort: "added", offset: 0, limit: 300 }),
+  });
+  const list = pictures.data?.items ?? [];
+  return (
+    <Dialog open wide onOpenChange={(open) => !open && onClose()} title={kind === "avatar" ? "A picture from Pictures as your picture" : "A picture from Pictures as your banner"} description="Your photos and GIFs. A GIF keeps moving.">
+      <div className="profile-pictures-bar">
+        <div className="segmented" role="group" aria-label="Show">
+          {PICTURE_KINDS.map(([value, label, Icon]) => (
+            <button key={value} type="button" aria-pressed={which === value} onClick={() => setWhich(value)}>
+              <Icon size={14} /> {label}
+            </button>
+          ))}
+        </div>
+        <label className="profile-pictures-find">
+          <Search size={14} aria-hidden />
+          <input className="input" value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find by name" aria-label="Find by name" />
+        </label>
+      </div>
+      {pictures.isPending ? (
+        <p className="muted">Loading…</p>
+      ) : list.length === 0 ? (
+        <p className="muted">{find || which ? "Nothing here." : "No pictures yet. Add some to Pictures."}</p>
+      ) : (
+        <div className="profile-cover-grid">
+          {list.map((picture) => (
+            <button
+              key={picture.id}
+              type="button"
+              className="profile-cover-choice"
+              title={picture.title}
+              style={{ "--a": String(picture.aspect ?? 1) } as React.CSSProperties}
+              onClick={() => onChosen(picture.id)}
+            >
+              <Cover item={picture} />
+            </button>
+          ))}
+        </div>
+      )}
     </Dialog>
   );
 }

@@ -2030,3 +2030,98 @@
 .lyrics-editor li > .dialog-error {
   margin-top: 6px;
 }
+/* Lyrics on LRCLIB (D-316): Find for all above the songs; one song's finds under it; Now playing's
+   song with none, with the same buttons. */
+.lyrics-none {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+}
+.lyrics-editor-all {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.lyrics-online {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.lyrics-online-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lyrics-online-search .input {
+  flex: 1;
+  min-width: 0;
+}
+.lyrics-online-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.lyrics-online-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 7px 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.lyrics-online-list > li.exact {
+  border-color: var(--accent);
+}
+.lyrics-online-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lyrics-online-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lyrics-online-name strong,
+.lyrics-online-name small,
+.lyrics-online-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyrics-online-tags {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.lyrics-online-preview {
+  margin: 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--muted);
+}
+.lyrics-online-doubt {
+  color: var(--warning);
+}
+.lyrics-online-doubt.asking {
+  font-weight: 700;
+}
+.lyrics-online-note {
+  font-size: 0.75rem;
+}

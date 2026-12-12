@@ -1,7 +1,7 @@
 import { DEFAULT_CONTROLLER, type ControllerSettings } from "./gamepad";
 import { setSteamShape } from "./gameShape";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, ARCADE_CONSOLES, type ArcadeConsole, type ArcadeEmulator, type ArcadeStore, type CoverShape, type DownloadQuality, type ImportMode, type MusicSource, type Ownership, type SortKey } from "./api";
+import { api, ARCADE_CONSOLES, type ArcadeConsole, type ArcadeEmulator, type ArcadeStore, type CoverShape, type DownloadQuality, type ImportMode, type MusicSource, type Ownership, type PictureKind, type SortKey } from "./api";
 import { accentVariables } from "./color";
 import { sanitizeShortcuts, setCustomShortcuts, type ShortcutMap } from "./shortcuts";
 
@@ -233,7 +233,7 @@ export interface Preferences {
   /** The same layout and copies filter in every view (under "*"), rather than one per view. */
   syncViews: boolean;
   /** Last filter (All, Digital, Online, Collections) per view, or under "*". */
-  ownership: Record<string, Ownership | "">;
+  ownership: Record<string, Ownership | PictureKind | "">;
   /** Last sort per view ("books", "all", "collection:3", "shelf:5"…). */
   sorts: Record<string, SortKey>;
   /** How albums and videos are shown unless an item has its own shape. */
@@ -275,6 +275,10 @@ export interface Preferences {
   wallpaperView: WallpaperView;
   /** Now playing's blurred cover behind it, in its colors (D-258); off, the page's own background. */
   nowPlayingCover: boolean;
+  /** Which panel Now playing opens on (D-321): the one last left (`last`), or always Queue or Lyrics. */
+  nowPlayingPanel: "last" | "queue" | "lyrics";
+  /** The panel last left on Now playing (D-321). */
+  nowPlayingLastPanel: "queue" | "lyrics";
   /** Seconds the end of one song and the start of the next sound together (D-266); 0 is off. */
   crossfadeSeconds: number;
   /** Seconds each photo stays up in the image viewer's slideshow. */
@@ -457,6 +461,8 @@ const DEFAULT_PREFERENCES: Preferences = {
   homeWallpaper: null,
   wallpaperView: { fit: "fill", zoom: 1, x: 50, y: 50 },
   nowPlayingCover: true,
+  nowPlayingPanel: "last",
+  nowPlayingLastPanel: "queue",
   crossfadeSeconds: 0,
   slideshowSeconds: 5,
   arcade: {
@@ -944,6 +950,8 @@ function sanitize(raw: unknown): Preferences {
     homeWallpaper: pick("homeWallpaper", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
     wallpaperView: wallpaperEffectOf(pick("wallpaperView", isWallpaperView)),
     nowPlayingCover: pick("nowPlayingCover", isBoolean),
+    nowPlayingPanel: pick("nowPlayingPanel", (v): v is "last" | "queue" | "lyrics" => v === "last" || v === "queue" || v === "lyrics"),
+    nowPlayingLastPanel: pick("nowPlayingLastPanel", (v): v is "queue" | "lyrics" => v === "queue" || v === "lyrics"),
     crossfadeSeconds: pick("crossfadeSeconds", (v) => typeof v === "number" && CROSSFADE_SECONDS.includes(v)),
     slideshowSeconds: pick("slideshowSeconds", (v) => typeof v === "number" && SLIDESHOW_SECONDS.includes(v)),
     arcade: sanitizeArcade((raw as Raw<Preferences>)?.arcade),

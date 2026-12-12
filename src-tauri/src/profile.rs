@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use image::{imageops::FilterType, DynamicImage};
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use tauri::{ipc::Request, AppHandle, State};
 
@@ -13,7 +14,8 @@ use crate::error::{AppError, AppResult};
 use crate::tools::percent_decode;
 use crate::AppState;
 
-/// The pictures are kept whole (D-150), no bigger than this, and framed by their view.
+/// The pictures are kept whole (D-150), no bigger than this, and framed by their view. A GIF is
+/// kept as it is (D-320), so it moves, up to `MOST_GIF`.
 const AVATAR: u32 = 1200;
 const BANNER: u32 = 2400;
 
@@ -77,8 +79,56 @@ fn read_texts(dir: &Path) -> Texts {
 }
 
 fn picture(dir: &Path, kind: &str) -> Option<String> {
+    if let Ok(bytes) = std::fs::read(dir.join(format!("{kind}.gif"))) {
+        return Some(format!("data:image/gif;base64,{}", crate::tools::base64(&bytes)));
+    }
     let bytes = std::fs::read(dir.join(format!("{kind}.jpg"))).ok()?;
     Some(format!("data:image/jpeg;base64,{}", crate::tools::base64(&bytes)))
+}
+
+/// The most a GIF kept as it is may weigh (D-320).
+const MOST_GIF: usize = 20 * 1024 * 1024;
+
+/// A picture kept as the profile's `name` (D-150, D-320): a GIF as it is, so it moves; anything
+/// else whole as a JPEG, no bigger than `size`. Whichever it was before goes.
+fn keep(dir: &Path, name: &str, size: u32, bytes: &[u8]) -> AppResult<()> {
+    std::fs::create_dir_all(dir)?;
+    let other = if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        if bytes.len() > MOST_GIF {
+            return Err(AppError::msg("That GIF is too big for the profile (over 20 MB)."));
+        }
+        image::load_from_memory(bytes).map_err(|_| AppError::msg("That picture couldn't be read."))?;
+        std::fs::write(dir.join(format!("{name}.gif")), bytes)?;
+        format!("{name}.jpg")
+    } else {
+        let picture = image::load_from_memory(bytes).map_err(|_| AppError::msg("That picture couldn't be read."))?;
+        std::fs::write(dir.join(format!("{name}.jpg")), bounded(&picture, size)?)?;
+        format!("{name}.gif")
+    };
+    let old = dir.join(other);
+    if old.exists() {
+        std::fs::remove_file(old)?;
+    }
+    Ok(())
+}
+
+/// A picture of the library's (D-320): its file, when it's a picture on this computer.
+fn library_picture(conn: &rusqlite::Connection, folder: &crate::library_folder::LibraryFolder, item: i64) -> AppResult<PathBuf> {
+    let file: Option<(String, String)> = conn
+        .query_row(
+            "SELECT f.path, f.storage FROM files f JOIN versions v ON v.id = f.version_id JOIN items i ON i.id = v.item_id \
+             JOIN categories c ON c.id = i.category_id WHERE v.item_id = ?1 AND v.kind = 'digital' AND c.handler = 'image' \
+             ORDER BY v.is_primary DESC, f.id LIMIT 1",
+            [item],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let (path, storage) = file.ok_or_else(|| AppError::msg("That isn't a picture in your library."))?;
+    let path = folder.resolve(&path, &storage);
+    if !path.is_file() {
+        return Err(AppError::msg("That picture isn't where it was. Find it again in your library."));
+    }
+    Ok(path)
 }
 
 fn write_texts(dir: &Path, texts: &Texts) -> AppResult<()> {
@@ -173,24 +223,24 @@ pub async fn artwork_import(state: State<'_, AppState>, path: String) -> AppResu
 }
 
 #[tauri::command]
-pub async fn profile_set_image(app: AppHandle, state: State<'_, AppState>, kind: String, path: Option<String>, artwork: Option<String>) -> AppResult<()> {
+pub async fn profile_set_image(app: AppHandle, state: State<'_, AppState>, kind: String, path: Option<String>, artwork: Option<String>, item: Option<i64>) -> AppResult<()> {
     let (name, size) = kind_of(&kind)?;
-    let source = match (path, artwork) {
-        (Some(path), _) => PathBuf::from(path),
-        (None, Some(key)) => {
+    let source = match (path, artwork, item) {
+        (Some(path), _, _) => PathBuf::from(path),
+        // A picture from Pictures (D-320), a GIF too.
+        (None, None, Some(item)) => crate::library::with_library(&state, move |library| library.db.with(|conn| library_picture(conn, &library.folder, item))).await?,
+        (None, Some(key), _) => {
             if key.is_empty() || key.len() > 64 || !key.bytes().all(|b| b.is_ascii_alphanumeric()) {
                 return Err(AppError::msg("That cover isn't one Digitify knows."));
             }
             state.library()?.folder.covers_dir().join(format!("{key}.jpg"))
         }
-        (None, None) => return Err(AppError::msg("Choose a picture.")),
+        (None, None, None) => return Err(AppError::msg("Choose a picture.")),
     };
     let dir = dir(&app)?;
     crate::library::blocking(move || {
-        let picture = image::open(&source).map_err(|_| AppError::msg("That picture couldn't be read."))?;
-        let jpeg = bounded(&picture, size)?;
-        std::fs::create_dir_all(&dir)?;
-        std::fs::write(dir.join(format!("{name}.jpg")), jpeg)?;
+        let bytes = std::fs::read(&source).map_err(|_| AppError::msg("That picture couldn't be read."))?;
+        keep(&dir, name, size, &bytes)?;
         // A new picture starts centred, not zoomed.
         let mut texts = read_texts(&dir);
         if name == "avatar" {
@@ -206,9 +256,11 @@ pub async fn profile_set_image(app: AppHandle, state: State<'_, AppState>, kind:
 #[tauri::command]
 pub fn profile_clear_image(app: AppHandle, kind: String) -> AppResult<()> {
     let (name, _) = kind_of(&kind)?;
-    let file = dir(&app)?.join(format!("{name}.jpg"));
-    if file.exists() {
-        std::fs::remove_file(file)?;
+    for ext in ["jpg", "gif"] {
+        let file = dir(&app)?.join(format!("{name}.{ext}"));
+        if file.exists() {
+            std::fs::remove_file(file)?;
+        }
     }
     Ok(())
 }
@@ -250,5 +302,46 @@ mod tests {
         assert_eq!((old.avatar_view, old.shape.as_str()), (View::default(), ""), "a profile saved before D-150 reads with the defaults");
         assert!(kind_of("wallpaper").is_err());
         assert_eq!(percent_decode("C%3A%5CUsers%5Cme%5CMi%20perfil%20%C3%B1.png"), "C:\\Users\\me\\Mi perfil ñ.png");
+    }
+
+    #[test]
+    fn a_gif_is_kept_as_it_is_and_takes_the_place_of_a_photo() {
+        let dir = std::env::temp_dir().join(format!("digitify-profile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut png = Vec::new();
+        DynamicImage::new_rgb8(40, 20).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        keep(&dir, "avatar", AVATAR, &png).unwrap();
+        assert!(picture(&dir, "avatar").unwrap().starts_with("data:image/jpeg;"));
+        let mut gif = Vec::new();
+        DynamicImage::new_rgba8(8, 8).write_to(&mut std::io::Cursor::new(&mut gif), image::ImageFormat::Gif).unwrap();
+        keep(&dir, "avatar", AVATAR, &gif).unwrap();
+        assert_eq!(std::fs::read(dir.join("avatar.gif")).unwrap(), gif, "the GIF as it is, so it moves");
+        assert!(!dir.join("avatar.jpg").exists(), "the photo before it goes");
+        assert!(picture(&dir, "avatar").unwrap().starts_with("data:image/gif;"));
+        keep(&dir, "avatar", AVATAR, &png).unwrap();
+        assert!(!dir.join("avatar.gif").exists() && dir.join("avatar.jpg").exists(), "and back");
+        assert!(keep(&dir, "banner", BANNER, b"GIF89a not really").is_err(), "a broken GIF isn't kept");
+        assert!(!dir.join("banner.gif").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_library_picture_is_its_file_and_only_a_picture() {
+        let dir = std::env::temp_dir().join(format!("digitify-profile-lib-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("dance.gif");
+        std::fs::write(&file, b"GIF89a").unwrap();
+        let folder = crate::library_folder::LibraryFolder::prepare(&dir).unwrap();
+        let conn = crate::db::memory();
+        for (key, path) in [("pictures", file.display().to_string()), ("books", dir.join("b.epub").display().to_string())] {
+            conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES ((SELECT id FROM categories WHERE key = ?1), 'x', 'x')", [key]).unwrap();
+            let item = conn.last_insert_rowid();
+            conn.execute("INSERT INTO versions (item_id, kind) VALUES (?1, 'digital')", [item]).unwrap();
+            conn.execute("INSERT INTO files (version_id, path, storage) VALUES (?1, ?2, 'referenced')", rusqlite::params![conn.last_insert_rowid(), path]).unwrap();
+        }
+        assert_eq!(library_picture(&conn, &folder, 1).unwrap(), file);
+        assert!(library_picture(&conn, &folder, 2).is_err(), "a book isn't a picture");
+        assert!(library_picture(&conn, &folder, 9).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

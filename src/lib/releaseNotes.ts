@@ -12,6 +12,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.1",
+    date: "2026-12-12",
+    added: [
+      { icon: "music", title: "Find lyrics", text: "A song with no lyrics can find them on LRCLIB: Find lyrics in Edit details or in Now playing lists what's there, with its first lines, and the one you pick is kept in Digitify. An album finds them for all its songs at once. Only the song's title, artist, album and length are sent, and only when you ask." },
+      { icon: "image", title: "A profile picture from Pictures", text: "Edit profile's From Pictures… puts a photo or a GIF from Pictures as your picture or banner, with All, Images and GIFs and a search. A GIF keeps moving there, and a GIF of yours from Choose a picture… does too." },
+      { icon: "image", title: "GIFs in a tab of their own", text: "Pictures' tabs are All, Images, GIFs, Digital and Game Screenshots. Images and GIFs show every one of their kind, wherever it came from; the viewer steps through the tab you're in." },
+    ],
+    fixed: [
+      "Medal clips unlinked from a game and linked again take their Medal titles again, instead of keeping their file names.",
+      "Over the image viewer, the video player and the readers, the window's X closes them and goes back, instead of closing Digitify. Hold it to quit.",
+      "The video in the corner has its volume and mute, kept for the next video.",
+      "Opening a book or a picture closes the video in the corner.",
+      "Now playing's Lyrics has Change lyrics, to find others on LRCLIB or use a .lrc without going to Edit details.",
+      "Now playing opens on Queue or Lyrics as you last left it. Settings › Sound › Now playing can make it always Queue or always Lyrics.",
+    ],
+  },
+  {
     // 0.15.2 never went out: its notes are 0.16.0's too.
     version: "0.16.0",
     date: "2026-12-12",

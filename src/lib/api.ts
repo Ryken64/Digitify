@@ -11,6 +11,8 @@ export type Handler = "book" | "comic" | "video" | "audio" | "generic" | "image"
 /** The library filter (D-029): with files in the library, or added from a link and played online;
     in Movies & Series, a streaming service's or a copy on your network (D-242). */
 export type Ownership = "digital" | "online" | "streaming" | "network" | "game";
+/** Pictures' tabs by what a picture is (D-315): a GIF, or any other image. */
+export type PictureKind = "image" | "gif";
 export type SortKey = "title" | "added" | "year" | "creator" | "rating" | "durationAsc" | "durationDesc" | "takenDesc" | "takenAsc" | "relevance" | "custom";
 export type ImportMode = "reference" | "copy";
 /** What renaming the copies did (D-195): items renamed, and those whose files were in use. */
@@ -746,11 +748,29 @@ export interface Lyrics {
 /** Where a song's lyrics come from, for Edit details (D-292). */
 export interface LyricsInfo {
   part: number;
-  source: "added" | "file" | "tags" | null;
+  /** `lrclib`: picked on LRCLIB in Digitify (D-316). */
+  source: "added" | "lrclib" | "file" | "tags" | null;
   /** The .lrc's name: the one added, or the one beside the song. */
   name: string | null;
   synced: boolean;
   lines: number;
+}
+
+/** Lyrics found on LRCLIB for a song (D-316), before one is picked. */
+export interface OnlineLyrics {
+  id: number;
+  title: string;
+  artist: string;
+  album: string | null;
+  seconds: number | null;
+  synced: boolean;
+  instrumental: boolean;
+  /** Its first lines. */
+  preview: string[];
+  /** The song's own: its title, artist and length. */
+  exact: boolean;
+  /** Why it may be another song's. */
+  doubt: string | null;
 }
 
 /** A .lrc picked for a song, looked over (D-292): why it may be another song's, if it may. */
@@ -1353,7 +1373,9 @@ export const api = {
   profile: () => invoke<Profile>("profile_get"),
   profileSetText: (name: string, motto: string) => invoke<void>("profile_set_text", { name, motto }),
   /** A picture of the user's (`path`) or a library cover (`artwork`) as the profile's picture or banner. */
-  profileSetImage: (kind: "avatar" | "banner", source: { path?: string; artwork?: string }) => invoke<void>("profile_set_image", { kind, path: source.path ?? null, artwork: source.artwork ?? null }),
+  /** A picture of yours, a cover, or a picture from Pictures (`item`, D-320); a GIF is kept moving. */
+  profileSetImage: (kind: "avatar" | "banner", source: { path?: string; artwork?: string; item?: number }) =>
+    invoke<void>("profile_set_image", { kind, path: source.path ?? null, artwork: source.artwork ?? null, item: source.item ?? null }),
   profileClearImage: (kind: "avatar" | "banner") => invoke<void>("profile_clear_image", { kind }),
   /** A picture of one's own kept in the artwork store (D-183); its key, for artworkUrl. */
   artworkImport: (path: string) => invoke<string>("artwork_import", { path }),
@@ -1480,6 +1502,10 @@ export const api = {
   lyricsCheck: (part: number, path: string) => invoke<LrcCheck>("lyrics_check", { part, path }),
   lyricsAdd: (part: number, path: string) => invoke<void>("lyrics_add", { part, path }),
   lyricsRemove: (part: number) => invoke<void>("lyrics_remove", { part }),
+  /** Lyrics on LRCLIB (D-316): only the song's title, artist, album and length are sent. */
+  lyricsOnlineFind: (part: number, query?: string) => invoke<OnlineLyrics[]>("lyrics_online_find", { part, query: query ?? null }),
+  lyricsOnlineUse: (part: number, id: number) => invoke<void>("lyrics_online_use", { part, id }),
+  lyricsOnlineAll: (parts: number[]) => invoke<{ looked: number; found: number }>("lyrics_online_all", { parts }),
   /** Crossfade (D-266): `path`, playing at `from`, fades out in a second player as the queue moves on. */
   musicCrossfade: (path: string, from: number, seconds: number, volume: number, muted: boolean) => invoke<void>("music_crossfade", { path, from, seconds, volume, muted }),
   /** Opens it at Videos' or Movies & Series' volume, whichever it's in (D-289). */

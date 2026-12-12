@@ -503,10 +503,9 @@ fn put_medal_titles(conn: &mut Connection, titles: &MedalTitles) -> AppResult<us
     let mut changed = 0;
     for (path, item, current, titled) in rows {
         let Some(title) = titles.get(&path_key(&path)) else { continue };
-        let ours = match &titled {
-            Some(titled) => *titled == current,
-            None => current == *title || first_title(&current, &stem(Path::new(&path))),
-        };
+        // A clip that came back as Digitify names it at first (unlinked and linked again, D-314) is
+        // ours too, whatever title it had before.
+        let ours = titled.as_deref() == Some(current.as_str()) || current == *title || first_title(&current, &stem(Path::new(&path)));
         if !ours {
             continue;
         }
@@ -855,7 +854,7 @@ pub fn put_away(conn: &mut Connection) -> AppResult<usize> {
     for (path, item, adopted) in &leaving {
         if *adopted {
             // Yours before Game media found it: it stays in the Library as any other.
-            tx.execute("UPDATE game_media SET away = 1, kept = NULL, game_id = NULL, item_id = NULL WHERE path = ?1", [path])?;
+            tx.execute("UPDATE game_media SET away = 1, kept = NULL, game_id = NULL, item_id = NULL, titled = NULL WHERE path = ?1", [path])?;
             continue;
         }
         items.entry(*item).or_default().push(path.clone());
@@ -869,7 +868,7 @@ pub fn put_away(conn: &mut Connection) -> AppResult<usize> {
             )
             .optional()?;
         for path in &paths {
-            tx.execute("UPDATE game_media SET away = 1, kept = ?2, game_id = NULL, item_id = NULL WHERE path = ?1", params![path, kept])?;
+            tx.execute("UPDATE game_media SET away = 1, kept = ?2, game_id = NULL, item_id = NULL, titled = NULL WHERE path = ?1", params![path, kept])?;
         }
         // The same file kept elsewhere for a game (added by hand there too): the item stays for that one.
         let still: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM game_media WHERE item_id = ?1 AND game_id IS NOT NULL)", [item], |row| row.get(0))?;
@@ -2072,6 +2071,11 @@ mod tests {
         assert_eq!(put_medal_titles(&mut conn, &titles).unwrap(), 0);
         assert_eq!(title(&conn, named_item), "Mine now");
         assert_eq!(put_medal_titles(&mut conn, &titles).unwrap(), 0, "nothing left to do");
+        // Unlinked and linked again (D-314): back as Digitify names it at first, with Medal's title
+        // from before still noted; Medal's title is put on it again.
+        conn.execute("UPDATE items SET title = 'Fortnite · 2026-12-03 23:20 (edit)' WHERE id = ?1", [edit_item]).unwrap();
+        assert_eq!(put_medal_titles(&mut conn, &titles).unwrap(), 1);
+        assert_eq!(title(&conn, edit_item), "Ghosty Busty");
     }
 
     #[test]

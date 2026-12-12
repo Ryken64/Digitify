@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Track } from "../../lib/api";
+import { LyricsEditor } from "./LyricsEditor";
 
 /**
  * A song's lyrics in Now playing (D-267): timed ones follow it, the line being sung lit and kept in
  * view, and a click on a line goes there; plain ones show as text. From a .lrc file beside the song
- * (with its name) or from its tags.
+ * (with its name) or from its tags. A song with none can have them found on LRCLIB right here (D-316),
+ * or a .lrc added, as in Edit details.
  */
 export function LyricsView({ track, time, onSeek }: { track: Track | null; time: number; onSeek: (seconds: number) => void }) {
   const lyrics = useQuery({ queryKey: ["lyrics", track?.id], queryFn: () => api.trackLyrics(track!.id), enabled: !!track });
@@ -26,9 +28,12 @@ export function LyricsView({ track, time, onSeek }: { track: Track | null; time:
   if (lyrics.isLoading) return null;
   if (!lyrics.data) {
     return (
-      <p className="now-queue-empty">
-        No lyrics for this song. Add its .lrc in Edit details, put one with the song's name beside it (Breeze.mp3 and Breeze.lrc), or add them to its tags, and they show here.
-      </p>
+      <div className="lyrics-none">
+        <p className="now-queue-empty">
+          No lyrics for this song. Find them on LRCLIB, add its .lrc, put one with the song's name beside it (Breeze.mp3 and Breeze.lrc), or add them to its tags, and they show here.
+        </p>
+        <LyricsEditor tracks={[{ id: track.id, number: track.number, title: track.title }]} />
+      </div>
     );
   }
   if (!lines) return <div className="lyrics-plain">{lyrics.data.plain}</div>;

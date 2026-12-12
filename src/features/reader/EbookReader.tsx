@@ -548,7 +548,7 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
           </Popover.Portal>
         </Popover.Root>
         <NightFilterButton />
-        {!fullscreen && !bigPicture && <WindowButtons />}
+        {!fullscreen && !bigPicture && <WindowButtons back={{ run: onClose, what: "the reader" }} />}
         </div>
       </header>
 

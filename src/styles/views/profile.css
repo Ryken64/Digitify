@@ -638,3 +638,28 @@
   margin: 0;
   text-align: center;
 }
+/* A picture from Pictures (D-320): All, Images, GIFs, and found by name. */
+.profile-pictures-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.profile-pictures-find {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.profile-pictures-find .input {
+  flex: 1;
+}
+.profile-cover-choice .cover,
+.profile-cover-choice .cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

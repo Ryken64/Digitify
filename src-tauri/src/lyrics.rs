@@ -1,13 +1,16 @@
 //! Lyrics (D-267): a song's words in Now playing, from a `.lrc` given to it in Digitify (D-292),
 //! a `.lrc` file beside it (same name) or its own tags. Timed lyrics (LRC's `[mm:ss.xx]`) follow
 //! the song line by line; plain ones show as text. The song's files and a `.lrc` are only read
-//! (D-009), and nothing is looked up online.
+//! (D-009). Lyrics are looked up online only when asked, on LRCLIB (D-316), with nothing sent
+//! but the song's title, artist, album and length; what's picked is kept in the library alone.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use lofty::prelude::*;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
+use serde_json::Value;
 use tauri::State;
 
 use crate::error::{AppError, AppResult};
@@ -185,7 +188,7 @@ pub async fn track_lyrics(state: State<'_, AppState>, id: i64) -> AppResult<Opti
 #[serde(rename_all = "camelCase")]
 pub struct LyricsInfo {
     pub part: i64,
-    /// `added`, `file`, `tags`, or none.
+    /// `added`, `lrclib` (found on LRCLIB, D-316), `file`, `tags`, or none.
     pub source: Option<&'static str>,
     /// The .lrc's name: the one given to it, or the one beside the song.
     pub name: Option<String>,
@@ -213,7 +216,7 @@ pub async fn lyrics_info(state: State<'_, AppState>, parts: Vec<i64>) -> AppResu
                 };
                 Ok(LyricsInfo {
                     part,
-                    source: found.as_ref().map(|l| l.source),
+                    source: found.as_ref().map(|l| if l.source == "added" && from_lrclib(&library, part) { "lrclib" } else { l.source }),
                     name: if found.as_ref().is_some_and(|l| l.source != "tags") { name } else { None },
                     synced: found.as_ref().is_some_and(|l| l.synced.is_some()),
                     lines: found.as_ref().map_or(0, |l| l.plain.lines().filter(|line| !line.trim().is_empty()).count()),
@@ -314,10 +317,20 @@ pub async fn lyrics_add(state: State<'_, AppState>, part: i64, path: String) -> 
 fn give(conn: &Connection, part: i64, name: &str, text: &str) -> AppResult<()> {
     conn.execute(
         "INSERT INTO track_lyrics (part_id, name, text) VALUES (?1, ?2, ?3) \
-         ON CONFLICT(part_id) DO UPDATE SET name = excluded.name, text = excluded.text, added_at = excluded.added_at",
+         ON CONFLICT(part_id) DO UPDATE SET name = excluded.name, text = excluded.text, added_at = excluded.added_at, lrclib_id = NULL",
         params![part, name, text],
     )?;
     Ok(())
+}
+
+/// Whether the lyrics given to a track were found on LRCLIB (D-316).
+fn from_lrclib(library: &Library, part: i64) -> bool {
+    library
+        .db
+        .with(|conn| Ok(conn.query_row("SELECT lrclib_id IS NOT NULL FROM track_lyrics WHERE part_id = ?1", [part], |row| row.get::<_, bool>(0)).optional()?))
+        .ok()
+        .flatten()
+        .unwrap_or(false)
 }
 
 /// The lyrics given to a track taken off (D-292): its song's own, if any, show again.
@@ -330,6 +343,239 @@ pub async fn lyrics_remove(state: State<'_, AppState>, part: i64) -> AppResult<(
         })
     })
     .await
+}
+
+// ---------------------------------------------------------------------------------------------
+// LRCLIB (D-316)
+
+const LRCLIB: &str = "https://lrclib.net/api";
+/// As LRCLIB asks: the app's name, its version and its page.
+const AGENT: &str = concat!("Digitify ", env!("CARGO_PKG_VERSION"), " (https://github.com/Ryken64/Digitify)");
+/// LRCLIB matches a length within two seconds.
+const CLOSE: f64 = 2.0;
+
+/// What's sent to LRCLIB about a song: its title, artist, album and length, nothing else.
+#[derive(Debug, Clone, PartialEq)]
+struct Song {
+    title: String,
+    artist: Option<String>,
+    album: Option<String>,
+    seconds: Option<f64>,
+}
+
+fn song_info(conn: &Connection, part: i64) -> AppResult<Song> {
+    conn.query_row(
+        "SELECT coalesce(nullif(p.title, ''), i.title), \
+                coalesce(json_extract(p.metadata, '$.artist'), (SELECT group_concat(pe.name, ', ') FROM item_people ip JOIN people pe ON pe.id = ip.person_id \
+                                                                WHERE ip.item_id = i.id AND ip.role = 'artist')), \
+                json_extract(i.metadata, '$.album'), p.duration_ms \
+         FROM parts p JOIN items i ON i.id = p.item_id WHERE p.id = ?1 AND p.kind = 'track'",
+        [part],
+        |row| {
+            Ok(Song {
+                title: row.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                artist: row.get::<_, Option<String>>(1)?.filter(|a| !a.trim().is_empty()),
+                album: row.get::<_, Option<String>>(2)?.filter(|a| !a.trim().is_empty()),
+                seconds: row.get::<_, Option<i64>>(3)?.map(|ms| ms as f64 / 1000.0),
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| AppError::msg("Lyrics go with a song."))
+}
+
+/// A record found on LRCLIB, as Edit details lists it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLyrics {
+    pub id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub seconds: Option<f64>,
+    /// Timed, line by line.
+    pub synced: bool,
+    /// No words: an instrumental.
+    pub instrumental: bool,
+    /// The first lines of its words.
+    pub preview: Vec<String>,
+    /// The song's own title, artist and length (within two seconds) on LRCLIB.
+    pub exact: bool,
+    /// Why it may be another song's: another title, or another length.
+    pub doubt: Option<String>,
+}
+
+/// A record from LRCLIB's answer, looked over against the song; its words alongside.
+fn online_of(record: &Value, song: &Song) -> Option<(OnlineLyrics, Option<String>)> {
+    let text = |key: &str| record.get(key).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string);
+    let id = record.get("id")?.as_i64()?;
+    let title = text("trackName").or_else(|| text("name"))?;
+    let artist = text("artistName").unwrap_or_default();
+    let seconds = record.get("duration").and_then(Value::as_f64).filter(|s| *s > 0.0);
+    let synced = text("syncedLyrics");
+    let words = synced.clone().or_else(|| text("plainLyrics"));
+    let instrumental = record.get("instrumental").and_then(Value::as_bool).unwrap_or(false) || words.is_none();
+    let preview = words.as_deref().and_then(parse).map(|l| l.plain.lines().map(str::trim).filter(|l| !l.is_empty()).take(3).map(str::to_string).collect()).unwrap_or_default();
+    let same_title = alike(&title, &song.title);
+    let same_artist = song.artist.as_deref().map_or(true, |a| alike(a, &artist));
+    let off = match (seconds, song.seconds) {
+        (Some(theirs), Some(ours)) => (theirs - ours).abs() > CLOSE,
+        _ => false,
+    };
+    let doubt = if !same_title {
+        Some(format!("It's “{title}”, not “{}”.", song.title))
+    } else if off {
+        Some(format!("It's {} long; the song is {}.", clock(seconds.unwrap_or(0.0)), clock(song.seconds.unwrap_or(0.0))))
+    } else {
+        None
+    };
+    let exact = same_title && same_artist && !off && seconds.is_some();
+    Some((OnlineLyrics { id, title, artist, album: text("albumName"), seconds, synced: synced.is_some(), instrumental, preview, exact, doubt }, words))
+}
+
+/// The same name, or one within the other ("Breeze", "Breeze (Live)").
+fn alike(a: &str, b: &str) -> bool {
+    let (a, b) = (letters(a), letters(b));
+    a == b || (!a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a)))
+}
+
+/// The closest first: the song itself, then those of its title, timed ones, those nearest its length.
+fn ranked(mut found: Vec<OnlineLyrics>, song: &Song) -> Vec<OnlineLyrics> {
+    let distance = |l: &OnlineLyrics| match (l.seconds, song.seconds) {
+        (Some(a), Some(b)) => (a - b).abs(),
+        _ => f64::MAX,
+    };
+    found.sort_by(|a, b| {
+        (b.exact, alike(&b.title, &song.title), b.doubt.is_none(), !b.instrumental, b.synced)
+            .cmp(&(a.exact, alike(&a.title, &song.title), a.doubt.is_none(), !a.instrumental, a.synced))
+            .then(distance(a).total_cmp(&distance(b)))
+    });
+    let mut seen = HashSet::new();
+    found.retain(|l| seen.insert(l.id));
+    found
+}
+
+fn lrclib(path: &str, query: &[(&str, &str)]) -> AppResult<Option<Value>> {
+    let mut request = crate::online::http::get(&format!("{LRCLIB}/{path}"))?.set("User-Agent", AGENT);
+    for (key, value) in query {
+        request = request.query(key, value);
+    }
+    crate::online::http::json_found("LRCLIB", request)
+}
+
+/// The song's own record on LRCLIB: its title, artist, album and length (within two seconds).
+fn exact(song: &Song) -> AppResult<Option<(OnlineLyrics, Option<String>)>> {
+    let (Some(artist), Some(seconds)) = (song.artist.as_deref(), song.seconds) else { return Ok(None) };
+    if song.title.trim().is_empty() || !(1.0..=3600.0).contains(&seconds) {
+        return Ok(None);
+    }
+    let length = format!("{}", seconds.round() as i64);
+    let mut query = vec![("track_name", song.title.as_str()), ("artist_name", artist), ("duration", length.as_str())];
+    if let Some(album) = song.album.as_deref() {
+        query.push(("album_name", album));
+    }
+    Ok(lrclib("get", &query)?.and_then(|record| online_of(&record, song)))
+}
+
+/// Lyrics on LRCLIB for a song (D-316): its own record when there's one, and those found by its
+/// title and artist, or by what was typed. Nothing is kept until one is picked.
+#[tauri::command]
+pub async fn lyrics_online_find(state: State<'_, AppState>, part: i64, query: Option<String>) -> AppResult<Vec<OnlineLyrics>> {
+    let song = with_library(&state, move |library| library.db.with(|conn| song_info(conn, part))).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let typed = query.map(|q| q.trim().to_string()).filter(|q| !q.is_empty());
+        let mut found: Vec<OnlineLyrics> = Vec::new();
+        let search = |pairs: &[(&str, &str)]| -> AppResult<Vec<OnlineLyrics>> {
+            let answer = lrclib("search", pairs)?.unwrap_or(Value::Null);
+            Ok(answer.as_array().map(|list| list.iter().filter_map(|r| online_of(r, &song)).map(|(l, _)| l).collect()).unwrap_or_default())
+        };
+        match &typed {
+            Some(q) => found.extend(search(&[("q", q.as_str())])?),
+            None => {
+                if song.title.trim().is_empty() {
+                    return Err(AppError::msg("This song has no title to look for. Type what to look for."));
+                }
+                if let Some((own, _)) = exact(&song)? {
+                    found.push(own);
+                }
+                let mut pairs = vec![("track_name", song.title.as_str())];
+                if let Some(artist) = song.artist.as_deref() {
+                    pairs.push(("artist_name", artist));
+                }
+                found.extend(search(&pairs)?);
+                // Under another artist's name, or none: by the title alone.
+                if found.is_empty() {
+                    found.extend(search(&[("q", song.title.as_str())])?);
+                }
+            }
+        }
+        Ok(ranked(found, &song))
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+/// The words of an LRCLIB record, as a .lrc's: timed when it has times.
+fn words_of(id: i64, song: &Song) -> AppResult<(OnlineLyrics, String)> {
+    let record = lrclib(&format!("get/{id}"), &[])?.ok_or_else(|| AppError::msg("Those lyrics aren't on LRCLIB anymore."))?;
+    let (found, words) = online_of(&record, song).ok_or_else(|| AppError::msg("LRCLIB sent an answer Digitify couldn't read."))?;
+    let words = words.filter(|w| w.len() <= 1024 * 1024 && parse(w).is_some()).ok_or_else(|| AppError::msg("Those are an instrumental's: there are no words to show."))?;
+    Ok((found, words))
+}
+
+fn give_online(conn: &Connection, part: i64, found: &OnlineLyrics, words: &str) -> AppResult<()> {
+    let name = if found.artist.is_empty() { found.title.clone() } else { format!("{} – {}", found.artist, found.title) };
+    give(conn, part, &name, words)?;
+    conn.execute("UPDATE track_lyrics SET lrclib_id = ?2 WHERE part_id = ?1", params![part, found.id])?;
+    Ok(())
+}
+
+/// Lyrics picked on LRCLIB given to a song (D-316), in place of any it had: kept in the library
+/// alone, as a .lrc added in Digitify; the song's files aren't touched.
+#[tauri::command]
+pub async fn lyrics_online_use(state: State<'_, AppState>, part: i64, id: i64) -> AppResult<()> {
+    let library = state.library()?;
+    let song = with_library(&state, move |library| library.db.with(|conn| song_info(conn, part))).await?;
+    let (found, words) = tauri::async_runtime::spawn_blocking(move || words_of(id, &song)).await.map_err(|e| AppError::msg(e.to_string()))??;
+    with_library(&state, move |_| library.db.with(|conn| give_online(conn, part, &found, &words))).await
+}
+
+/// What Find for all did.
+#[derive(Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineAll {
+    /// Songs with no lyrics, looked for.
+    pub looked: usize,
+    /// Of those, found and given theirs.
+    pub found: usize,
+}
+
+/// Lyrics for the songs with none (D-316): each one's own record on LRCLIB only (its title,
+/// artist and length), one song at a time, a little apart, as LRCLIB asks.
+#[tauri::command]
+pub async fn lyrics_online_all(state: State<'_, AppState>, parts: Vec<i64>) -> AppResult<OnlineAll> {
+    let library = state.library()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut done = OnlineAll::default();
+        for part in parts {
+            if of_track(&library, part)?.is_some() {
+                continue;
+            }
+            let song = library.db.with(|conn| song_info(conn, part))?;
+            if done.looked > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+            done.looked += 1;
+            let Some((found, Some(words))) = exact(&song)? else { continue };
+            if found.exact && !found.instrumental && parse(&words).is_some() {
+                library.db.with(|conn| give_online(conn, part, &found, &words))?;
+                done.found += 1;
+            }
+        }
+        Ok(done)
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 /// A song copied into the library brings the .lrc beside it along (D-292), as lyrics given to it:
@@ -405,6 +651,43 @@ mod tests {
         assert_eq!(added(&conn, 1).unwrap(), Some(("Breeze (live).lrc".to_string(), "[00:01.00]Second".to_string())), "replaced, not added twice");
         conn.execute("DELETE FROM items WHERE id = 1", []).unwrap();
         assert_eq!(added(&conn, 1).unwrap(), None, "gone with its song");
+    }
+
+    #[test]
+    fn lrclib_records_are_looked_over_and_ranked() {
+        let song = Song { title: "Breeze".into(), artist: Some("Someone".into()), album: None, seconds: Some(180.4) };
+        let record = |id: i64, title: &str, artist: &str, seconds: f64, synced: Option<&str>, plain: Option<&str>| {
+            serde_json::json!({ "id": id, "trackName": title, "artistName": artist, "albumName": "Air", "duration": seconds, "instrumental": synced.is_none() && plain.is_none(), "syncedLyrics": synced, "plainLyrics": plain })
+        };
+        let (own, words) = online_of(&record(1, "Breeze", "Someone", 181.0, Some("[00:01.00]Hello\n[00:03.00]Again"), Some("Hello\nAgain")), &song).unwrap();
+        assert!(own.exact && own.synced && own.doubt.is_none());
+        assert_eq!(own.preview, ["Hello", "Again"]);
+        assert!(words.unwrap().starts_with("[00:01.00]"), "the timed words are the ones kept");
+        let (long, _) = online_of(&record(2, "Breeze (Live)", "Someone", 240.0, None, Some("Live words")), &song).unwrap();
+        assert_eq!(long.doubt.as_deref(), Some("It's 4:00 long; the song is 3:00."));
+        assert!(!long.exact && !long.synced);
+        let (other, _) = online_of(&record(3, "Thunder", "Someone", 180.0, Some("[00:01.00]Boom"), None), &song).unwrap();
+        assert_eq!(other.doubt.as_deref(), Some("It's “Thunder”, not “Breeze”."));
+        let (quiet, words) = online_of(&record(4, "Breeze", "Someone", 180.0, None, None), &song).unwrap();
+        assert!(quiet.instrumental && words.is_none() && quiet.preview.is_empty());
+        let order: Vec<i64> = ranked(vec![other.clone(), quiet.clone(), long.clone(), own.clone(), own.clone()], &song).iter().map(|l| l.id).collect();
+        assert_eq!(order, [1, 4, 2, 3], "the song's own first, each once; another title last");
+    }
+
+    #[test]
+    fn lyrics_from_lrclib_are_kept_as_given_ones() {
+        let conn = crate::db::memory();
+        conn.execute("INSERT INTO items (category_id, title, sort_title, metadata) VALUES ((SELECT id FROM categories WHERE key = 'music'), 'Breeze', 'breeze', '{\"album\":\"Air\"}')", []).unwrap();
+        conn.execute("INSERT INTO parts (item_id, kind, number, title, duration_ms, position, metadata) VALUES (1, 'track', 1, 'Breeze', 180000, 0, '{\"artist\":\"Someone\"}')", []).unwrap();
+        let song = song_info(&conn, 1).unwrap();
+        assert_eq!(song, Song { title: "Breeze".into(), artist: Some("Someone".into()), album: Some("Air".into()), seconds: Some(180.0) });
+        let found = OnlineLyrics { id: 77, title: "Breeze".into(), artist: "Someone".into(), album: None, seconds: Some(180.0), synced: true, instrumental: false, preview: vec![], exact: true, doubt: None };
+        give_online(&conn, 1, &found, "[00:01.00]Hello").unwrap();
+        let kept: (String, String, Option<i64>) = conn.query_row("SELECT name, text, lrclib_id FROM track_lyrics WHERE part_id = 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        assert_eq!(kept, ("Someone – Breeze".to_string(), "[00:01.00]Hello".to_string(), Some(77)));
+        give(&conn, 1, "Breeze.lrc", "[00:01.00]Mine").unwrap();
+        let id: Option<i64> = conn.query_row("SELECT lrclib_id FROM track_lyrics WHERE part_id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(id, None, "a .lrc picked in its place isn't LRCLIB's");
     }
 
     #[test]

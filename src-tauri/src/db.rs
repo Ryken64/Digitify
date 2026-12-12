@@ -71,6 +71,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0049_game_media_legacy.sql"),
     include_str!("../migrations/0050_watched_folders_by_category.sql"),
     include_str!("../migrations/0051_game_media_titles.sql"),
+    include_str!("../migrations/0052_track_lyrics_lrclib.sql"),
 ];
 
 pub struct Database {

@@ -590,3 +590,7 @@ a.mini-player-open {
     opacity: 0;
   }
 }
+/* Lyrics changed from Now playing (D-321): the song's row, LRCLIB's finds open, over its lyrics. */
+.now-lyrics-change {
+  margin-bottom: 12px;
+}

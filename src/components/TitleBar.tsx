@@ -32,8 +32,12 @@ export function usePlaying(): ArcadePlaying | null {
   return playing.data ?? null;
 }
 
-/** Minimize, maximize/restore and close, as round gel buttons (the window has no system frame). */
-export function WindowButtons() {
+/**
+ * Minimize, maximize/restore and close, as round gel buttons (the window has no system frame).
+ * Over the image viewer, the players and the readers (D-317) the X is their Back (`back`), saying
+ * what it closes, so it isn't taken for theirs and Digitify closed by mistake; held, it still quits.
+ */
+export function WindowButtons({ back }: { back?: { run: () => void; what: string } } = {}) {
   const [maximized, setMaximized] = useState(false);
   // In Big Picture the app is full screen: no window buttons over the readers and the player.
   const bigPicture = useBigPicture();
@@ -64,7 +68,7 @@ export function WindowButtons() {
           {maximized ? <path d="M9 4h11v11M4 9h11v11H4z" /> : <path d="M6 6h12v12H6z" />}
         </svg>
       </button>
-      <CloseButton />
+      <CloseButton back={back} />
     </div>
   );
 }
@@ -77,7 +81,7 @@ const HOLD_MS = 1100;
  * the tray on, holding it quits Digitify outright (D-085): a ring fills around it while it's held,
  * and letting go early is just a click. Settings › Window and startup can turn the hold off.
  */
-function CloseButton() {
+function CloseButton({ back }: { back?: { run: () => void; what: string } }) {
   const { preferences } = usePreferences();
   const hold = preferences.closeToTray && preferences.holdToQuit;
   const [holding, setHolding] = useState(false);
@@ -92,8 +96,8 @@ function CloseButton() {
     <button
       type="button"
       className={`round-btn close${holding ? " holding" : ""}`}
-      aria-label={hold ? "Close (hold to quit)" : "Close"}
-      title={hold ? "Close · hold to quit Digitify" : "Close"}
+      aria-label={back ? `Close ${back.what}${hold ? " (hold to quit)" : ""}` : hold ? "Close (hold to quit)" : "Close"}
+      title={back ? `Close ${back.what} (Digitify stays open)${hold ? " · hold to quit Digitify" : ""}` : hold ? "Close · hold to quit Digitify" : "Close"}
       style={{ "--hold": `${HOLD_MS}ms` } as React.CSSProperties}
       onPointerDown={(event) => {
         if (!hold || event.button !== 0) return;
@@ -110,7 +114,8 @@ function CloseButton() {
       onPointerCancel={stop}
       onClick={() => {
         if (quitting.current) return;
-        void appWindow.close();
+        if (back) back.run();
+        else void appWindow.close();
       }}
     >
       <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">

@@ -156,6 +156,9 @@ pub(crate) use online_only;
 /// A game's clip or screenshot Game media brought in (D-274), for Pictures' and Videos' own part
 /// at their end, Game Screenshots and Game Clips (D-275). Linked to its game: one unlinked is back
 /// in Digital as any other (D-294).
+/// A picture's file that's a GIF (D-315), by its type or its name.
+const GIF_FILE: &str = "SELECT 1 FROM versions gv JOIN files gf ON gf.version_id = gv.id WHERE gv.item_id = i.id AND (gf.mime = 'image/gif' OR lower(gf.path) LIKE '%.gif')";
+
 macro_rules! game_media_item {
     () => {
         "EXISTS (SELECT 1 FROM game_media gm WHERE gm.item_id = i.id AND gm.game_id IS NOT NULL)"
@@ -573,6 +576,9 @@ impl QueryParts {
             Some(kind @ ("comic" | "manga" | "series")) => conditions.push(format!("json_extract(i.metadata, '$.kind') = '{kind}'")),
             // Movies & Series (D-184): whatever isn't a series is a movie.
             Some("movie") => conditions.push("coalesce(json_extract(i.metadata, '$.kind'), '') <> 'series'".into()),
+            // Pictures' GIFs and its other images (D-315), wherever they come from.
+            Some("gif") => conditions.push(format!("EXISTS ({GIF_FILE})")),
+            Some("image") => conditions.push(format!("NOT EXISTS ({GIF_FILE})")),
             _ => {}
         }
         // Digital: files in the library; Online: imported from a link and played online (D-029).
@@ -1812,6 +1818,27 @@ mod tests {
         assert_eq!(shown(None).len(), 3);
         assert_eq!(shown(Some("series")), ["Show"]);
         assert_eq!(shown(Some("movie")), ["A Film", "Other Film"], "no kind is a movie");
+    }
+
+    #[test]
+    fn pictures_filter_gifs_from_the_other_images() {
+        let conn = crate::db::memory();
+        let pictures: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'pictures'", [], |r| r.get(0)).unwrap();
+        for (title, path, mime) in [("Dance", r"C:\p\dance.GIF", None), ("Typed", r"C:\p\typed", Some("image/gif")), ("Beach", r"C:\p\beach.jpg", Some("image/jpeg")), ("Shot", r"C:\p\shot.png", None)] {
+            conn.execute("INSERT INTO items (category_id, title, sort_title) VALUES (?1, ?2, ?2)", params![pictures, title]).unwrap();
+            let item = conn.last_insert_rowid();
+            conn.execute("INSERT INTO versions (item_id, kind) VALUES (?1, 'digital')", [item]).unwrap();
+            conn.execute("INSERT INTO files (version_id, path, storage, mime) VALUES (?1, ?2, 'referenced', ?3)", params![conn.last_insert_rowid(), path, mime]).unwrap();
+        }
+        let shown = |kind: Option<&str>| -> Vec<String> {
+            let params = QueryParams { category: Some("pictures".into()), kind: kind.map(str::to_string), limit: 50, ..Default::default() };
+            let mut titles: Vec<String> = query(&conn, &params).unwrap().items.into_iter().map(|c| c.title).collect();
+            titles.sort();
+            titles
+        };
+        assert_eq!(shown(None).len(), 4);
+        assert_eq!(shown(Some("gif")), ["Dance", "Typed"], "by its name or its type");
+        assert_eq!(shown(Some("image")), ["Beach", "Shot"]);
     }
 
     #[test]

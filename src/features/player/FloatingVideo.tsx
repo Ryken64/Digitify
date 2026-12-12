@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Maximize2, Pause, Play, X } from "lucide-react";
+import { Maximize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Marquee } from "../../components/Marquee";
 import { api, onLinux } from "../../lib/api";
 import { pip, usePip } from "../../lib/pip";
@@ -21,7 +21,8 @@ const SAVE_EVERY_MS = 10_000;
  * sits above the page in the frame. Play/pause, make it big again, or close it. Dragged from
  * anywhere on it but its buttons (D-185; it was only its bar), it follows the mouse and settles in
  * the nearest corner when let go, and stays there (D-145). A double click anywhere but the buttons
- * makes it big again.
+ * makes it big again. Its volume and mute are on it too (D-318), kept for the next video of its kind
+ * as the player keeps them. A book opened to read or a picture to look at closes it (D-319).
  */
 export function FloatingVideo() {
   const session = usePip();
@@ -66,6 +67,23 @@ function Floating() {
     if (heard.current.silenced !== silenced) void api.playerCommand(["set_property", "mute", silenced]).catch(() => {});
     heard.current = { level, silenced };
   }, [level, silenced]);
+  // Its volume and mute on the card (D-318): mpv's as it reports them; a change is kept for the
+  // next video of its kind (D-289), a moment after the slider stops, as the player keeps it.
+  const [volume, setVolume] = useState(Math.round(Math.min(100, session.volume ?? level)));
+  const [muted, setMuted] = useState(session.muted ?? silenced);
+  useEffect(() => {
+    if (volume === level) return;
+    const timer = window.setTimeout(() => {
+      heard.current = { ...heard.current, level: volume };
+      update((current) => ({ volumes: { ...current.volumes, [soundKey]: volume } }));
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [volume]);
+  useEffect(() => {
+    if (muted === silenced) return;
+    heard.current = { ...heard.current, silenced: muted };
+    update((current) => ({ mutes: { ...current.mutes, [soundKey]: muted } }));
+  }, [muted]);
 
   // The page is see-through where the frame is (Windows), and the picture goes there. The hole only
   // ever opens where the picture surely is (D-146): while it's being moved, over where it was and
@@ -172,13 +190,26 @@ function Floating() {
     pip.set(null);
   }, [save, queryClient]);
 
+  // A book opened to read, or a picture to look at (D-319): the video in the corner closes, where
+  // it was kept for next time, as its X does.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    if (/^\/(read|view)\//.test(pathname)) close();
+  }, [pathname, close]);
+
   useEffect(() => {
     const off = listen<{ event?: string; name?: string; data?: unknown }>("player-event", ({ payload }) => {
       if (payload.event === "property-change") {
         if (payload.name === "time-pos" && typeof payload.data === "number") state.current.time = payload.data;
         if (payload.name === "duration" && typeof payload.data === "number") state.current.duration = payload.data;
-        if (payload.name === "volume" && typeof payload.data === "number") state.current.volume = payload.data;
-        if (payload.name === "mute" && typeof payload.data === "boolean") state.current.muted = payload.data;
+        if (payload.name === "volume" && typeof payload.data === "number") {
+          state.current.volume = payload.data;
+          setVolume(Math.round(Math.min(100, payload.data)));
+        }
+        if (payload.name === "mute" && typeof payload.data === "boolean") {
+          state.current.muted = payload.data;
+          setMuted(payload.data);
+        }
         if (payload.name === "pause") {
           state.current.paused = payload.data === true;
           setPaused(payload.data === true);
@@ -244,7 +275,7 @@ function Floating() {
     if (from) settleFrom(from);
   }, [corner]);
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button, input")) return;
     // No text selection or native drag may start (either would cancel this one).
     event.preventDefault();
     window.getSelection()?.removeAllRanges();
@@ -309,7 +340,7 @@ function Floating() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={(event) => !(event.target as HTMLElement).closest("button") && expand()}
+      onDoubleClick={(event) => !(event.target as HTMLElement).closest("button, input") && expand()}
     >
       <div ref={frame} className="pip-frame" style={{ width: WIDTH, height: HEIGHT }}>
         {/* Seen only while the hole is closed: while the card arrives or is dragged (D-185). */}
@@ -320,6 +351,25 @@ function Floating() {
           <Marquee className="pip-name" text={session.target.title} />
           {session.target.episode && <Marquee className="pip-sub" text={session.target.episode} />}
         </div>
+        <button type="button" className="icon-btn" aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"} onClick={() => void api.playerCommand(["cycle", "mute"]).catch(() => {})}>
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+        <input
+          type="range"
+          className="watch-volume pip-volume"
+          aria-label="Volume"
+          title={`Volume ${volume}%`}
+          min={0}
+          max={100}
+          value={volume}
+          style={{ "--fill": `${volume}%` } as React.CSSProperties}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            setVolume(next);
+            state.current.volume = next;
+            void api.playerCommand(["set_property", "volume", next]).catch(() => {});
+          }}
+        />
         <button type="button" className="icon-btn" aria-label={paused ? "Play" : "Pause"} title={paused ? "Play" : "Pause"} onClick={() => void api.playerCommand(["cycle", "pause"]).catch(() => {})}>
           {paused ? <Play size={16} /> : <Pause size={16} />}
         </button>
