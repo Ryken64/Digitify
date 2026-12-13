@@ -14,7 +14,7 @@ import { CollectionDetailRow } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt, useKeptScroll } from "./shared";
 
 /** Blurbs (description, facts) for the items on screen, fetched as they scroll into view. */
 function useBlurbs(ids: number[]): Map<number, Blurb> {
@@ -98,9 +98,10 @@ function DetailedRow({ item, index, top, height, blurb }: { item: ItemCard; inde
 }
 
 /** Rows with big artwork, the description and facts (the brief's "Detailed view"). */
-export function DetailedView({ cache, total, sizeKey, sections, onFold }: ViewProps) {
+export function DetailedView({ cache, total, sizeKey, sections, onFold, params }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
+  useKeptScroll(scroll, "detailed", params);
   const rowHeight = Math.round(cardSizeOf(preferences, sizeKey) * 1.05) + 26;
   const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
   const folded = useMemo(() => foldedAt(sections, total), [sections, total]);

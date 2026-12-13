@@ -14,7 +14,7 @@ import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
 import type { CoverShape } from "../../../lib/api";
-import { useWidth, type ViewProps, vt, useAspects } from "./shared";
+import { useWidth, type ViewProps, vt, useAspects, useKeptScroll } from "./shared";
 
 /** Stable pseudo-random number in [0, 1) per item, for spine widths and heights. */
 function jitter(id: number, salt: number): number {
@@ -76,6 +76,7 @@ function ShelfItem({ item, index, height, spines }: { item: ItemCard; index: num
 export function ShelfView({ cache, total, lead, slots, square, shape, params, sizeKey, leadAspect }: ViewProps) {
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
+  useKeptScroll(scroll, "shelf", params);
   const width = useWidth(scroll);
   const spines = preferences.shelfStyle === "spines";
   const height = Math.round(cardSizeOf(preferences, sizeKey) * 1.4);

@@ -6,7 +6,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ProfileButton } from "../features/profile/ProfileButton";
 import { timeOfDay, useMinute } from "../lib/clock";
-import { Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, PanelTop, Search, Settings } from "lucide-react";
+import { ArrowDownLeft, Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Search, Settings } from "lucide-react";
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
 import { MiniPlayer } from "./MiniPlayer";
@@ -302,10 +302,11 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
           </div>
         )}
         <div className="appbar-drag" data-tauri-drag-region ref={spare} />
-        {/* Undocked (D-328), the player floats; Dock puts it back here. */}
-        {music.active && floating.undocked ? (
+        {/* Undocked (D-328), the player floats; Dock puts it back here. Now playing open, it's set
+            aside and the player is back here until that page is left (D-332). */}
+        {music.active && floating.undocked && !floating.parked ? (
           <button type="button" className="round-btn music-dock" aria-label="Dock the music player" title="Dock the floating player back here" onClick={floating.dock}>
-            <PanelTop size={18} strokeWidth={2.4} />
+            <ArrowDownLeft size={18} strokeWidth={2.4} />
           </button>
         ) : music.active ? (
           <MiniPlayer />

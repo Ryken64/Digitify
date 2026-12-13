@@ -1502,6 +1502,12 @@ export const api = {
   musicStop: () => invoke<void>("music_stop"),
   /** The floating music player (D-328): opened (where it was left) or closed; gives whether it's open. */
   musicFloat: (open: boolean, x: number | null = null, y: number | null = null) => invoke<boolean>("music_float", { open, x, y }),
+  /** The floating player's controls shown or hidden, its window grown or shrunk to fit (D-333); gives whether it grew upward. */
+  musicFloatControls: (open: boolean) => invoke<boolean>("music_float_controls", { open }),
+  /** The floating player hidden while Now playing is open in Digitify, then shown again (D-332). */
+  musicFloatShown: (shown: boolean) => invoke<void>("music_float_shown", { shown }),
+  /** The floating player's size from Settings (D-340), in percent. */
+  musicFloatSize: (percent: number) => invoke<void>("music_float_size", { percent }),
   /** Digitify's window back in front (from the floating player, D-328). */
   appShow: () => invoke<void>("app_show"),
   /** The global shortcuts (D-329), [action, key] each; none switches them off. Gives the keys refused. */

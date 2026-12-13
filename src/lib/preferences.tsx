@@ -286,6 +286,8 @@ export interface Preferences {
   crossfadeSeconds: number;
   /** How solid the floating music player is at rest (D-328), 0.4 to 1; pointed at, it's whole. */
   floatingOpacity: number;
+  /** How big the floating music player is (D-340), in percent of its usual size. */
+  floatingSize: number;
   /** The global shortcuts work when Digitify isn't in front (D-329); off until switched on. */
   globalShortcuts: boolean;
   /** Seconds each photo stays up in the image viewer's slideshow. */
@@ -337,8 +339,9 @@ export interface ArcadePreferences {
   whilePlaying: "stay" | "hide" | "quit";
   /** "console": by console and launcher, in the views' order, each under its name (D-149). */
   sort: "title" | "played" | "most" | "added" | "rating" | "console" | "custom";
-  /** Games' badges (D-148): the console's or store's logo and name, the logo alone, or none. */
-  badge: "full" | "logo" | "none";
+  /** Games' badges (D-148): the console's or store's logo and name, the logo alone, the logo with
+   *  its name when the game is pointed at (D-336), or none. */
+  badge: "full" | "logo" | "hover" | "none";
   /** Every store's and console's view, even one without games (D-183; off: only those with games). */
   showEmptyViews: boolean;
   /** Steam's hours kept up to date by themselves (D-183), instead of only when asked. */
@@ -473,13 +476,15 @@ const DEFAULT_PREFERENCES: Preferences = {
   nowPlayingLastPanel: "queue",
   crossfadeSeconds: 0,
   floatingOpacity: 0.95,
+  floatingSize: 100,
   globalShortcuts: false,
   slideshowSeconds: 5,
   arcade: {
     downloadCovers: true,
     steamCovers: false,
     followLauncherCovers: false,
-    badge: "full",
+    // The logo, its name when pointed at (D-339).
+    badge: "hover",
     playsIn: {},
     platform: "all",
     filterOrder: [...ARCADE_FILTER_ORDER],
@@ -523,6 +528,8 @@ function picker<T>(raw: unknown, defaults: T) {
 const isBoolean = (v: unknown) => typeof v === "boolean";
 /** Crossfade's choices in seconds (D-266); 0 is off. */
 export const CROSSFADE_SECONDS = [0, 2, 3, 4, 5, 6, 8, 10, 12];
+/** The floating player's sizes (D-340): as it came, and two bigger, with their names in Settings. */
+export const FLOATING_SIZES = [100, 120, 140];
 /** D-258's Fade switch, saved as `fade: false` before the effects (D-260), is None. */
 function wallpaperEffectOf(view: WallpaperView): WallpaperView {
   const { fade, ...rest } = view as WallpaperView & { fade?: unknown };
@@ -770,7 +777,7 @@ function sanitizeArcade(raw: unknown): ArcadePreferences {
     defaults: 183,
     whilePlaying: pick("whilePlaying", (v) => v === "stay" || v === "hide" || v === "quit"),
     sort,
-    badge: pick("badge", (v) => v === "full" || v === "logo" || v === "none"),
+    badge: pick("badge", (v) => v === "full" || v === "logo" || v === "hover" || v === "none"),
     showEmptyViews: pick("showEmptyViews", isBoolean),
     steamHoursAuto: pick("steamHoursAuto", isBoolean),
     list: sanitizeArcadeList(value.list),
@@ -968,6 +975,7 @@ function sanitize(raw: unknown): Preferences {
     nowPlayingLastPanel: pick("nowPlayingLastPanel", (v): v is "queue" | "lyrics" => v === "queue" || v === "lyrics"),
     crossfadeSeconds: pick("crossfadeSeconds", (v) => typeof v === "number" && CROSSFADE_SECONDS.includes(v)),
     floatingOpacity: pick("floatingOpacity", (v): v is number => typeof v === "number" && v >= 0.4 && v <= 1),
+    floatingSize: pick("floatingSize", (v): v is number => typeof v === "number" && FLOATING_SIZES.includes(v)),
     globalShortcuts: pick("globalShortcuts", isBoolean),
     slideshowSeconds: pick("slideshowSeconds", (v) => typeof v === "number" && SLIDESHOW_SECONDS.includes(v)),
     arcade: sanitizeArcade((raw as Raw<Preferences>)?.arcade),

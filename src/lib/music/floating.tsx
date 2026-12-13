@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { Window } from "@tauri-apps/api/window";
 import { api, type Track } from "../api";
+import { useMinimized } from "../ambient/AmbientProvider";
 import { usePreferences } from "../preferences";
 import { useMusic, type Repeat } from "./MusicProvider";
 
@@ -10,6 +11,8 @@ import { useMusic, type Repeat } from "./MusicProvider";
  * The floating music player (D-328). Its window holds no player: the main window's music sends it
  * what plays (`floating-music`, with Digitify's look as `floating-preferences`), and does what its
  * buttons ask (`floating-music-do`). Undocked, the title bar's player gives way to a Dock button.
+ * While Now playing is on screen (D-332) it's set aside: the player is back in the bar, and it floats
+ * again once Now playing is left or Digitify is minimized or hidden, so the two are never shown at once.
  */
 
 /** What the floating player shows. */
@@ -25,6 +28,8 @@ export interface FloatingSnapshot {
   shuffled: boolean;
   /** Settings › Sound › Floating player (D-328). */
   opacity: number;
+  /** Its size from Settings (D-340), in percent. */
+  size: number;
 }
 
 export type FloatingAction =
@@ -51,6 +56,8 @@ export function saveFloatingPosition(x: number, y: number) {
 interface FloatingContext {
   /** The floating player is open: the title bar shows Dock in place of its player. */
   undocked: boolean;
+  /** Undocked, but set aside while Now playing is on screen (D-332): the bar has its player again. */
+  parked: boolean;
   undock: () => void;
   dock: () => void;
   /** Undocks or docks (a global shortcut, D-329). */
@@ -78,8 +85,11 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
     if (busy.current) return;
     busy.current = true;
     const at = savedFloatingPosition();
+    // Its size first, so it opens at it (D-340).
     void api
-      .musicFloat(open, at?.x ?? null, at?.y ?? null)
+      .musicFloatSize(latest.current.preferences.floatingSize)
+      .catch(() => {})
+      .then(() => api.musicFloat(open, at?.x ?? null, at?.y ?? null))
       .then(setUndocked)
       .catch((error) => console.error("floating player", error))
       .finally(() => (busy.current = false));
@@ -89,6 +99,20 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
   const undockedNow = useRef(undocked);
   undockedNow.current = undocked;
   const toggleDocked = useCallback(() => float(!undockedNow.current), [float]);
+
+  // Set aside while Now playing is on screen (D-332); Digitify minimized or hidden in the tray, it
+  // floats again even there.
+  const onNowPlaying = useRouterState({ select: (state) => state.location.pathname === "/now-playing" });
+  const away = useAway();
+  const parked = undocked && onNowPlaying && !away;
+  useEffect(() => {
+    if (undocked) void api.musicFloatShown(!parked).catch(() => {});
+  }, [undocked, parked]);
+  // A new size in Settings (D-340): an open player takes it at once.
+  const size = preferences.floatingSize;
+  useEffect(() => {
+    if (undocked) void api.musicFloatSize(size).catch(() => {});
+  }, [undocked, size]);
 
   const snapshot = useMemo<FloatingSnapshot>(
     () => ({
@@ -102,8 +126,9 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
       repeat: music.repeat,
       shuffled: music.shuffled,
       opacity: preferences.floatingOpacity,
+      size: preferences.floatingSize,
     }),
-    [music.active, music.current, music.paused, music.time, music.duration, music.volume, music.muted, music.repeat, music.shuffled, preferences.floatingOpacity],
+    [music.active, music.current, music.paused, music.time, music.duration, music.volume, music.muted, music.repeat, music.shuffled, preferences.floatingOpacity, preferences.floatingSize],
   );
   const latest = useRef({ snapshot, preferences, music });
   latest.current = { snapshot, preferences, music };
@@ -124,9 +149,12 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(send, wait);
     return () => window.clearTimeout(timer);
   }, [undocked, snapshot]);
+  // Digitify's look, sent again when it changes; not for the volumes and mutes kept in the
+  // preferences, which the music itself sends (D-335).
+  const look = useMemo(() => JSON.stringify({ ...preferences, volumes: null, mutes: null }), [preferences]);
   useEffect(() => {
-    if (undocked) void emitTo(FLOATING_WINDOW, "floating-preferences", preferences).catch(() => {});
-  }, [undocked, preferences]);
+    if (undocked) void emitTo(FLOATING_WINDOW, "floating-preferences", latest.current.preferences).catch(() => {});
+  }, [undocked, look]);
 
   useEffect(() => {
     // Its window asks once it's ready (or loaded again).
@@ -178,8 +206,21 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
     };
   }, [float, navigate]);
 
-  const value = useMemo(() => ({ undocked, undock, dock, toggleDocked }), [undocked, undock, dock, toggleDocked]);
+  const value = useMemo(() => ({ undocked, parked, undock, dock, toggleDocked }), [undocked, parked, undock, dock, toggleDocked]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/** True while Digitify's window is out of sight: minimized, or hidden in the tray (`app-hidden`). */
+function useAway(): boolean {
+  const minimized = useMinimized();
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const listeners = [listen("app-hidden", () => setHidden(true)), listen("app-shown", () => setHidden(false))];
+    return () => {
+      for (const unlisten of listeners) void unlisten.then((stop) => stop());
+    };
+  }, []);
+  return minimized || hidden;
 }
 
 export function useFloatingMusic(): FloatingContext {

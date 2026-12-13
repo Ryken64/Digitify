@@ -693,10 +693,46 @@ span.music-play {
   }
 }
 
+/* Undock (D-328): a thin tab in the capsule's own end, the shape of that end, so it reads as part of
+   the player and not as one more of its buttons (D-332). Set aside on Now playing, it's lit. */
+.mini-player {
+  position: relative;
+  padding-right: 26px;
+}
+.music-undock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  padding: 0 2px 0 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 var(--pill) var(--pill) 0;
+  background: var(--gloss);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.music-undock:hover,
+.music-undock:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.music-undock[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
 /* The floating music player (D-328): its own window, transparent but for the capsule, which has the
    title bar's look on the page's colour; less solid at rest (Settings › Sound), whole when pointed at.
-   Small, to sit over a game: 324 × 88, every control of the bar's player kept. Dragged from anywhere
-   but a control; the grip at its left says so. */
+   Closed (D-333), 272 × 60, to take little room over a game: the cover and the song, a thin line of
+   how far it is, and two tabs, Dock in its corner and the controls' arrow at its foot, shown only
+   when it's pointed at (D-334). Open, 272 × 122: every control of the bar's player below the song,
+   in two rows the same on each side, and the song's bar. Dragged from anywhere but a control; the
+   grip at its left shows when it's pointed at. */
 :root[data-window="floating"],
 :root[data-window="floating"] body,
 :root[data-window="floating"] #root {
@@ -704,19 +740,53 @@ span.music-play {
 }
 .floating-player {
   position: absolute;
-  inset: 4px 6px 8px;
+  top: 4px;
+  right: 6px;
+  left: 6px;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 6px 2px;
+  height: 60px;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px 16px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--gloss), var(--bg);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   opacity: var(--floating-opacity, 0.95);
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, height 0.2s cubic-bezier(0.2, 0, 0, 1);
   user-select: none;
   cursor: grab;
+}
+/* Open (D-335): the capsule grows into its grown window, from its foot when it grew upward, and the
+   controls fade in as it does; hiding them, the reverse, then the window shrinks. */
+.floating-player[data-open] {
+  height: 122px;
+}
+.floating-player[data-up] {
+  top: auto;
+  bottom: 8px;
+}
+.floating-controls,
+.floating-time {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+.floating-player[data-open] :is(.floating-controls, .floating-time) {
+  opacity: 1;
+  transform: none;
+}
+:root:is([data-motion="reduced"], [data-motion="off"]) :is(.floating-player, .floating-controls, .floating-time) {
+  transition: opacity 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) :is(.floating-player, .floating-controls, .floating-time) {
+    transition: opacity 0.2s ease;
+  }
+}
+.floating-player:not([data-open]) {
+  padding-bottom: 8px;
 }
 .floating-player:hover {
   opacity: 1;
@@ -729,94 +799,188 @@ span.music-play {
   cursor: default;
 }
 .floating-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1px;
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
-  align-self: stretch;
   width: 14px;
-  margin-right: -2px;
-  border-radius: 8px;
   color: var(--muted);
-  opacity: 0.7;
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 .floating-player:hover .floating-grip {
-  opacity: 1;
-  color: var(--text);
+  opacity: 0.8;
+}
+.floating-top {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
 }
 .floating-cover {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--field);
   color: var(--muted);
 }
 .floating-cover[data-shape="disc"] {
   border-radius: 50%;
 }
-.floating-cover > * {
+.floating-cover > :not(.floating-cover-play) {
   width: 100%;
   height: 100%;
 }
 .floating-cover > svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
-.floating-body {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+/* Play or pause on the cover, when it's pointed at. */
+.floating-cover-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
-.floating-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.floating-cover:hover .floating-cover-play,
+.floating-cover:focus-visible .floating-cover-play {
+  opacity: 1;
 }
 .floating-text {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
-  line-height: 1.2;
+  padding-right: 14px;
+  line-height: 1.25;
 }
 .floating-text .music-title {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .floating-text .music-status {
-  font-size: 11px;
+  font-size: 11.5px;
+}
+/* Dock (D-332): a small tab in the capsule's top right corner, its curve the capsule's. */
+.floating-dock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0 0 2px 2px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0 17px 0 10px;
+  background: var(--gloss), var(--field);
+  color: var(--muted);
+  transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+/* The controls' arrow (D-333): a small tab at the middle of its foot. */
+.floating-more {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 13px;
+  padding: 1px 0 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--gloss), var(--field);
+  color: var(--muted);
+  transform: translateX(-50%);
+  transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.floating-dock:hover,
+.floating-dock:focus-visible,
+.floating-more:hover,
+.floating-more:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+/* The two tabs, only when it's pointed at (D-334): at rest, the cover and the song alone. */
+.floating-dock,
+.floating-more {
+  opacity: 0;
+  transition: opacity 0.2s ease, background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.floating-player:hover :is(.floating-dock, .floating-more),
+.floating-player:has(:focus-visible) :is(.floating-dock, .floating-more) {
+  opacity: 1;
+}
+/* How far the song is, closed: a thin line along its foot, under the arrow's tab. */
+.floating-progress {
+  position: absolute;
+  right: 18px;
+  bottom: 3px;
+  left: 18px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.floating-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.2s linear;
 }
 .floating-player .icon-btn {
   width: 24px;
   height: 24px;
 }
+/* The pin, the song's buttons in the middle, Mute (D-334). */
 .floating-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 28px;
+}
+.floating-pin {
+  justify-self: start;
+}
+.floating-mute {
+  justify-self: end;
+}
+.floating-transport {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 4px;
 }
 .floating-controls .music-play {
   width: 28px;
   height: 28px;
-  margin: 0 2px;
-}
-.floating-gap {
-  flex: 1 1 0;
-  align-self: stretch;
-  min-width: 4px;
 }
 /* Its window is narrow, but the bar's rules for a narrow window aren't its own: the sliders stay. */
 .floating-player .music-volume {
   display: block;
 }
-.floating-controls .music-volume {
-  width: 54px;
+.floating-time .floating-volume {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 12px;
+  margin: 0 0 0 4px;
 }
 .floating-time {
   display: flex;

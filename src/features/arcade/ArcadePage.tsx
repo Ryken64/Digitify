@@ -1,5 +1,6 @@
 import { settling, useArrival } from "../../lib/arrival";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useBlockRows } from "../../lib/gridBlock";
 import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -753,12 +754,62 @@ function ViewStrip({ filters, current, onChoose, games }: { filters: ArcadeFilte
   );
 }
 
+/** How far over (or under) its box a game's name sits, the box's lift on hover included. */
+const NAME_GAP = 12;
+/** About how tall the name is, to know if it fits over the box. */
+const NAME_ROOM = 34;
+
+/**
+ * A game's name over its box while it's pointed at or reached with the keyboard (D-339), as launchers
+ * show it; under the box only its store or console and the time played. It's drawn over everything,
+ * so the row above or the page's edge never cuts it, and under the box where there's no room over it.
+ */
+function NameOverBox({ name, box }: { name: string; box: HTMLElement }) {
+  const [place, setPlace] = useState<{ left: number; top: number; under: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const rect = box.getBoundingClientRect();
+    const roof = box.closest(".arcade-page, .page")?.getBoundingClientRect().top ?? 0;
+    const under = rect.top - NAME_GAP - NAME_ROOM < Math.max(0, roof);
+    setPlace({ left: rect.left + rect.width / 2, top: under ? rect.bottom + NAME_GAP - 4 : rect.top - NAME_GAP, under });
+  }, [box]);
+  if (!place) return null;
+  return createPortal(
+    <div className={`game-name-over${place.under ? " under" : ""}`} role="tooltip" style={{ left: place.left, top: place.top }}>
+      {name}
+    </div>,
+    document.body,
+  );
+}
+
 export function GameTile({ game, index, running, selecting, checked, onOpen, onPlay }: { game: ArcadeGame; index: number; running: boolean; selecting: boolean; checked: boolean; onOpen: () => void; onPlay: () => void }) {
   const drag = useGridDragProps(game.id);
   const allGames = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames }).data;
+  const frame = useRef<HTMLDivElement>(null);
+  // The name shows while the box is pointed at or reached with the keyboard; a press, a drag or a
+  // scroll puts it away.
+  const [named, setNamed] = useState(false);
+  useEffect(() => {
+    if (!named) return;
+    const away = () => setNamed(false);
+    document.addEventListener("scroll", away, { capture: true, passive: true });
+    window.addEventListener("blur", away);
+    return () => {
+      document.removeEventListener("scroll", away, { capture: true });
+      window.removeEventListener("blur", away);
+    };
+  }, [named]);
   return (
     <div className={`arcade-tile${running ? " running" : ""}${checked ? " checked" : ""}`} data-platform={game.platform} data-game-id={game.id} style={{ ["--i" as string]: index, ["--aspect" as string]: gameAspect(game) }} {...drag}>
-      <div className="arcade-tile-frame">
+      <div
+        ref={frame}
+        className="arcade-tile-frame"
+        onPointerEnter={(event) => event.pointerType !== "touch" && setNamed(true)}
+        onPointerLeave={() => setNamed(false)}
+        onPointerDown={() => setNamed(false)}
+        onFocus={(event) => event.target.matches(":focus-visible") && setNamed(true)}
+        onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setNamed(false)}
+      >
+        {named && frame.current && <NameOverBox name={game.title} box={frame.current} />}
         <button
           type="button"
           className="arcade-tile-art"
@@ -769,17 +820,16 @@ export function GameTile({ game, index, running, selecting, checked, onOpen, onP
           data-blip
         >
           <GameCover game={game} />
-          <GameBadge game={game} />
+          {/* Selecting, the check takes the badge's corner (D-339), so nothing moves aside. */}
+          {!selecting && <GameBadge game={game} />}
           <GameMarks game={game} />
           {selecting && <span className={`card-check${checked ? " on" : ""}`} aria-hidden>{checked && <Check size={15} strokeWidth={3.2} />}</span>}
         </button>
         {/* Play along the bottom, the quick menu at the top left (D-185). */}
         {!selecting && <GameQuick game={game} running={running} onPlay={onPlay} games={allGames} onDetails={onOpen} />}
       </div>
+      {/* Its name shows over the box (D-339); under it, where it's from and the time played. */}
       <div className="arcade-tile-text">
-        <strong>
-          <Marquee hover text={game.title} />
-        </strong>
         <span className="arcade-tile-sub">
           <Marquee hover text={game.playSeconds > 0 ? `${consoleOf(game)} · ${playTime(game.playSeconds)}` : consoleOf(game)} />
         </span>

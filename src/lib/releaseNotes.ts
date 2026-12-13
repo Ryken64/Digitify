@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.3",
+    date: "2026-12-13",
+    added: [
+      { icon: "music", title: "A smaller floating player", text: "It shows the cover and the song; pointed at, the arrow at its foot shows the controls, which hide again by themselves unless you pin them. Its cover plays or pauses, and the song's name opens Now playing. Settings › Sound makes it bigger." },
+      { icon: "gamepad", title: "Games, tidier", text: "A game's name shows over its box when you point at it; under it, where it's from and the time played. Its store or console sits in a tab in the box's corner, its name there when pointed at (Settings › Arcade › Games' badges), with sharper logos." },
+      { icon: "library", title: "The Library where you left it", text: "Open something and come back, and the view is scrolled where you were." },
+      { icon: "music", title: "Undock and Dock, tidier", text: "They're small tabs at the player's edge. While Now playing is open the player is back in the title bar; leave the page, or minimize Digitify, and it floats again." },
+    ],
+    fixed: ["The floating player's song bar goes where you click or drag the first time, instead of jumping back."],
+  },
+  {
     version: "0.16.2",
     date: "2026-12-12",
     added: [

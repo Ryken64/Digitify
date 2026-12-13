@@ -4,7 +4,7 @@ import { usePreferences, cardSizeOf } from "../../../lib/preferences";
 import { CardSkeleton, MediaCard } from "../../../components/MediaCard";
 import { CollectionCard } from "../../../components/CollectionCard";
 import { blockLeft, justifyRows } from "../../../lib/gridBlock";
-import { GAP, useWidth, type ViewProps, SECTION_HEAD, SectionDivider, useAspects, sectionHeads, foldedAt } from "./shared";
+import { GAP, useWidth, type ViewProps, SECTION_HEAD, SectionDivider, useAspects, sectionHeads, foldedAt, useKeptScroll } from "./shared";
 
 /**
  * Covers in rows of the same height: vertical, square, round and horizontal covers sit side by side
@@ -15,6 +15,7 @@ export function GridView({ cache, total, lead, slots, shape, params, sizeKey, se
   const { preferences } = usePreferences();
   const scroll = useRef<HTMLDivElement>(null);
   const width = useWidth(scroll);
+  useKeptScroll(scroll, "grid", params);
   const { aspects, ready } = useAspects(params, slots, total, lead, shape, leadAspect);
   // One art height in every view, whatever its category, so a cover is the same size in Videos,
   // Music or Everything; each is as wide as its shape needs.

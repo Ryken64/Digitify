@@ -105,6 +105,65 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-340 · The floating player's size
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked for a setting to make the floating player bigger, its usual size as it is)
+- **Decision:** **Settings › Sound › Floating player's size:** Normal (as it was, the default), Large (120 %) and Larger (140 %). All of it grows: its window (284 × 72, open 284 × 134, at Normal) and what's in it (the page zoomed alike, so it stays sharp). An open player takes a new size at once, its controls as they were, its bottom right corner where it was.
+- **Why:** over a game on a big screen it can be too small to read.
+
+### D-339 · A game's name over its box
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked for the name only on hover, over the box as launchers show it; the badge with its name on hover as the default and first option; the badge gone while selecting; sharp logos)
+- **Decision:**
+  - Arcade's boxes (and the games Search finds) show under them only where the game is from and the time played. Its **name shows over the box** while it's pointed at or reached with the keyboard: a dark label centered above it, drawn over everything so the row above or the page's edge never cuts it, under the box where there's no room above. A press, a drag or a scroll puts it away. The box's button still says its name to screen readers.
+  - **Games' badges:** "Name when pointed at" (D-336) is the default and comes first; existing choices are kept.
+  - **Selecting**, the badge goes and the check takes its corner, so nothing moves aside (D-336 had put it beside the tab).
+  - **Logos:** Epic Games' without the small "GAMES" under its name, GOG's as "gog" in a thicker frame; their finest details blurred at a badge's size.
+- **Why:** the box's art says what the game is; its name when wanted, as a launcher does.
+
+### D-338 · The Library where you left it
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked that coming back to the Library keeps where you were, not the top)
+- **Decision:** each Library view remembers its scroll (the carousel its cover) by its layout and what it shows, while Digitify runs: back from an item, or from another page, it's drawn where it was left once its rows are tall enough (for up to 1.5 s, stopped by your own wheel, drag or key). A new sort, filter or find is another view, starting at the top or where it was left.
+- **Why:** opening a video and coming back to the top of a long list loses your place.
+
+### D-336 · Games' badges as tabs in the box's corner
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked for badges like a launcher's, a tab in the cover's corner, with a name-and-logo and a logo-only version; chose each store's colour, the check beside the tab while selecting, and the proposed third style)
+- **Decision:**
+  - A game's badge (D-148) is a **tab in its box's top left corner**, flush with it: the box's curve rounds its outer corner, its inner corner is rounded (10 px; 14 px in Big Picture), in its store's or console's colour as before. Everywhere it shows: Arcade, Home's games, Big Picture.
+  - **Settings › Arcade › Games' badges:** Logo and name, Logo only, **Name when pointed at** (new: the logo, its name unfolding beside it when the game is pointed at, reached with the keyboard or chosen in Big Picture; with motion reduced it only fades) and No badge.
+  - **Selecting** games, the check sits just beside the tab (in the corner with no badge).
+- **Why:** a tab in the corner reads as part of the box, not something floating over the art.
+
+### D-335 · The floating player's controls glide open, and stay open through Mute; its song bar holds
+- **Date:** 2026-12-13 · **Approved by:** project owner (reported that Mute closed the controls and that the song's bar sometimes went back to where it was until clicked several times; asked for a small transition when the controls open and close)
+- **Decision:**
+  - **A transition:** shown, the window grows first, then the capsule grows into it (60 to 122 px, 0.2 s, from its foot when it grew upward) and the controls fade in; hidden, the reverse, and then the window shrinks. With motion reduced or off (Settings, or the system's), they only fade.
+  - **Mute and the volume** no longer close the controls. They're kept in Digitify's preferences, and each change of the preferences started the floating player again, closing them (and the window kept its open size). Now the controls' state, the pin and the song's bar are kept above what starts again, and the floating player is sent Digitify's look only when the look changes, not for a volume or a mute.
+  - **The song's bar:** let go, it stays where it was let go until the music has got there (or 2 seconds), instead of showing the old time until then; and letting go is caught by the pointer, the input's own change and the keyboard, so a seek is never missed.
+- **Why:** the controls should do what they say, at once, and look settled while they do.
+
+### D-334 · The floating player's tabs when pointed at, its controls in two even rows, and a pin
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked that Dock and the arrow show only with the pointer over it, the controls be centred, and a small pin keep them shown; chose two even rows over three)
+- **Decision:**
+  - **Dock and the arrow** (D-332, D-333) show only while it's pointed at (or reached with the keyboard); at rest it's the cover, the song and the progress line.
+  - **The controls, in two even rows:** the pin at the left, Shuffle, Previous, Play / Pause, Next and Repeat in the middle (centred on the capsule) and Mute at the right; then the time, the song's bar, its length and a short volume slider.
+  - **The pin** keeps the controls shown: they don't close by themselves while it's on, and it opens with them shown. It's kept for next time. The arrow still hides them.
+- **Why:** cleaner over a game; the controls read as one group; and someone who wants them always there has it.
+
+### D-333 · A smaller floating player, its controls a tab away
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked that it show only the cover, the title and the artists, with an arrow at its foot that opens the controls, so it takes less room over a game; approved, of the ideas proposed, the progress line, Play / Pause on the cover and closing by itself)
+- **Decision:**
+  - **Closed** (as it opens): 272 × 60 (the window 284 × 72; it was 324 × 88), with the cover, the song and its artists, a thin line along its foot that fills as the song plays, Dock in its corner (D-332) and, at the middle of its foot, a small tab with an arrow down.
+  - **The arrow** shows the controls below the song, in two rows: Shuffle, Previous, Play / Pause, Next and Repeat, then Mute and the volume at the right; and the time with the bar to move in the song. The window grows to 272 × 122 to hold them, downward, or upward when the screen ends below it; the arrow, pointing up, hides them, and the window is back where it was.
+  - **They close by themselves** 4 seconds after the pointer leaves it (coming back over it keeps them). So it always opens closed.
+  - **The cover** plays or pauses (its icon shows over it when pointed at); **the song's name** opens Now playing in Digitify (before, the cover did). It's still dragged from anywhere but a control, the song's name too: a drag starts once the pointer moves a little, so a click stays a click. The grip at its left shows only when it's pointed at.
+- **Why:** over a game it should take as little room as it can; the controls are there when wanted.
+
+### D-332 · Undock and Dock as tabs, and the floating player set aside on Now playing
+- **Date:** 2026-12-13 · **Approved by:** project owner (asked for a thinner Undock / Dock in the player's corner, a half circle in its end, with other icons, and that the player go back to the bar while Now playing is open and float again after, so the two are never shown at once)
+- **Decision:**
+  - **Undock** (D-328) is a thin tab in the title bar player's right end, the shape of that end (16 px wide), with an arrow out (↗); no longer a round button like the player's own. On the floating player, **Dock** is a small tab in its top right corner, its curve the capsule's, with an arrow back (↙); the title bar's Dock button (shown while it floats) has that arrow too.
+  - **Set aside on Now playing:** undocked, opening Now playing (from the bar, the floating player's cover or anywhere) hides the floating player and puts the player back in the title bar, its tab lit; leaving the page, or minimizing Digitify or closing it to the tray there, floats it again where it was. The lit tab docks it for good. Hidden, the floating window isn't closed, so it comes back at once.
+- **Why:** the round Undock read as one more of the player's buttons; and Now playing with a floating player over it showed the same player twice.
+
 ### D-331 · Accents, symbols and emojis kept everywhere
 - **Date:** 2026-12-12 · **Approved by:** project owner (reported text shown as "?" instead of its accents, symbols or emojis, above all from files named or written with them)
 - **Decision:** files and names with any letters, symbols or emojis (tested with "Canción ñandú — ™ ★ 🎮 日本語", ID3 tags in UTF-16 and UTF-8, a comic's pages and ComicInfo) keep them on their pages, in the players, the floating player, Now playing and the readers. Where they were lost, fixed:

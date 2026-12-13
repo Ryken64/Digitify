@@ -152,7 +152,7 @@ function useInterfaceSounds(enabled: boolean) {
  * True while the window is minimized. WebView2 keeps `document.hidden` false then, so this asks the
  * window on resize and focus changes, and keeps asking while minimized in case an event is missed.
  */
-function useMinimized(): boolean {
+export function useMinimized(): boolean {
   const [minimized, setMinimized] = useState(false);
   useEffect(() => {
     const appWindow = getCurrentWindow();

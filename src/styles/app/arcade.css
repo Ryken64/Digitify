@@ -111,10 +111,7 @@
 .arcade-chrome > .arcade-toolbar.arriving {
   animation: view-in 300ms var(--ease) both;
 }
-/* Selecting: the check at the cover's top left, as in Library, the console's badge making room. */
-.arcade-view.selecting .arcade-tile-art .arcade-badge {
-  left: 42px;
-}
+/* Selecting: the check at the cover's top left, as in Library, in the badge's place (D-339). */
 .arcade-tile-art .card-check {
   top: 8px;
   left: 8px;
@@ -238,17 +235,23 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+/* A game's badge (D-336): a tab in the box's top left corner, as launchers show theirs. The box's
+   own curve rounds its outer corner; its inner one is rounded too, and it keeps its store's or
+   console's colour. */
 .arcade-badge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 2px 8px;
-  border-radius: var(--pill);
+  top: 0;
+  left: 0;
+  z-index: 2;
+  padding: 6px 10px 6px 9px;
+  border-radius: 0 0 10px 0;
   background: rgba(10, 14, 20, 0.72);
   color: #fff;
   font-size: 11px;
   font-weight: 900;
+  line-height: 1;
   letter-spacing: 0.04em;
+  box-shadow: 1px 1px 6px rgba(0, 0, 0, 0.25);
 }
 .arcade-badge[data-platform="gamecube"] {
   background: rgba(91, 42, 134, 0.88);
@@ -273,6 +276,32 @@
   background: #e5476d;
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+/* A game's name over its box while pointed at (D-339). */
+.game-name-over {
+  position: fixed;
+  z-index: 60;
+  max-width: 280px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: rgba(16, 19, 26, 0.96);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: game-name-in 0.16s var(--ease) 0.12s both;
+}
+.game-name-over.under {
+  transform: translateX(-50%);
+}
+@keyframes game-name-in {
+  from {
+    opacity: 0;
+  }
 }
 .arcade-tile-text {
   display: flex;
@@ -1418,12 +1447,33 @@
   align-items: center;
   gap: 5px;
 }
-.arcade-badge.logo-only {
-  padding: 4px 6px;
+.arcade-badge.logo-only,
+.arcade-badge.name-on-hover {
+  padding: 6px 8px;
 }
-.arcade-badge.logo-only .platform-logo {
+.arcade-badge.logo-only .platform-logo,
+.arcade-badge.name-on-hover .platform-logo {
   width: 15px;
   height: 15px;
+}
+/* The logo, its name unfolding beside it when the game is pointed at or chosen (D-336). */
+.arcade-badge-name {
+  max-width: 0;
+  margin-left: -5px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.22s var(--ease), margin 0.22s var(--ease), opacity 0.18s ease;
+}
+:hover > .arcade-badge .arcade-badge-name,
+:focus-visible > .arcade-badge .arcade-badge-name,
+.bp-selected .arcade-badge .arcade-badge-name {
+  max-width: 160px;
+  margin-left: 0;
+  opacity: 1;
+}
+:root:is([data-motion="reduced"], [data-motion="off"]) .arcade-badge-name {
+  transition: opacity 0.18s ease;
 }
 
 /* D-148: a cover of another shape than its box shows whole, over a blur of itself. */

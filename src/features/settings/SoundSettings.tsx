@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Clapperboard, Disc3, FileMusic, FilePlus, Folder, FolderPlus, Gamepad2, Globe, ListMusic, MousePointerClick, Music, RotateCcw, Video, Volume2, VolumeX, X } from "lucide-react";
-import { CROSSFADE_SECONDS, DEFAULT_MUTES, DEFAULT_VOLUME, DEFAULT_VOLUMES, usePreferences, type MenuMusic, type Volumes } from "../../lib/preferences";
+import { CROSSFADE_SECONDS, FLOATING_SIZES, DEFAULT_MUTES, DEFAULT_VOLUME, DEFAULT_VOLUMES, usePreferences, type MenuMusic, type Volumes } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { api, type ItemCard, type MusicSource } from "../../lib/api";
 import { plural } from "../../lib/format";
@@ -485,6 +485,16 @@ export function SoundSettings() {
             </option>
           ))}
         </select>
+      </Setting>
+      {/* Its size (D-340): as it came, or bigger if it's hard to see. */}
+      <Setting title="Floating player's size" text="How big the floating player is, all of it: as it comes, or bigger if it's hard to see over a game.">
+        <div className="segmented" role="group" aria-label="Floating player's size">
+          {FLOATING_SIZES.map((size, index) => (
+            <button key={size} type="button" aria-pressed={preferences.floatingSize === size} onClick={() => update({ floatingSize: size })}>
+              {["Normal", "Large", "Larger"][index]}
+            </button>
+          ))}
+        </div>
       </Setting>
     </section>
     </>

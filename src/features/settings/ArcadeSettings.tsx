@@ -86,10 +86,11 @@ export function ArcadeSettings() {
           <option value="quit">Close Digitify completely</option>
         </select>
       </Setting>
-      <Setting title="Games' badges" text="What the little tag on each game's box shows: its console's or store's logo and name, the logo alone, or nothing.">
+      <Setting title="Games' badges" text="What the little tab in the corner of each game's box shows: its console's or store's logo, with its name when you point at the game; the logo and name; the logo alone; or nothing.">
         <div className="segmented" role="group" aria-label="Games' badges">
           {(
             [
+              ["hover", "Name when pointed at"],
               ["full", "Logo and name"],
               ["logo", "Logo only"],
               ["none", "No badge"],

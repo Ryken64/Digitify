@@ -13,7 +13,7 @@ import { CollectionCarouselItem } from "../../../components/CollectionCard";
 import { FilmTag, FormatTag, SourceTag } from "../../../components/SourceTag";
 import { CoverPreview } from "../../../components/CoverPreview";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useSize, type ViewProps, vt, useAspects } from "./shared";
+import { useSize, type ViewProps, vt, useAspects, leftAt, leaveAt } from "./shared";
 
 /** Covers in a 3D row: the one in front is big, its neighbours turn away. Arrow keys, the wheel,
  * dragging, clicking a cover or the slider move along; Enter or a click on the front cover opens it.
@@ -25,7 +25,18 @@ export function CarouselView({ cache, total, lead, slots, shape, params, leadAsp
   const shapeOf = useCoverShape();
   const stage = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(stage);
-  const [index, setIndex] = useState(0);
+  // The cover it was left on (D-338): back from an item, it's still there.
+  const viewKey = JSON.stringify(params);
+  const keptKey = `carousel|${viewKey}`;
+  const [index, setIndex] = useState(() => leftAt(keptKey));
+  // A new sort or filter starts where that view was left, at the beginning if it's new.
+  const shownKey = useRef(keptKey);
+  useEffect(() => {
+    if (shownKey.current !== keptKey) {
+      shownKey.current = keptKey;
+      setIndex(leftAt(keptKey));
+    } else leaveAt(keptKey, index);
+  }, [keptKey, index]);
   const last = Math.max(0, total - 1);
   const clamp = useCallback((value: number) => Math.max(0, Math.min(last, Math.round(value))), [last]);
   const go = useCallback((next: number) => setIndex(clamp(next)), [clamp]);
@@ -36,9 +47,7 @@ export function CarouselView({ cache, total, lead, slots, shape, params, leadAsp
   latest.current = current;
   const { aspects } = useAspects(params, slots, total, lead, shape, leadAspect);
 
-  // A new sort or filter starts at the beginning; a shorter list keeps the index in range.
-  const viewKey = JSON.stringify(params);
-  useEffect(() => setIndex(0), [viewKey]);
+  // A shorter list keeps the index in range.
   useEffect(() => {
     if (index > last) setIndex(last);
     if (total > 0) cache.ensure(Math.max(0, index - 14), Math.min(last, index + 14));

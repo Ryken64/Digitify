@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pause, PictureInPicture2, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useMusic } from "../lib/music/MusicProvider";
 import { useFloatingMusic } from "../lib/music/floating";
 import { coverShapeOf, usePreferences } from "../lib/preferences";
@@ -84,10 +84,17 @@ export function MiniPlayer() {
         onChange={(event) => music.setVolume(Number(event.target.value))}
       />
       <span className="volume-value">{Math.round(Math.min(100, music.volume))}%</span>
-      {/* Out of the bar, over every window (D-328). */}
-      <button type="button" className="icon-btn music-undock" aria-label="Undock the player" title="Undock: a floating player over every window" onClick={floating.undock}>
-        <PictureInPicture2 size={17} />
-      </button>
+      {/* Out of the bar, over every window (D-328): a thin tab in the capsule's end (D-332). Undocked
+          but set aside while Now playing is open, it docks the player for good. */}
+      {floating.parked ? (
+        <button type="button" className="music-undock" aria-pressed="true" aria-label="Dock the player" title="Undocked: it floats again when you leave Now playing. Dock it here" onClick={floating.dock}>
+          <ArrowDownLeft size={12} strokeWidth={2.6} />
+        </button>
+      ) : (
+        <button type="button" className="music-undock" aria-label="Undock the player" title="Undock: a floating player over every window" onClick={floating.undock}>
+          <ArrowUpRight size={12} strokeWidth={2.6} />
+        </button>
+      )}
       {mixing && <MixLine mixing={mixing} />}
     </div>
   );

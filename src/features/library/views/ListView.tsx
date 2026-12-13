@@ -10,10 +10,11 @@ import { useSelectable } from "../../../lib/selection";
 import { Cover } from "../../../components/common";
 import { CollectionRowItem } from "../../../components/CollectionCard";
 import { ItemQuickMenu } from "../../../components/ItemQuick";
-import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt } from "./shared";
+import { useEnsureRows, type ViewProps, SECTION_HEAD, SectionDivider, vt, sectionHeads, foldedAt, useKeptScroll } from "./shared";
 
-export function ListView({ cache, total, sections, onFold }: ViewProps) {
+export function ListView({ cache, total, sections, onFold, params }: ViewProps) {
   const scroll = useRef<HTMLDivElement>(null);
+  useKeptScroll(scroll, "list", params);
   const heads = useMemo(() => sectionHeads(sections, total), [sections, total]);
   const folded = useMemo(() => foldedAt(sections, total), [sections, total]);
   const virtualizer = useVirtualizer({ count: total, getScrollElement: () => scroll.current, estimateSize: (i) => (folded(i) ? 0 : 58) + (heads.has(i) ? SECTION_HEAD : 0), overscan: 10 });

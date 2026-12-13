@@ -167,17 +167,27 @@ export function badgeOf(game: ArcadeGame): string {
   return game.platform === "pc" && store ? (short[store] ?? STORE_NAMES[store]) : PLATFORM_SHORT[game.platform];
 }
 
-/** A game's badge on its box, as Settings › Arcade says (D-148): its console's or store's logo and
- *  name, the logo alone (the name where there's no logo), or none. */
+/** A game's badge on its box, as Settings › Arcade says (D-148): its console's or store's logo with
+ *  its name when the game is pointed at (D-336, the usual one since D-339), its logo and name, the
+ *  logo alone (the name where there's no logo), or none. A tab in the box's top left corner, in the
+ *  store's colour (D-336). */
 export function GameBadge({ game }: { game: ArcadeGame }) {
   const { preferences } = usePreferences();
   const style = preferences.arcade.badge;
   if (style === "none") return null;
-  const logoOnly = style === "logo" && hasPlatformLogo(game);
+  const logo = hasPlatformLogo(game);
+  const logoOnly = style === "logo" && logo;
+  const onHover = style === "hover" && logo;
+  const name = badgeOf(game);
   return (
-    <span className={`arcade-badge${logoOnly ? " logo-only" : ""}`} data-platform={game.platform} data-store={shownStore(game.store) ?? undefined} title={logoOnly ? badgeOf(game) : undefined}>
+    <span
+      className={`arcade-badge${logoOnly ? " logo-only" : ""}${onHover ? " name-on-hover" : ""}`}
+      data-platform={game.platform}
+      data-store={shownStore(game.store) ?? undefined}
+      title={logoOnly ? name : undefined}
+    >
       <PlatformLogo game={game} />
-      {logoOnly ? <span className="sr-only">{badgeOf(game)}</span> : badgeOf(game)}
+      {logoOnly ? <span className="sr-only">{name}</span> : onHover ? <span className="arcade-badge-name">{name}</span> : name}
     </span>
   );
 }

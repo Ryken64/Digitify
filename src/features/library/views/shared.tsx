@@ -7,6 +7,59 @@ import type { CoverShape } from "../../../lib/api";
 
 export const GAP = 22;
 
+/** Where each Library view was left (D-338): its scroll, or the carousel's cover, by its layout and
+ *  what it shows. Kept while Digitify runs, so coming back from an item finds the view as it was. */
+const LEFT_AT = new Map<string, number>();
+/** How long a view coming back keeps putting itself where it was left, as its rows take their sizes. */
+const RETURN_FOR = 1500;
+
+export function leftAt(key: string): number {
+  return LEFT_AT.get(key) ?? 0;
+}
+export function leaveAt(key: string, value: number) {
+  LEFT_AT.set(key, value);
+}
+
+/**
+ * A view's scroll kept (D-338): it's noted as you scroll, and when the view is drawn again (back from
+ * an item, a game, another page) it goes back there once its rows are tall enough, unless you scroll
+ * first. A new sort, filter or find is another view, and starts at the top.
+ */
+export function useKeptScroll(ref: React.RefObject<HTMLElement | null>, layout: string, params: unknown) {
+  const key = `${layout}|${JSON.stringify(params)}`;
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const target = leftAt(key);
+    let returning = target > 0;
+    const began = performance.now();
+    let frame = 0;
+    const settle = () => {
+      if (!returning) return;
+      if (element.scrollHeight - element.clientHeight >= target - 1 && Math.abs(element.scrollTop - target) > 1) element.scrollTop = target;
+      if (performance.now() - began > RETURN_FOR) returning = false;
+      else frame = requestAnimationFrame(settle);
+    };
+    if (returning) settle();
+    // Your own wheel, drag, touch or key ends the return at once.
+    const stop = () => {
+      returning = false;
+      cancelAnimationFrame(frame);
+    };
+    const onScroll = () => {
+      if (!returning) leaveAt(key, element.scrollTop);
+    };
+    const inputs = ["wheel", "pointerdown", "touchstart", "keydown"] as const;
+    inputs.forEach((name) => element.addEventListener(name, stop, { passive: true }));
+    element.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      stop();
+      inputs.forEach((name) => element.removeEventListener(name, stop));
+      element.removeEventListener("scroll", onScroll);
+    };
+  }, [ref, key]);
+}
+
 export function useSize(ref: React.RefObject<HTMLElement | null>): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {

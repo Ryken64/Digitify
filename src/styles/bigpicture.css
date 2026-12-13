@@ -1430,9 +1430,8 @@ html.bp-mode .pv-side {
   position: relative;
 }
 .bp-game .bp-item-art .arcade-badge {
-  top: 14px;
-  left: 14px;
-  padding: 4px 12px;
+  padding: 9px 14px 9px 12px;
+  border-radius: 0 0 14px 0;
   font-size: 15px;
 }
 .bp-game .bp-item-art img,
