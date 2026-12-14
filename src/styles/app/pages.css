@@ -2125,6 +2125,29 @@
 .lyrics-online-note {
   font-size: 0.75rem;
 }
+/* Narrow (Now playing's panel, D-349): each name has its whole line, sliding if it's still too
+   long, and its buttons go under it, at the right. Edit details' wider rows stay on one line. */
+.lyrics-editor,
+.lyrics-online {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .lyrics-editor-row,
+  .lyrics-online-head {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+  .lyrics-editor-text {
+    flex: 1 1 calc(100% - 30px);
+  }
+  .lyrics-online-name {
+    flex: 1 1 100%;
+  }
+  .lyrics-online-tags {
+    margin-right: auto;
+  }
+}
 
 /* Refresh Medal Name in Edit details (D-327). */
 .medal-name {

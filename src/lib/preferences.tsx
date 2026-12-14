@@ -282,6 +282,10 @@ export interface Preferences {
   nowPlayingPanel: "last" | "queue" | "lyrics";
   /** The panel last left on Now playing (D-321). */
   nowPlayingLastPanel: "queue" | "lyrics";
+  /** Now playing's Queue and Lyrics folded to a strip at its side (D-342), the player wider. */
+  nowPlayingPanelHidden: boolean;
+  /** The queue and the song where they were left kept for the next time Digitify opens (D-345). */
+  resumeMusic: boolean;
   /** Seconds the end of one song and the start of the next sound together (D-266); 0 is off. */
   crossfadeSeconds: number;
   /** How solid the floating music player is at rest (D-328), 0.4 to 1; pointed at, it's whole. */
@@ -474,6 +478,8 @@ const DEFAULT_PREFERENCES: Preferences = {
   detailsFirst: { pictures: false, videos: false, music: false },
   nowPlayingPanel: "last",
   nowPlayingLastPanel: "queue",
+  nowPlayingPanelHidden: false,
+  resumeMusic: true,
   crossfadeSeconds: 0,
   floatingOpacity: 0.95,
   floatingSize: 100,
@@ -973,6 +979,8 @@ function sanitize(raw: unknown): Preferences {
     })(),
     nowPlayingPanel: pick("nowPlayingPanel", (v): v is "last" | "queue" | "lyrics" => v === "last" || v === "queue" || v === "lyrics"),
     nowPlayingLastPanel: pick("nowPlayingLastPanel", (v): v is "queue" | "lyrics" => v === "queue" || v === "lyrics"),
+    nowPlayingPanelHidden: pick("nowPlayingPanelHidden", isBoolean),
+    resumeMusic: pick("resumeMusic", isBoolean),
     crossfadeSeconds: pick("crossfadeSeconds", (v) => typeof v === "number" && CROSSFADE_SECONDS.includes(v)),
     floatingOpacity: pick("floatingOpacity", (v): v is number => typeof v === "number" && v >= 0.4 && v <= 1),
     floatingSize: pick("floatingSize", (v): v is number => typeof v === "number" && FLOATING_SIZES.includes(v)),

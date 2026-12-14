@@ -323,13 +323,18 @@ pub struct CoverView {
     pub x: f64,
     pub y: f64,
     pub key: String,
+    /// `fit`: the whole cover in its box, the rest of the box its own picture blurred (D-347); none
+    /// (or `fill`), it fills the box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<String>,
 }
 
 impl CoverView {
     /// Within its bounds, or nothing when it frames the cover as it comes.
     pub fn tidy(self) -> Option<CoverView> {
-        let view = CoverView { zoom: self.zoom.clamp(1.0, 4.0), x: self.x.clamp(0.0, 100.0), y: self.y.clamp(0.0, 100.0), key: self.key };
-        let plain = (view.zoom - 1.0).abs() < 0.001 && (view.x - 50.0).abs() < 0.01 && (view.y - 50.0).abs() < 0.01;
+        let fit = (self.fit.as_deref() == Some("fit")).then(|| "fit".to_string());
+        let view = CoverView { zoom: self.zoom.clamp(1.0, 4.0), x: self.x.clamp(0.0, 100.0), y: self.y.clamp(0.0, 100.0), key: self.key, fit };
+        let plain = (view.zoom - 1.0).abs() < 0.001 && (view.x - 50.0).abs() < 0.01 && (view.y - 50.0).abs() < 0.01 && view.fit.is_none();
         (!plain && !view.key.is_empty()).then_some(view)
     }
 
@@ -1813,12 +1818,18 @@ mod tests {
         let books: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'books'", [], |r| r.get(0)).unwrap();
         conn.execute("INSERT INTO items (category_id, title, sort_title, cover_key) VALUES (?1, 'Framed', 'framed', 'abc')", params![books]).unwrap();
         let id = conn.last_insert_rowid();
-        let view = |zoom: f64, x: f64| Some(CoverView { zoom, x, y: 30.0, key: "abc".into() });
+        let view = |zoom: f64, x: f64| Some(CoverView { zoom, x, y: 30.0, key: "abc".into(), fit: None });
         set_cover_view(&conn, id, view(9.0, 120.0)).unwrap();
         let card = cards_by_ids(&conn, &[id]).unwrap().remove(0);
-        assert_eq!(card.cover_view, Some(CoverView { zoom: 4.0, x: 100.0, y: 30.0, key: "abc".into() }), "kept within bounds");
-        set_cover_view(&conn, id, Some(CoverView { zoom: 1.0, x: 50.0, y: 50.0, key: "abc".into() })).unwrap();
+        assert_eq!(card.cover_view, Some(CoverView { zoom: 4.0, x: 100.0, y: 30.0, key: "abc".into(), fit: None }), "kept within bounds");
+        let plain = |fit: Option<&str>| Some(CoverView { zoom: 1.0, x: 50.0, y: 50.0, key: "abc".into(), fit: fit.map(String::from) });
+        set_cover_view(&conn, id, plain(None)).unwrap();
         assert_eq!(cards_by_ids(&conn, &[id]).unwrap()[0].cover_view, None, "as it comes is no framing");
+        set_cover_view(&conn, id, plain(Some("fill"))).unwrap();
+        assert_eq!(cards_by_ids(&conn, &[id]).unwrap()[0].cover_view, None, "Fill is how it comes");
+        // Fit (D-347): the whole cover, even with nothing else changed, is kept.
+        set_cover_view(&conn, id, plain(Some("fit"))).unwrap();
+        assert_eq!(cards_by_ids(&conn, &[id]).unwrap()[0].cover_view, plain(Some("fit")), "Fit is kept");
     }
 
     #[test]

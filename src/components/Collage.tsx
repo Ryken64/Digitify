@@ -1,4 +1,4 @@
-import { framedStyle, useSharpArtwork } from "./common";
+import { FitBack, framedStyle, useSharpArtwork } from "./common";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { artworkUrl, pictureUrl, type CoverView, type TileCover } from "../lib/api";
 import { useCoverShape } from "../lib/preferences";
@@ -103,6 +103,7 @@ export function Collage({ covers }: { covers: TileCover[] }) {
     return (
       <div key={`${cover.key}-${i}`} className="tile-cover" style={style}>
         {/* Framed as it was set for the item (D-185), as its card is. */}
+        {!cover.gif && <FitBack src={artworkUrl(cover.key)} view={cover.view?.key === cover.key ? cover.view : null} />}
         <img src={cover.gif ? pictureUrl(cover.gif) : artworkUrl(cover.key)} alt="" loading="lazy" decoding="async" draggable={false} style={cover.view && cover.view.key === cover.key ? framedStyle(cover.view) : undefined} />
       </div>
     );
@@ -134,15 +135,11 @@ export function CoverMosaic({ covers }: { covers: TileCover[] }) {
  */
 export function MosaicPicture({ coverKey, gif, view }: { coverKey: string; gif?: number | null; view?: CoverView | null }) {
   const sharp = useSharpArtwork(gif ? null : coverKey);
+  const framed = view && view.key === coverKey ? view : null;
   return (
-    <img
-      ref={sharp.ref}
-      src={gif ? pictureUrl(gif) : sharp.src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      style={view && view.key === coverKey ? framedStyle(view) : undefined}
-    />
+    <>
+      {!gif && <FitBack src={sharp.src} view={framed} />}
+      <img ref={sharp.ref} src={gif ? pictureUrl(gif) : sharp.src} alt="" loading="lazy" decoding="async" draggable={false} style={framed ? framedStyle(framed) : undefined} />
+    </>
   );
 }

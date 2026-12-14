@@ -446,6 +446,8 @@ pub fn run() {
             music::playlist_remove,
             music::playlist_set,
             music::music_play,
+            music::music_resume_save,
+            music::music_resume_load,
             music::music_enqueue,
             music::music_command,
             music::music_stop,

@@ -212,7 +212,8 @@
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: flex-end;
-  gap: 26px 20px;
+  /* Close together, with nothing under the boxes (D-350): their names show when pointed at. */
+  gap: 16px;
   padding-inline: var(--edge, 0px);
 }
 .arcade-grid > .arcade-tile {

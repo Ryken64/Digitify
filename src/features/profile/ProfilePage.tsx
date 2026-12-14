@@ -3,7 +3,8 @@ import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Award, BadgeCheck, BookOpen, Camera, Clapperboard, Copy, Download, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { Award, BadgeCheck, BookOpen, Camera, ChevronDown, Clapperboard, Copy, Download, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
 import { api, artworkUrl, errorText, type ArcadeGame, type ProfileLevel, type ProfileView } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { CategoryIcon, Cover, Dialog, Field } from "../../components/common";
@@ -278,43 +279,46 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
       await api.profileSetText(name, motto);
       onClose();
     });
-  const part = (kind: "avatar" | "banner", label: string, hint: string) => {
+  // A picture's choices in one menu (D-344): Adjust, where it comes from, and Remove.
+  const change = (kind: "avatar" | "banner") => {
     const picture = kind === "avatar" ? profile.data?.avatar : profile.data?.banner;
     return (
-      <div className="field profile-edit-part">
-        <span>{label}</span>
-        <div className="profile-edit-row">
-          {kind === "avatar" ? (
-            <ProfileAvatar profile={profile.data && { ...profile.data, name: name || "My Digitify" }} size={72} ring />
-          ) : (
-            <span className="profile-edit-banner">
-              <ProfileBanner profile={profile.data} />
-            </span>
-          )}
-          <div className="profile-edit-buttons">
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <button type="button" className="btn btn-sm profile-edit-change">
+            {kind === "avatar" ? "Change picture" : "Change banner"} <ChevronDown size={15} aria-hidden />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="menu" align="start" sideOffset={6}>
             {picture && (
-              <button type="button" className="btn btn-sm" onClick={() => setAdjusting(kind)}>
-                <Move size={15} /> Adjust…
-              </button>
+              <>
+                <DropdownMenu.Item className="menu-item" onSelect={() => setAdjusting(kind)}>
+                  <Move size={15} /> Adjust…
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="menu-separator" />
+              </>
             )}
-            <button type="button" className="btn btn-sm" onClick={() => void pick(kind)}>
-              <Camera size={15} /> Choose a picture…
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setChoosing(kind)}>
+            <DropdownMenu.Item className="menu-item" onSelect={() => void pick(kind)}>
+              <Camera size={15} /> Choose a file…
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className="menu-item" onSelect={() => setChoosing(kind)}>
               <ImagePlus size={15} /> Use a cover…
-            </button>
-            <button type="button" className="btn btn-sm" title="A picture or a GIF from Pictures" onClick={() => setPicking(kind)}>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className="menu-item" title="A picture or a GIF from Pictures" onSelect={() => setPicking(kind)}>
               <Images size={15} /> From Pictures…
-            </button>
+            </DropdownMenu.Item>
             {picture && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => void run(() => api.profileClearImage(kind))}>
-                <Trash size={15} /> Remove
-              </button>
+              <>
+                <DropdownMenu.Separator className="menu-separator" />
+                <DropdownMenu.Item className="menu-item" onSelect={() => void run(() => api.profileClearImage(kind))}>
+                  <Trash size={15} /> Remove
+                </DropdownMenu.Item>
+              </>
             )}
-          </div>
-        </div>
-        <small className="hint">{hint}</small>
-      </div>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     );
   };
   return (
@@ -343,46 +347,69 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
           void save();
         }}
       >
-        <Field label="Name">
-          <input className="input" autoFocus value={name} maxLength={40} placeholder="My Digitify" onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field label="A line about you">
-          <input className="input" value={motto} maxLength={120} placeholder="Collector of everything I love" onChange={(event) => setMotto(event.target.value)} />
-        </Field>
-        {part("avatar", "Picture", "Adjust moves and zooms it in its frame.")}
-        <div className="field profile-edit-part">
-          <span>Frame</span>
-          <div className="profile-frame-row">
-            <div className="segmented" role="group" aria-label="Frame shape">
-              {(
-                [
-                  ["circle", "Circle"],
-                  ["rounded", "Rounded"],
-                  ["hexagon", "Hexagon"],
-                ] as const
-              ).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={(profile.data?.shape ?? "circle") === value} onClick={() => void run(() => api.profileSetFrame(value, profile.data?.ring ?? "rainbow"))}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="segmented" role="group" aria-label="Ring">
-              {(
-                [
-                  ["rainbow", "Rainbow"],
-                  ["accent", "Accent"],
-                  ["gold", "Gold"],
-                  ["none", "No ring"],
-                ] as const
-              ).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={(profile.data?.ring ?? "rainbow") === value} onClick={() => void run(() => api.profileSetFrame(profile.data?.shape ?? "circle", value))}>
-                  {label}
-                </button>
-              ))}
+        {/* Three parts, each with what goes with it (D-344): you, your picture and its frame, the banner. */}
+        <section className="profile-edit-section" aria-label="About you">
+          <h3>About you</h3>
+          <Field label="Name">
+            <input className="input" autoFocus value={name} maxLength={40} placeholder="My Digitify" onChange={(event) => setName(event.target.value)} />
+          </Field>
+          <Field label="A line about you">
+            <input className="input" value={motto} maxLength={120} placeholder="Collector of everything I love" onChange={(event) => setMotto(event.target.value)} />
+          </Field>
+        </section>
+        <section className="profile-edit-section" aria-label="Profile picture">
+          <h3>Profile picture</h3>
+          <div className="profile-edit-row">
+            <ProfileAvatar profile={profile.data && { ...profile.data, name: name || "My Digitify" }} size={72} ring />
+            <div className="profile-edit-side">
+              {change("avatar")}
+              <div className="profile-edit-choice">
+                <span>Shape</span>
+                <div className="segmented" role="group" aria-label="Frame shape">
+                  {(
+                    [
+                      ["circle", "Circle"],
+                      ["rounded", "Rounded"],
+                      ["hexagon", "Hexagon"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={(profile.data?.shape ?? "circle") === value} onClick={() => void run(() => api.profileSetFrame(value, profile.data?.ring ?? "rainbow"))}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="profile-edit-choice">
+                <span>Ring</span>
+                <div className="segmented" role="group" aria-label="Ring">
+                  {(
+                    [
+                      ["rainbow", "Rainbow"],
+                      ["accent", "Accent"],
+                      ["gold", "Gold"],
+                      ["none", "No ring"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={(profile.data?.ring ?? "rainbow") === value} onClick={() => void run(() => api.profileSetFrame(profile.data?.shape ?? "circle", value))}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-        {part("banner", "Banner", "Shown across the top, wide; Adjust chooses which part and how close.")}
+          <small className="hint">Its frame shows wherever your picture does, the title bar too. Adjust, in Change picture, moves and zooms it in its frame.</small>
+        </section>
+        <section className="profile-edit-section" aria-label="Banner">
+          <h3>Banner</h3>
+          <div className="profile-edit-row">
+            <span className="profile-edit-banner">
+              <ProfileBanner profile={profile.data} />
+            </span>
+            <div className="profile-edit-side">{change("banner")}</div>
+          </div>
+          <small className="hint">Shown across the top of your profile, wide; Adjust, in Change banner, chooses which part and how close.</small>
+        </section>
         {error && <div className="dialog-error">{error}</div>}
       </form>
       {adjusting && profile.data && (

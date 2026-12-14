@@ -380,13 +380,19 @@ function ListCap({ list, width }: { list: RefObject<HTMLElement | null>; width: 
   return createPortal(<div ref={join} className="arcade-list-cap" aria-hidden style={{ left: Math.max(0, place.left), width, height: place.top }} />, place.host);
 }
 
+/** The strip's width, as in the styles. */
+const RAIL_WIDTH = 52;
+
 /**
  * The list hidden (D-203): a strip at Arcade's left, Show the list where Hide the list was, then Find
  * games and Sort (each opens the list at it), Surprise me and Select.
  */
 export function GameListRail({ onShow, tools }: { onShow: (focus: "search" | "sort" | null) => void; tools: ListTools | null }) {
+  const rail = useRef<HTMLElement>(null);
   return (
-    <aside className="arcade-rail" aria-label="Games">
+    <aside ref={rail} className="arcade-rail" aria-label="Games">
+      {/* Carried up behind the title bar as the list is (D-348). */}
+      <ListCap list={rail} width={RAIL_WIDTH} />
       <button type="button" className="icon-btn arcade-list-toggle" aria-label="Show the list of games" title="Show the list of games" onClick={() => onShow(null)}>
         <PanelLeftOpen size={17} />
       </button>

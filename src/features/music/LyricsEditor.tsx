@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { FilePlus, Globe, MicVocal, Replace, Search, X } from "lucide-react";
 import { api, errorText, type LrcCheck, type LyricsInfo, type OnlineLyrics } from "../../lib/api";
 import { plural } from "../../lib/format";
+import { Marquee } from "../../components/Marquee";
 
 /** A song whose lyrics can be set: its part's id, number and title. */
 export interface LyricsTrack {
@@ -75,9 +76,12 @@ function OnlineFinder({ track, title, onUsed, onClose }: { track: LyricsTrack; t
             <li key={choice.id} className={choice.exact ? "exact" : undefined}>
               <div className="lyrics-online-head">
                 <span className="lyrics-online-name">
-                  <strong>{choice.title}</strong>
+                  {/* Sliding when too long for the room (D-349), as names do elsewhere. */}
+                  <strong>
+                    <Marquee text={choice.title} />
+                  </strong>
                   <small className="muted">
-                    {[choice.artist, choice.album, clock(choice.seconds)].filter(Boolean).join(" · ")}
+                    <Marquee text={[choice.artist, choice.album, clock(choice.seconds)].filter(Boolean).join(" · ")} />
                   </small>
                 </span>
                 <span className="lyrics-online-tags">
@@ -207,9 +211,8 @@ export function LyricsEditor({ tracks, findFirst = false }: { tracks: LyricsTrac
             <div className="lyrics-editor-row">
               <MicVocal size={17} aria-hidden />
               <span className="lyrics-editor-text">
-                <strong title={title}>
-                  {tracks.length > 1 && track.number != null ? `${track.number}. ` : ""}
-                  {title}
+                <strong>
+                  <Marquee text={`${tracks.length > 1 && track.number != null ? `${track.number}. ` : ""}${title}`} />
                 </strong>
                 <small className="muted">{status(entry)}</small>
               </span>

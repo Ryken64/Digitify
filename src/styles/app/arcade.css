@@ -166,7 +166,7 @@
 .arcade-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--card, 170px), 1fr));
-  gap: 26px 20px;
+  gap: 16px;
   align-items: end;
 }
 .arcade-tile {
@@ -277,12 +277,16 @@
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
-/* A game's name over its box while pointed at (D-339). */
+/* A game's name over its box while pointed at (D-339); under a fine line, where it's from and the
+   time played, smaller and quieter (D-350). */
 .game-name-over {
   position: fixed;
   z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   max-width: 280px;
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 8px;
   background: rgba(16, 19, 26, 0.96);
   color: #fff;
@@ -297,6 +301,18 @@
 }
 .game-name-over.under {
   transform: translateX(-50%);
+}
+.game-name-line {
+  align-self: stretch;
+  height: 1px;
+  margin: 5px 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.game-name-detail {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 @keyframes game-name-in {
   from {

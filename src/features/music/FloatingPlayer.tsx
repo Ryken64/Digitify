@@ -20,6 +20,7 @@ const ask = (action: FloatingAction) => void emitTo("main", "floating-music-do",
  */
 export function FloatingPlayerApp() {
   const [state, setState] = useState<FloatingSnapshot | null>(null);
+  const sizeNow = useRef(100);
   const [preferences, setPreferences] = useState<{ value: unknown; key: number } | null>(null);
 
   useEffect(() => {
@@ -29,10 +30,11 @@ export function FloatingPlayerApp() {
     const offPreferences = listen<unknown>("floating-preferences", ({ payload }) => setPreferences((old) => ({ value: payload, key: (old?.key ?? 0) + 1 })));
     // Ready: the main window sends what plays.
     void Promise.all([offState, offPreferences]).then(() => emitTo("main", "floating-music-hello").catch(() => {}));
-    // Where it's left, for next time.
+    // Where it's left, for next time: its capsule's place, below the room its window has above it
+    // to grow into (D-346).
     const window = getCurrentWindow();
     const offMoved = window.onMoved(({ payload }) => {
-      void window.scaleFactor().then((scale) => saveFloatingPosition(payload.x / scale, payload.y / scale));
+      void window.scaleFactor().then((scale) => saveFloatingPosition(payload.x / scale, payload.y / scale + growOf(sizeNow.current)));
     });
     return () => {
       void offState.then((off) => off());
@@ -46,6 +48,7 @@ export function FloatingPlayerApp() {
   const seek = useSeek(state);
   // Bigger as Settings says (D-340): all of it, its window grown to match.
   const zoom = (state?.size ?? 100) / 100;
+  sizeNow.current = state?.size ?? 100;
   useEffect(() => {
     document.documentElement.style.zoom = zoom === 1 ? "" : String(zoom);
   }, [zoom]);
@@ -59,6 +62,8 @@ export function FloatingPlayerApp() {
   );
 }
 
+/** The room the window has above (and below) the closed capsule to grow into (D-346), as the core has it. */
+const growOf = (size: number) => Math.round((134 * size) / 100) - Math.round((72 * size) / 100);
 /** Shown controls close by themselves this long after the pointer leaves (D-333), unless pinned. */
 const CLOSE_AFTER = 4000;
 /** Pinned (D-334), the controls stay shown, and show as it opens; kept for next time. */
@@ -69,9 +74,10 @@ const MORPH = 200;
 type Controls = ReturnType<typeof useControls>;
 
 /**
- * The controls shown or hidden (D-333, D-335). Shown: the window grows first (up, if the screen ends
- * below it), then the capsule grows into it and the controls fade in. Hidden: the capsule shrinks
- * and they fade out, then the window shrinks. Left alone they hide by themselves, unless pinned.
+ * The controls shown or hidden (D-333, D-335). Shown: the window lets the pointer into the room the
+ * capsule grows into (below it, or above if the screen ends below it, D-346), then the capsule grows
+ * and the controls fade in; the window itself never moves. Hidden: the capsule shrinks and they fade
+ * out, then that room lets clicks through again. Left alone they hide by themselves, unless pinned.
  */
 function useControls() {
   // In the page; open (the capsule its full size); grown upward (it grows from its foot).
@@ -258,7 +264,13 @@ function FloatingPlayer({ state, controls, seek }: { state: FloatingSnapshot | n
               <button type="button" className="icon-btn" disabled={!on} aria-label="Previous track" title="Previous track" onClick={() => ask({ action: "previous" })}>
                 <SkipBack size={15} />
               </button>
-              <button type="button" className={`music-play${!paused && on ? " on" : ""}`} disabled={!on} aria-label={paused ? "Play" : "Pause"} title={paused ? "Play" : "Pause"} onClick={() => ask({ action: "toggle" })}>
+              <button
+                type="button"
+                className={`music-play${!paused && on ? " on" : ""}`}
+                aria-label={!on ? "Play something from your library" : paused ? "Play" : "Pause"}
+                title={!on ? "Play something from your library, shuffled" : paused ? "Play" : "Pause"}
+                onClick={() => ask({ action: "toggle" })}
+              >
                 {paused ? <Play size={15} fill="currentColor" strokeWidth={0} /> : <Pause size={15} fill="currentColor" strokeWidth={0} />}
               </button>
               <button type="button" className="icon-btn" disabled={!on} aria-label="Next track" title="Next track" onClick={() => ask({ action: "next" })}>

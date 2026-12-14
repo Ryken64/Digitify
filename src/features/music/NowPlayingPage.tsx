@@ -1,8 +1,9 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PlaylistButton } from "../../components/ItemQuick";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Check, Music, Pause, Play, Repeat, Repeat1, Replace, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ListMusic, MicVocal, Music, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, Repeat1, Replace, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
@@ -15,6 +16,7 @@ import { duration } from "../../lib/format";
 import { LyricsView } from "./Lyrics";
 import { LyricsEditor } from "./LyricsEditor";
 import { Crossfader, MixCover, MixText, mixStyle } from "../../components/Crossfade";
+import { motionAllowed } from "../reader/chrome";
 
 /**
  * `/now-playing` (D-078): the music player as a page of its own, like Big Picture's Now playing in
@@ -49,19 +51,57 @@ export function NowPlayingPage() {
     setPanelNow(next);
     if (next !== preferences.nowPlayingLastPanel) update({ nowPlayingLastPanel: next });
   };
+  // Folded to a short strip at the side (D-342), as Arcade's list of games is: the player centered;
+  // the strip opens it again, on Queue or Lyrics. Folding glides: what goes fades out, then the cover
+  // and the song glide to their new place as what comes fades in.
+  const hidden = preferences.nowPlayingPanelHidden;
+  const stage = useRef<HTMLDivElement>(null);
+  const [folding, setFolding] = useState(false);
+  const before = useRef<Map<HTMLElement, DOMRect> | null>(null);
+  const fold = (hide: boolean, next?: "queue" | "lyrics") => {
+    const commit = () => {
+      if (next) setPanel(next);
+      update({ nowPlayingPanelHidden: hide });
+    };
+    if (!motionAllowed() || !stage.current) return commit();
+    if (folding) return;
+    setFolding(true);
+    window.setTimeout(() => {
+      const parts = stage.current ? [...stage.current.querySelectorAll<HTMLElement>(":scope > .now-art, :scope > .now-main")] : [];
+      before.current = new Map(parts.map((part) => [part, part.getBoundingClientRect()]));
+      setFolding(false);
+      commit();
+    }, FOLD_OUT);
+  };
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = null;
+    if (!was) return;
+    for (const [part, from] of was) {
+      const to = part.getBoundingClientRect();
+      if (!to.width) continue;
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+      // The cover grows or shrinks with its column; the song's lines only move.
+      const scale = part.classList.contains("now-art") ? from.width / to.width : 1;
+      part.animate([{ translate: `${dx}px ${dy}px`, scale: String(scale) }, { translate: "0 0", scale: "1" }], { duration: FOLD_GLIDE, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    }
+  }, [hidden]);
   // Lyrics changed from here (D-321): Find lyrics, Replace… or remove, over the lyrics shown.
   const [changingLyrics, setChangingLyrics] = useState(false);
   useEffect(() => setChangingLyrics(false), [track?.id]);
-  const shownLyrics = useQuery({ queryKey: ["lyrics", track?.id], queryFn: () => api.trackLyrics(track!.id), enabled: !!track && panel === "lyrics" });
+  const shownLyrics = useQuery({ queryKey: ["lyrics", track?.id], queryFn: () => api.trackLyrics(track!.id), enabled: !!track && panel === "lyrics" && !hidden });
   // A crossfade under way (D-273): the ending song's cover, colors and name dissolve into this one's.
   const mixing = idle ? null : music.mixing;
   const fromCover = mixing?.from.coverKey && preferences.nowPlayingCover ? artworkUrl(mixing.from.coverKey, "cover") : null;
   return (
     <div className="page now-page">
-      {cover && <div className="now-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}
-      {mixing && fromCover && <div key={mixing.key} className="now-backdrop mix-backdrop" style={{ backgroundImage: `url("${fromCover}")`, ...mixStyle(mixing) }} aria-hidden />}
+      <BehindTheBar>
+        {cover && <div className="now-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}
+        {mixing && fromCover && <div key={mixing.key} className="now-backdrop mix-backdrop" style={{ backgroundImage: `url("${fromCover}")`, ...mixStyle(mixing) }} aria-hidden />}
+      </BehindTheBar>
       <BackButton className="now-back" />
-      <div className={`now-stage${idle ? " idle" : ""}`}>
+      <div ref={stage} className={`now-stage${idle ? " idle" : ""}${hidden ? " panel-hidden" : ""}${folding ? " folding" : ""}`}>
         <div className={`now-art${music.paused || idle ? "" : " playing"}`}>
           {track ? (
             <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} size="cover" />
@@ -160,6 +200,23 @@ export function NowPlayingPage() {
             </button>
           </div>
         </div>
+        {hidden ? (
+          <aside className="now-rail" aria-label="Queue and lyrics">
+            <button type="button" className="icon-btn now-panel-toggle" aria-label="Show the queue and lyrics" title="Show the queue and lyrics" onClick={() => fold(false)}>
+              <PanelRightOpen size={17} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Stop and clear" title="Stop and clear the queue" disabled={music.queue.length === 0} onClick={music.stop}>
+              <Square size={15} />
+            </button>
+            <span className="now-rail-line" aria-hidden />
+            <button type="button" className="icon-btn" aria-label="Queue" title={`Queue (${music.queue.length === 1 ? "1 track" : `${music.queue.length} tracks`})`} onClick={() => fold(false, "queue")}>
+              <ListMusic size={17} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Lyrics" title="Lyrics" onClick={() => fold(false, "lyrics")}>
+              <MicVocal size={17} />
+            </button>
+          </aside>
+        ) : (
         <section className="panel now-page-queue" aria-label={panel === "queue" ? "Queue" : "Lyrics"}>
           <div className="now-queue-head">
             <div className="now-panel-tabs" role="tablist" aria-label="Beside the player">
@@ -169,6 +226,13 @@ export function NowPlayingPage() {
                 </button>
               ))}
             </div>
+            <button type="button" className="icon-btn now-panel-toggle" aria-label="Hide the queue and lyrics" title="Hide the queue and lyrics" onClick={() => fold(true)}>
+              <PanelRightClose size={17} />
+            </button>
+          </div>
+          {/* Under the tabs, so nothing in the head runs past the panel's edge. */}
+          {(panel === "queue" || (track && shownLyrics.data)) && (
+          <div className="now-queue-sub">
             {panel === "lyrics" && track && shownLyrics.data && (
               <button type="button" className="btn btn-sm btn-ghost" aria-expanded={changingLyrics} title="Find other lyrics, use a .lrc, or remove these" onClick={() => setChangingLyrics(!changingLyrics)}>
                 {changingLyrics ? <Check size={13} /> : <Replace size={13} />} {changingLyrics ? "Done" : "Change lyrics"}
@@ -183,6 +247,7 @@ export function NowPlayingPage() {
               </>
             )}
           </div>
+          )}
           {panel === "lyrics" && track && shownLyrics.data && changingLyrics && (
             <div className="now-lyrics-change">
               <LyricsEditor key={track.id} tracks={[{ id: track.id, number: track.number, title: track.title }]} findFirst />
@@ -224,7 +289,22 @@ export function NowPlayingPage() {
             ))}
           </ol>
         </section>
+        )}
       </div>
     </div>
   );
+}
+
+/** Folding Queue and Lyrics (D-342): how long what goes takes to fade, and the player to glide. */
+const FOLD_OUT = 160;
+const FOLD_GLIDE = 380;
+
+/**
+ * The song's blurred cover behind the whole window (D-348), the title bar included, as Digitify's
+ * background is: drawn in the window's own layer, over its background, under the bar and the page.
+ */
+function BehindTheBar({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<Element | null>(null);
+  useLayoutEffect(() => setHost(document.querySelector(".app")), []);
+  return host ? createPortal(children, host) : null;
 }

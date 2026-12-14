@@ -451,6 +451,10 @@ export function SoundSettings() {
           ))}
         </select>
       </Setting>
+      {/* The queue as it was left, back when Digitify opens again (D-345). */}
+      <Setting title="Remember the queue" text="Close Digitify and open it again: your queue and the song you were on are where you left them, at the same second, paused until you press Play. Off, the music starts empty each time.">
+        <Switch checked={preferences.resumeMusic} label="Remember the queue" onChange={(resumeMusic) => update({ resumeMusic })} />
+      </Setting>
     </section>
     <section className="panel" id="now-playing">
       <h2>Now playing</h2>

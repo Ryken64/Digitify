@@ -105,6 +105,65 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-350 · Arcade's boxes, clean and close together
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for nothing under the games and less room between them, as a launcher's library, where it's from and the hours shown with the name, under a line)
+- **Decision:** Arcade's boxes (and the games Search finds) have **nothing under them**, and are **16 px apart** each way (were 26 down, 20 across). Pointed at, or reached with the keyboard, the label over the box shows the game's **name**, a fine line, then **where it's from and the time played**, smaller and quieter. Home's game rows are as they were.
+- **Why:** a grid of covers reads cleaner and holds more, as launchers show them; the rest is a point away.
+
+### D-349 · Lyrics' finder with room for the names
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked that Change lyrics' buttons leave the names room, and that names too long scroll sideways)
+- **Decision:** where it's narrow (Now playing's panel), each song in Change lyrics, and each of LRCLIB's finds, has its name on a line of its own with its buttons (and tags) under it, at the right; a name still too long slides sideways and back, as names do elsewhere. In Edit details, wide enough, rows stay on one line.
+- **Why:** three buttons beside the name left it a few letters.
+
+### D-348 · A thinner ring, and the song's cover and Arcade's strip behind the bar
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for a finer ring on the bar's Play while music plays; for Now playing's cover behind it to reach behind the top bar, as Arcade's hidden list should)
+- **Decision:**
+  - The bar's Play, while music plays, has a 1.5 px ring that breathes (was a thick glow).
+  - **Now playing's backdrop** ("Song's cover behind it") is drawn from the window's top, behind the title bar, as the wallpaper is; it goes with the page.
+  - **Arcade's hidden list:** its strip of buttons continues up behind the bar, as the open list does.
+  - **The bar's Undock tab** has the capsule's own colour, and is as wide as the capsule's end is round, so its curve is the capsule's and its edges meet the border all the way round (it looked cut off).
+- **Why:** the bar is see-through: anything that stopped at its edge looked cut.
+
+### D-347 · Fit or Fill for a cover
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for Fit and Fill when adjusting any Library item's cover, as for the background; chose the cover itself blurred around it)
+- **Decision:** **Adjust** on an item's cover (Edit details › Appearance) has **Fill** (as before: drag and zoom within the box) and **Fit**: the whole picture in the box, the rest filled by the same picture blurred and darkened. Saved with the framing (D-184) only when Fit is chosen; Reset goes back to Fill. Shown wherever the cover is: grids, carousels, collections' covers, the item's page, games' boxes.
+- **Why:** a square album cover in a tall box, or a wide picture in a square one, lost its edges.
+
+### D-346 · The floating player opens smoothly
+- **Date:** 2026-12-14 · **Approved by:** project owner (reported a flicker when opening its controls near the screen's foot)
+- **Decision:** the floating player's window always has room for its controls above and below its capsule; only the part under the capsule (and, open, its controls) takes the pointer: the rest lets clicks through to what's under it, as before. Opening or closing the controls changes that part, never the window's place or size, so nothing is drawn twice. Its saved place is the capsule's.
+- **Why:** moving the window up while the page redrew showed the old picture for a frame.
+
+### D-345 · Remember the queue
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked that closing and opening Digitify keep the queue and the song where it was, on by default; chose paused there)
+- **Decision:** **Settings › Sound › Playback › Remember the queue** (on): the songs queued, the one playing, its second, shuffle and repeat are kept, in the settings folder, for this library. When Digitify opens they're back, paused at that second; Play goes on. Stop forgets them, as does switching the setting off.
+- **Why:** quitting shouldn't lose what you were listening to.
+
+### D-344 · The profile's frame in the bar, and Edit profile in parts
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked that the bar's profile picture keep its frame, and for one menu for a picture's choices; chose the parts proposed)
+- **Decision:**
+  - The bar's profile button is the picture in its frame and ring (D-150), not a round button; pointed at or open, its glow takes the frame's shape too.
+  - **Edit profile** is in three parts: **About you** (name, line), **Profile picture** (the picture, Change picture ▾, then Shape and Ring) and **Banner** (the banner, Change banner ▾). Each Change menu holds Adjust…, Choose a file…, Use a cover…, From Pictures… and Remove.
+- **Why:** the buttons of the picture and the banner were together, and which went with which wasn't clear.
+
+### D-343 · The bar's player always there
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for the controls even with only the menu's music, greyed as Now playing's "Pick something to play", but Play and Undock)
+- **Decision:** the title bar always has the music player. With no music of yours playing, it shows the menu's music (or "No music playing"), its own controls greyed; **Play** plays your music library shuffled (or opens Now playing when it's empty), **Next** skips the menu's song, the volume is the menu's, and Undock / Dock are there. It replaces the small menu-music button.
+- **Why:** the controls were where you looked for them only once something played.
+
+### D-342 · Now playing's Queue and Lyrics fold away
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for it as Arcade's list of games hides; then for the player centered while it's hidden, as wide as before, a short strip with Stop and clear under Show, Show where Hide was, and a smooth fold)
+- **Decision:**
+  - A button at the end of Queue / Lyrics' tabs hides the panel. The tracks' count and Stop and clear (or Change lyrics) sit in a row under the tabs, so nothing runs past the panel's edge.
+  - Hidden, the cover and the song are **centered** in the page, as wide as with the panel there. A **short strip** in the panel's top right corner has **Show exactly where Hide was** (the pointer needn't move), Stop and clear under it, then Queue and Lyrics, each opening the panel on it. Remembered.
+  - **Folding glides:** what goes fades out, then the cover and the song glide to their new place as what comes fades in (none of it with animations off).
+- **Why:** the cover and the song have the room when the list isn't wanted.
+
+### D-341 · Epic Games and GOG logos whole
+- **Date:** 2026-12-14 · **Approved by:** project owner (asked for "GAMES" in Epic's, and GOG's whole)
+- **Decision:** Epic Games' badge logo is the whole mark again, "GAMES" too; GOG's is "GOG.COM" in its frame. At a badge's size their small letters are widened a little so they stay legible (replaces D-339's logos).
+- **Why:** "EPIC" alone isn't the store's name.
+
 ### D-340 · The floating player's size
 - **Date:** 2026-12-13 · **Approved by:** project owner (asked for a setting to make the floating player bigger, its usual size as it is)
 - **Decision:** **Settings › Sound › Floating player's size:** Normal (as it was, the default), Large (120 %) and Larger (140 %). All of it grows: its window (284 × 72, open 284 × 134, at Normal) and what's in it (the page zoomed alike, so it stays sharp). An open player takes a new size at once, its controls as they were, its bottom right corner where it was.

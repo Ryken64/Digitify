@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -23,15 +23,18 @@ use crate::error::{AppError, AppResult};
 
 /// The floating player's window.
 pub const FLOATING: &str = "music";
-/// Its size, logical pixels: the capsule and the room for its shadow. Closed (D-333) it shows the
+/// The capsule's size, logical pixels, with the room for its shadow. Closed (D-333) it shows the
 /// cover and the song; open, its controls and the song's bar below them too.
 const WIDTH: f64 = 284.0;
 const HEIGHT: f64 = 72.0;
 const OPEN_HEIGHT: f64 = 134.0;
-/// Opened upward, for want of room below: closing moves it back down.
-static GREW_UP: AtomicBool = AtomicBool::new(false);
 /// Its size in Settings (D-340), in percent of the sizes above: 100 as it came, up to 140.
 static SIZE: AtomicU32 = AtomicU32::new(100);
+/// Its controls: hidden, shown below the song, or shown above it (no room below on the screen).
+const CLOSED: u8 = 0;
+const OPEN_DOWN: u8 = 1;
+const OPEN_UP: u8 = 2;
+static CONTROLS: AtomicU8 = AtomicU8::new(CLOSED);
 
 fn zoom() -> f64 {
     SIZE.load(Ordering::Relaxed) as f64 / 100.0
@@ -41,6 +44,48 @@ fn width() -> f64 {
 }
 fn height_of(open: bool) -> f64 {
     (if open { OPEN_HEIGHT } else { HEIGHT } * zoom()).round()
+}
+/// How much the capsule grows to show its controls.
+fn grow() -> f64 {
+    height_of(true) - height_of(false)
+}
+/// The window (D-346): the closed capsule with room above and below it to grow into, so showing the
+/// controls never moves or resizes the window (which made the capsule jump for a moment when it
+/// grew upward). Only the capsule's part takes the pointer; the room around it lets clicks through.
+fn window_height() -> f64 {
+    height_of(false) + 2.0 * grow()
+}
+
+/// Lets the pointer reach the window only where the capsule is (D-346), its controls as they are:
+/// clicks elsewhere go to what's under it.
+fn clip(window: &tauri::WebviewWindow) {
+    let (top, height) = match CONTROLS.load(Ordering::Relaxed) {
+        OPEN_DOWN => (grow(), height_of(true)),
+        OPEN_UP => (0.0, height_of(true)),
+        _ => (grow(), height_of(false)),
+    };
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+        let Ok(hwnd) = window.hwnd() else { return };
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let px = |v: f64| (v * scale).round() as i32;
+        // The window keeps the region it's given.
+        unsafe {
+            let region = CreateRectRgn(0, px(top), px(width()), px(top + height));
+            SetWindowRgn(hwnd.0 as _, region, 1);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let shown = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            use gtk::prelude::*;
+            let Some(gdk_window) = shown.gtk_window().ok().and_then(|w| w.window()) else { return };
+            let area = gtk::cairo::RectangleInt::new(0, top as i32, width() as i32, height as i32);
+            gdk_window.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&area), 0, 0);
+        });
+    }
 }
 
 /// Opens the floating player (at `x`, `y` if that's on a screen, else at the bottom right of the
@@ -59,11 +104,12 @@ pub async fn music_float(app: AppHandle, open: bool, x: Option<f64>, y: Option<f
         return Ok(false);
     }
     let (x, y) = place(&app, x, y);
-    GREW_UP.store(false, Ordering::Relaxed);
+    CONTROLS.store(CLOSED, Ordering::Relaxed);
     let window = WebviewWindowBuilder::new(&app, FLOATING, WebviewUrl::App("index.html".into()))
         .title("Digitify music")
-        .inner_size(width(), height_of(false))
-        .position(x, y)
+        .inner_size(width(), window_height())
+        // `x`, `y` are the capsule's; the room above it goes above.
+        .position(x, y - grow())
         .resizable(false)
         .maximizable(false)
         .minimizable(false)
@@ -79,47 +125,40 @@ pub async fn music_float(app: AppHandle, open: bool, x: Option<f64>, y: Option<f
         .build()
         .map_err(|e| AppError::msg(format!("The floating player couldn't open: {e}")))?;
     let _ = window.set_always_on_top(true);
+    clip(&window);
     Ok(true)
 }
 
-/// The floating player's controls shown or hidden (D-333): its window grows down to show them, or
-/// up when the screen ends below it, and shrinks back to where it was. Gives whether it grew up (its
-/// capsule then grows from its foot, D-335); already that size, it stays as it is.
+/// The floating player's controls shown or hidden (D-333): the capsule grows down to show them, or
+/// up when the screen ends below it (D-335). The window has the room already (D-346): only the part
+/// that takes the pointer changes. Gives whether they open upward (the capsule then grows from its foot).
 #[tauri::command]
 pub fn music_float_controls(app: AppHandle, open: bool) -> AppResult<bool> {
     let Some(window) = app.get_webview_window(FLOATING) else {
         return Ok(false);
     };
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let now = window.inner_size().map(|s| s.height as f64 / scale).unwrap_or(HEIGHT);
-    if (now - height_of(open)).abs() < 2.0 {
-        return Ok(GREW_UP.load(Ordering::Relaxed));
-    }
-    let at = window.outer_position().map_err(|e| AppError::msg(e.to_string()))?;
-    let grow = ((height_of(true) - height_of(false)) * scale).round() as i32;
-    let size = tauri::LogicalSize::new(width(), height_of(open));
-    if open {
-        // Room below it on its screen, or it grows upward.
-        let bottom = window.current_monitor().ok().flatten().map(|m| m.work_area().position.y + m.work_area().size.height as i32);
-        let up = bottom.is_some_and(|bottom| at.y + (height_of(true) * scale).round() as i32 > bottom);
-        GREW_UP.store(up, Ordering::Relaxed);
-        if up {
-            let _ = window.set_position(tauri::PhysicalPosition::new(at.x, at.y - grow));
+    let state = if open {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let at = window.outer_position().map_err(|e| AppError::msg(e.to_string()))?;
+        // Room below the capsule on its screen, or they open upward.
+        let capsule_top = at.y as f64 / scale + grow();
+        let bottom = window.current_monitor().ok().flatten().map(|m| (m.work_area().position.y as f64 + m.work_area().size.height as f64) / scale);
+        if bottom.is_some_and(|bottom| capsule_top + height_of(true) > bottom) {
+            OPEN_UP
+        } else {
+            OPEN_DOWN
         }
-        window.set_size(size).map_err(|e| AppError::msg(e.to_string()))?;
-        Ok(up)
     } else {
-        window.set_size(size).map_err(|e| AppError::msg(e.to_string()))?;
-        if GREW_UP.swap(false, Ordering::Relaxed) {
-            let _ = window.set_position(tauri::PhysicalPosition::new(at.x, at.y + grow));
-        }
-        Ok(false)
-    }
+        CLOSED
+    };
+    CONTROLS.store(state, Ordering::Relaxed);
+    clip(&window);
+    Ok(state == OPEN_UP)
 }
 
 /// The floating player's size from Settings (D-340), in percent (100 to 140): kept for when it opens,
-/// and an open one takes it at once, its controls open or closed as they were, keeping its bottom
-/// right corner where it was (so it stays clear of the screen's edges).
+/// and an open one takes it at once, its controls open or closed as they were, keeping its capsule's
+/// bottom right corner where it was (so it stays clear of the screen's edges).
 #[tauri::command]
 pub fn music_float_size(app: AppHandle, percent: u32) -> AppResult<()> {
     let percent = percent.clamp(100, 140);
@@ -130,15 +169,23 @@ pub fn music_float_size(app: AppHandle, percent: u32) -> AppResult<()> {
     let Some(window) = app.get_webview_window(FLOATING) else {
         return Ok(());
     };
-    let (Ok(at), Ok(was)) = (window.outer_position(), window.inner_size()) else {
+    let Ok(at) = window.outer_position() else {
         return Ok(());
     };
     let scale = window.scale_factor().unwrap_or(1.0);
-    // Its controls were open if it was taller than it is closed at the size before.
-    let open = was.height as f64 / scale > (HEIGHT * before as f64 / 100.0).round() + 2.0;
-    let (w, h) = ((width() * scale).round() as i32, (height_of(open) * scale).round() as i32);
-    window.set_size(tauri::LogicalSize::new(width(), height_of(open))).map_err(|e| AppError::msg(e.to_string()))?;
-    let _ = window.set_position(tauri::PhysicalPosition::new(at.x + was.width as i32 - w, at.y + was.height as i32 - h));
+    // The closed capsule's bottom right corner in the window, at the size before and now: the room
+    // above it and itself come to the open capsule's height.
+    let corner = |percent: u32| {
+        let z = percent as f64 / 100.0;
+        ((WIDTH * z).round(), (OPEN_HEIGHT * z).round())
+    };
+    let (was_right, was_bottom) = corner(before);
+    let (right, bottom) = corner(percent);
+    window.set_size(tauri::LogicalSize::new(width(), window_height())).map_err(|e| AppError::msg(e.to_string()))?;
+    let x = at.x + ((was_right - right) * scale).round() as i32;
+    let y = at.y + ((was_bottom - bottom) * scale).round() as i32;
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    clip(&window);
     Ok(())
 }
 

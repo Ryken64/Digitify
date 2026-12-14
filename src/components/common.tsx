@@ -205,9 +205,24 @@ export function coverViewOf(item: { coverKey: string | null; coverView?: CoverVi
   return view && item.coverKey && view.key === item.coverKey ? view : null;
 }
 
-/** The picture's style for a framing: its middle where chosen, zoomed around it. */
-export function framedStyle(view: { zoom: number; x: number; y: number }): CSSProperties {
-  return { width: "100%", height: "100%", objectFit: "cover", objectPosition: `${view.x}% ${view.y}%`, transform: view.zoom !== 1 ? `scale(${view.zoom})` : undefined, transformOrigin: `${view.x}% ${view.y}%` };
+/**
+ * The picture's style for a framing: its middle where chosen, zoomed around it; with Fit (D-347), the
+ * whole picture in its box, moved within the room around it.
+ */
+export function framedStyle(view: { zoom: number; x: number; y: number; fit?: string }): CSSProperties {
+  return {
+    width: "100%",
+    height: "100%",
+    objectFit: view.fit === "fit" ? "contain" : "cover",
+    objectPosition: `${view.x}% ${view.y}%`,
+    transform: view.zoom !== 1 ? `scale(${view.zoom})` : undefined,
+    transformOrigin: `${view.x}% ${view.y}%`,
+  };
+}
+
+/** Behind a cover shown whole (Fit, D-347): the same picture, blurred, filling the rest of its box. */
+export function FitBack({ src, view }: { src: string | undefined; view: { fit?: string } | null | undefined }) {
+  return view?.fit === "fit" && src ? <img className="cover-fit-back" src={src} alt="" aria-hidden draggable={false} /> : null;
 }
 
 export function Cover({ item, size = "thumb", iconOnly = false }: { item: CoverSource; size?: "thumb" | "cover"; iconOnly?: boolean }) {
@@ -237,6 +252,7 @@ export function Cover({ item, size = "thumb", iconOnly = false }: { item: CoverS
   if (view && !animated) {
     return (
       <span className="cover-img cover-view">
+        <FitBack src={sharp.src} view={view} />
         <img ref={sharp.ref} src={sharp.src} alt="" loading="lazy" decoding="async" draggable={false} style={framedStyle(view)} onError={() => setFailed(true)} />
       </span>
     );

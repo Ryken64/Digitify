@@ -619,7 +619,7 @@ async fn session(app: &AppHandle, state: &MusicState, volume: f64, muted: bool) 
 
 /// Plays these tracks as the queue, starting with the one at `start`.
 #[tauri::command]
-pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, start: usize, volume: f64, muted: Option<bool>) -> AppResult<Vec<QueueEntry>> {
+pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Vec<i64>, start: usize, volume: f64, muted: Option<bool>, paused: Option<bool>) -> AppResult<Vec<QueueEntry>> {
     let library = app.state::<AppState>().library()?;
     let wanted = tracks.get(start).copied();
     let entries = blocking(move || resolve(&library, &tracks)).await?;
@@ -636,8 +636,49 @@ pub async fn music_play(app: AppHandle, state: State<'_, MusicState>, tracks: Ve
         player::send(&commands, json!({ "command": ["loadfile", entry.path, mode] }));
     }
     player::send(&commands, json!({ "command": ["playlist-play-index", index] }));
-    player::send(&commands, json!({ "command": ["set_property", "pause", false] }));
+    // A queue brought back as it was left (D-345) waits, paused, for Play.
+    if paused != Some(true) {
+        player::send(&commands, json!({ "command": ["set_property", "pause", false] }));
+    }
     Ok(entries)
+}
+
+/// Where the queue is kept for the next time Digitify opens (D-345), beside the configuration.
+fn resume_file(app: &AppHandle) -> AppResult<PathBuf> {
+    Ok(crate::config::config_dir(app)?.join("music-queue.json"))
+}
+
+/// Keeps the queue as it is (its songs in play order, the one playing, how far into it, shuffle and
+/// repeat), for the next time Digitify opens (D-345); nothing forgets it. Kept with the library it's
+/// from, so another library doesn't take its songs.
+#[tauri::command]
+pub fn music_resume_save(app: AppHandle, queue: Option<Value>) -> AppResult<()> {
+    let file = resume_file(&app)?;
+    let Some(mut queue) = queue else {
+        let _ = std::fs::remove_file(&file);
+        return Ok(());
+    };
+    queue["library"] = json!(app.state::<AppState>().config.get().library_path);
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let temporary = file.with_extension("json.tmp");
+    std::fs::write(&temporary, serde_json::to_vec(&queue).map_err(|e| AppError::msg(e.to_string()))?)?;
+    std::fs::rename(&temporary, &file)?;
+    Ok(())
+}
+
+/// The queue kept when Digitify last closed (D-345), if it's from the library open now.
+#[tauri::command]
+pub fn music_resume_load(app: AppHandle) -> AppResult<Option<Value>> {
+    let Ok(bytes) = std::fs::read(resume_file(&app)?) else {
+        return Ok(None);
+    };
+    let Ok(queue) = serde_json::from_slice::<Value>(&bytes) else {
+        return Ok(None);
+    };
+    let library = json!(app.state::<AppState>().config.get().library_path);
+    Ok((queue.get("library") == Some(&library) && !library.is_null()).then_some(queue))
 }
 
 /// Adds tracks to the queue: after the current track (`next`) or at the end.

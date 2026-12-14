@@ -2,7 +2,6 @@ import { settling, useArrival } from "../../lib/arrival";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlockRows } from "../../lib/gridBlock";
-import { Marquee } from "../../components/Marquee";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -756,15 +755,16 @@ function ViewStrip({ filters, current, onChoose, games }: { filters: ArcadeFilte
 
 /** How far over (or under) its box a game's name sits, the box's lift on hover included. */
 const NAME_GAP = 12;
-/** About how tall the name is, to know if it fits over the box. */
-const NAME_ROOM = 34;
+/** About how tall the label is (the name, a line, where it's from), to know if it fits over the box. */
+const NAME_ROOM = 58;
 
 /**
  * A game's name over its box while it's pointed at or reached with the keyboard (D-339), as launchers
- * show it; under the box only its store or console and the time played. It's drawn over everything,
- * so the row above or the page's edge never cuts it, and under the box where there's no room over it.
+ * show it; under a line, its store or console and the time played (D-350): nothing under the box.
+ * It's drawn over everything, so the row above or the page's edge never cuts it, and under the box
+ * where there's no room over it.
  */
-function NameOverBox({ name, box }: { name: string; box: HTMLElement }) {
+function NameOverBox({ name, detail, box }: { name: string; detail: string; box: HTMLElement }) {
   const [place, setPlace] = useState<{ left: number; top: number; under: boolean } | null>(null);
   useLayoutEffect(() => {
     const rect = box.getBoundingClientRect();
@@ -775,7 +775,9 @@ function NameOverBox({ name, box }: { name: string; box: HTMLElement }) {
   if (!place) return null;
   return createPortal(
     <div className={`game-name-over${place.under ? " under" : ""}`} role="tooltip" style={{ left: place.left, top: place.top }}>
-      {name}
+      <strong>{name}</strong>
+      <span className="game-name-line" aria-hidden />
+      <span className="game-name-detail">{detail}</span>
     </div>,
     document.body,
   );
@@ -809,13 +811,13 @@ export function GameTile({ game, index, running, selecting, checked, onOpen, onP
         onFocus={(event) => event.target.matches(":focus-visible") && setNamed(true)}
         onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setNamed(false)}
       >
-        {named && frame.current && <NameOverBox name={game.title} box={frame.current} />}
+        {named && frame.current && <NameOverBox name={game.title} detail={game.playSeconds > 0 ? `${consoleOf(game)} · ${playTime(game.playSeconds)}` : consoleOf(game)} box={frame.current} />}
         <button
           type="button"
           className="arcade-tile-art"
           style={{ aspectRatio: gameAspect(game) }}
           onClick={onOpen}
-          aria-label={`${game.title}, ${consoleOf(game)}`}
+          aria-label={game.playSeconds > 0 ? `${game.title}, ${consoleOf(game)}, ${playTime(game.playSeconds)}` : `${game.title}, ${consoleOf(game)}`}
           aria-pressed={selecting ? checked : undefined}
           data-blip
         >
@@ -827,12 +829,6 @@ export function GameTile({ game, index, running, selecting, checked, onOpen, onP
         </button>
         {/* Play along the bottom, the quick menu at the top left (D-185). */}
         {!selecting && <GameQuick game={game} running={running} onPlay={onPlay} games={allGames} onDetails={onOpen} />}
-      </div>
-      {/* Its name shows over the box (D-339); under it, where it's from and the time played. */}
-      <div className="arcade-tile-text">
-        <span className="arcade-tile-sub">
-          <Marquee hover text={game.playSeconds > 0 ? `${consoleOf(game)} · ${playTime(game.playSeconds)}` : consoleOf(game)} />
-        </span>
       </div>
     </div>
   );

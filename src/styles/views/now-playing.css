@@ -10,11 +10,18 @@
   /* The cover's blurred backdrop reaches past the sides; it mustn't make the page scroll sideways. */
   overflow-x: hidden;
 }
+/* The song's cover behind the whole window, the title bar too (D-348): in the window's own layer, as
+   Digitify's background is, over it and under everything else. */
+.app:has(> .now-backdrop) {
+  position: relative;
+  isolation: isolate;
+}
 .now-backdrop {
   position: absolute;
   inset: -40px -40px auto;
-  height: 620px;
+  height: 700px;
   z-index: -1;
+  pointer-events: none;
   background-size: cover;
   background-position: center;
   filter: blur(80px) saturate(1.5);
@@ -593,4 +600,89 @@ a.mini-player-open {
 /* Lyrics changed from Now playing (D-321): the song's row, LRCLIB's finds open, over its lyrics. */
 .now-lyrics-change {
   margin-bottom: 12px;
+}
+
+/* Queue and Lyrics folded (D-342), as Arcade's list of games is: a short strip in the panel's top
+   right corner, its Show exactly where Hide was (the pointer needn't move), Stop and clear under it,
+   then Queue and Lyrics, each opening the panel at it. The cover and the song keep their columns, the
+   panel's left empty, and move over by half of it and its gap: centered, as wide as before. Folding
+   fades what goes (.folding), then the player glides (the page) and what comes fades in. */
+.now-stage {
+  position: relative;
+  --fold-shift: 220px; /* (the panel's 400 px + the 40 px gap) / 2 */
+}
+.now-stage.panel-hidden > :is(.now-art, .now-main) {
+  margin-left: var(--fold-shift);
+  margin-right: calc(-1 * var(--fold-shift));
+}
+/* Hide's middle is the panel's padding (18) and its border (1) plus half the button in from the
+   corner; Show's, the strip's offset (11), border (1) and padding (7) plus the same half. */
+.now-rail {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--raise);
+  animation: now-panel-in 260ms var(--ease) both;
+}
+.now-rail-line {
+  width: 22px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+.now-page-queue {
+  animation: now-panel-in 260ms var(--ease) both;
+}
+.now-stage.folding :is(.now-rail, .now-page-queue) {
+  animation: now-panel-out 160ms var(--ease) both;
+  pointer-events: none;
+}
+.now-queue-head .now-panel-toggle {
+  flex: none;
+}
+/* Under the tabs: the count and Stop and clear, or Change lyrics. */
+.now-queue-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: -2px 0 10px;
+}
+.now-queue-sub > .btn {
+  flex: none;
+}
+@keyframes now-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes now-panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+:root[data-motion="off"] :is(.now-rail, .now-page-queue) {
+  animation: none;
+}
+/* A narrow window has the panel under the player: folded, the player keeps its row, the strip at
+   its right. */
+@media (max-width: 1250px) {
+  .now-stage.panel-hidden {
+    grid-template-rows: auto;
+    align-content: center;
+    padding-right: 72px;
+  }
+  .now-stage.panel-hidden > :is(.now-art, .now-main) {
+    margin: 0;
+  }
 }

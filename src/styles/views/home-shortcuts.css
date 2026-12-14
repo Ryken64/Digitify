@@ -821,3 +821,24 @@
 .music-page .toolbar.arcade-toolbar {
   margin-top: 0;
 }
+/* A cover shown whole (Fit, D-347): its own picture blurred behind it, filling the rest of its box. */
+.cover-fit-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(14px) saturate(1.15) brightness(0.62);
+  transform: scale(1.2);
+  pointer-events: none;
+}
+/* Placed where it isn't placed already (no weight, so a box's own position wins). */
+:where(.cover-view) {
+  position: relative;
+}
+:is(.cover-view, .tile-cover) > .cover-fit-back + img {
+  position: relative;
+}
+:root[data-perf="light"] .cover-fit-back {
+  filter: brightness(0.45);
+}

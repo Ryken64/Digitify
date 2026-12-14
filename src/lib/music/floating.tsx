@@ -166,8 +166,10 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
     const asked = listen<FloatingAction>("floating-music-do", ({ payload }) => {
       const music = latest.current.music;
       switch (payload.action) {
+        // With nothing playing, Play plays the library shuffled (D-343).
         case "toggle":
           if (music.active) music.toggle();
+          else void music.playLibrary();
           break;
         case "next":
           if (music.active) music.next();

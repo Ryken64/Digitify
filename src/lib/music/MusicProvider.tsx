@@ -55,6 +55,11 @@ interface MusicContext extends Playback {
   play: (tracks: number[], start?: number) => Promise<void>;
   /** These tracks from a random one, the queue shuffled (D-263): Play on an empty Now playing. */
   playShuffled: (tracks: number[]) => Promise<void>;
+  /**
+   * Every song in the library from a random one, shuffled (D-343): Play with nothing playing, in the
+   * title bar's player and the floating one. False when the library has no music.
+   */
+  playLibrary: () => Promise<boolean>;
   enqueue: (tracks: number[], next: boolean) => Promise<void>;
   toggle: () => void;
   pause: () => void;
@@ -120,12 +125,25 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(playback);
   latest.current = playback;
+  // A queue brought back as it was left (D-345): the second to go to once its song has loaded.
+  const resumeSeek = useRef<{ index: number; time: number } | null>(null);
+  // mpv's playlist position as it says it, before the page catches up; and the one last loaded.
+  const position = useRef(-1);
+  const loaded = useRef(-1);
 
   useEffect(() => {
     const unlisten = listen<MpvMessage>("music-event", ({ payload }) => {
       if (payload.event === "property-change" && payload.name) {
         const name = payload.name;
+        if (name === "playlist-pos" && typeof payload.data === "number") position.current = payload.data;
         setPlayback((state) => apply(state, name, payload.data));
+      } else if (payload.event === "file-loaded") {
+        loaded.current = position.current;
+        const waiting = resumeSeek.current;
+        if (waiting && position.current === waiting.index) {
+          resumeSeek.current = null;
+          if (waiting.time >= 1) command(["seek", waiting.time, "absolute"]);
+        }
       } else if (payload.event === "closed") {
         setPlayback(IDLE);
       }
@@ -236,6 +254,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       if (gone.length === playlist.length) {
         void api.musicStop().catch(() => {});
         setPlayback(IDLE);
+        void api.musicResumeSave(null).catch(() => {});
         return;
       }
       // From the end, so the indexes still to remove don't shift.
@@ -294,6 +313,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       setError(errorText(reason));
     }
   }, []);
+  const playLibrary = useCallback(async () => {
+    const all = await queryClient.fetchQuery({ queryKey: ["tracks", {}], queryFn: () => api.musicTracks({}) }).catch(() => []);
+    if (all.length === 0) return false;
+    await playShuffled(all.map((t) => t.id));
+    return true;
+  }, [queryClient, playShuffled]);
   const enqueue = useCallback(async (ids: number[], next: boolean) => {
     setError(null);
     try {
@@ -302,6 +327,71 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       setError(errorText(reason));
     }
   }, []);
+
+  // The queue kept for the next time Digitify opens (D-345), unless Settings › Sound says not to:
+  // brought back once, paused at the second it was left; then kept as it changes (what's queued, the
+  // song, shuffle and repeat at once; how far into it every few seconds and when it's paused).
+  // Only Stop and clear forgets it: a queue played to its end, or mpv closing, leaves it as it was.
+  const keep = preferences.resumeMusic;
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!keep) {
+      resumed.current = true;
+      return;
+    }
+    let gone = false;
+    void (async () => {
+      try {
+        const kept = await api.musicResumeLoad();
+        if (gone || !kept?.tracks.length || !latest.current.idle) return;
+        loaded.current = -1;
+        const entries = await api.musicPlay(kept.tracks, kept.index, startVolume.current, startMuted.current, true);
+        if (gone) return;
+        remember(entries);
+        levelIfIdle();
+        const index = Math.max(0, entries.findIndex((entry) => entry.track.id === kept.tracks[kept.index]));
+        // Its song may have loaded already, before the answer came back: then it goes there now.
+        if (loaded.current === index) {
+          if (kept.time >= 1) command(["seek", kept.time, "absolute"]);
+        } else resumeSeek.current = { index, time: kept.time };
+        // Its song may never load (its drive gone): the queue is kept as it is from then on.
+        window.setTimeout(() => (resumeSeek.current = null), 15000);
+        setShuffled(kept.shuffled);
+        if (kept.repeat !== "off") {
+          command(["set_property", "loop-playlist", kept.repeat === "all" ? "inf" : "no"]);
+          command(["set_property", "loop-file", kept.repeat === "one" ? "inf" : "no"]);
+          setPlayback((state) => ({ ...state, repeat: kept.repeat }));
+        }
+      } catch {
+        // Nothing to bring back, or its songs are gone: it starts empty, as before.
+      } finally {
+        if (!gone) resumed.current = true;
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+    // Once, as Digitify opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!keep) void api.musicResumeSave(null).catch(() => {});
+  }, [keep]);
+  const kept = useRef({ key: "", time: -1, paused: true });
+  useEffect(() => {
+    if (!keep || !resumed.current || resumeSeek.current || !active || queue.length === 0 || queue.length !== playback.playlist.length || playback.index < 0) return;
+    const tracks = queue.map((track) => track.id);
+    const key = JSON.stringify([tracks, playback.index, shuffled, playback.repeat]);
+    const time = Math.max(0, Math.floor(playback.time));
+    const last = kept.current;
+    if (key === last.key && Math.abs(time - last.time) < 5 && playback.paused === last.paused) return;
+    kept.current = { key, time, paused: playback.paused };
+    void api.musicResumeSave({ tracks, index: playback.index, time, shuffled, repeat: playback.repeat }).catch(() => {});
+  }, [keep, active, queue, playback.playlist.length, playback.index, playback.time, playback.paused, playback.repeat, shuffled]);
+  const forget = () => {
+    kept.current = { key: "", time: -1, paused: true };
+    void api.musicResumeSave(null).catch(() => {});
+  };
 
   const value = useMemo<MusicContext>(
     () => ({
@@ -314,6 +404,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       error,
       play,
       playShuffled,
+      playLibrary,
       enqueue,
       toggle: () => command(["cycle", "pause"]),
       pause: () => command(["set_property", "pause", true]),
@@ -339,6 +430,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       stop: () => {
         void api.musicStop().catch(() => {});
         setPlayback(IDLE);
+        forget();
       },
       updateTrack: (track) =>
         setTracks((current) => {
@@ -347,7 +439,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
           return next;
         }),
     }),
-    [playback, mixing, queue, current, active, shuffled, error, play, playShuffled, enqueue],
+    [playback, mixing, queue, current, active, shuffled, error, play, playShuffled, playLibrary, enqueue],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

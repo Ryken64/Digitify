@@ -1496,7 +1496,10 @@ export const api = {
   trackPlaylists: (id: number) => invoke<number[]>("track_playlists", { id }),
   playlistRemove: (id: number, track: number) => invoke<void>("playlist_remove", { id, track }),
   playlistSet: (id: number, tracks: number[]) => invoke<void>("playlist_set", { id, tracks }),
-  musicPlay: (tracks: number[], start: number, volume: number, muted: boolean) => invoke<QueueEntry[]>("music_play", { tracks, start, volume, muted }),
+  musicPlay: (tracks: number[], start: number, volume: number, muted: boolean, paused = false) => invoke<QueueEntry[]>("music_play", { tracks, start, volume, muted, paused }),
+  /** The queue kept for the next time Digitify opens (D-345); null forgets it. */
+  musicResumeSave: (queue: ResumedQueue | null) => invoke<void>("music_resume_save", { queue }),
+  musicResumeLoad: () => invoke<ResumedQueue | null>("music_resume_load"),
   musicEnqueue: (tracks: number[], next: boolean, volume: number, muted: boolean) => invoke<QueueEntry[]>("music_enqueue", { tracks, next, volume, muted }),
   musicCommand: (args: unknown[]) => invoke<void>("music_command", { args }),
   musicStop: () => invoke<void>("music_stop"),
@@ -1714,11 +1717,22 @@ export interface ArcadeGame {
  * How a cover is framed in its box (D-184), as a profile picture is: zoomed around a middle, for the
  * cover it was made for (`key`; another cover starts as it comes).
  */
+/** The queue as it was left (D-345): its songs in play order, the one playing and how far into it. */
+export interface ResumedQueue {
+  tracks: number[];
+  index: number;
+  time: number;
+  shuffled: boolean;
+  repeat: "off" | "all" | "one";
+}
+
 export interface CoverView {
   zoom: number;
   x: number;
   y: number;
   key: string;
+  /** The whole cover in its box, the rest its own picture blurred (D-347); else it fills the box. */
+  fit?: "fill" | "fit";
 }
 
 /** The personal profile (D-149): kept on this computer; the pictures come as data URLs. */

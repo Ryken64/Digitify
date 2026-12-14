@@ -1,4 +1,4 @@
-import { useSharpArtwork, coverViewOf, framedStyle } from "../../components/common";
+import { useSharpArtwork, coverViewOf, framedStyle, FitBack } from "../../components/common";
 import { pickPrograms } from "./ProgramPicker";
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Heart } from "lucide-react";
@@ -532,6 +532,7 @@ export function GameCover({ game, size = "thumb", fill = false }: { game: Arcade
     if (view) {
       return (
         <span className="arcade-cover-img cover-view">
+          <FitBack src={src} view={view} />
           <img ref={sharp.ref} src={src} alt="" decoding="async" draggable={false} style={framedStyle(view)} onError={() => setFailed(true)} />
         </span>
       );

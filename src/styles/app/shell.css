@@ -303,17 +303,26 @@ button,
   cursor: pointer;
   transition: box-shadow 300ms var(--ease);
 }
-/* The menu music has no play/pause: the round badge only shows it's on. */
-span.music-play {
+/* With no library music (D-343): the song's buttons greyed out, as an empty Now playing's are; Play
+   plays the library. */
+.mini-player :is(button, input):disabled {
+  opacity: 0.4;
   cursor: default;
 }
-.music-pill.idle .music-play {
-  color: var(--muted);
+.mini-player :is(button, input):disabled + .volume-value {
+  opacity: 0.4;
 }
+/* Playing: a thin ring that breathes (D-348), not the thick glow of a pointed-at card. */
 .music-play.on {
-  box-shadow: var(--glow);
-  animation: breathe 3.6s ease-in-out infinite;
+  box-shadow: 0 0 0 1.5px var(--accent-bright), 0 4px 12px var(--accent-glow);
+  animation: music-breathe 3.6s ease-in-out infinite;
 }
+@keyframes music-breathe {
+  50% {
+    box-shadow: 0 0 0 1.5px var(--accent-bright), 0 6px 18px var(--accent-glow);
+  }
+}
+/* A key being recorded in Settings › Keyboard breathes too. */
 @keyframes breathe {
   50% {
     box-shadow: 0 0 0 3px var(--accent-bright), 0 6px 14px var(--accent-glow);
@@ -694,10 +703,12 @@ span.music-play {
 }
 
 /* Undock (D-328): a thin tab in the capsule's own end, the shape of that end, so it reads as part of
-   the player and not as one more of its buttons (D-332). Set aside on Now playing, it's lit. */
+   the player and not as one more of its buttons (D-332). Set aside on Now playing, it's lit. As wide
+   as the capsule's end is round (its height less its border, halved), so its curve is the capsule's
+   inner curve and its edges meet the border all the way round. */
 .mini-player {
   position: relative;
-  padding-right: 26px;
+  padding-right: 32px;
 }
 .music-undock {
   position: absolute;
@@ -706,12 +717,13 @@ span.music-play {
   bottom: 0;
   display: grid;
   place-items: center;
-  width: 16px;
-  padding: 0 2px 0 0;
+  width: 24px;
+  padding: 0 3px 0 0;
   border: 0;
   border-left: 1px solid var(--line);
-  border-radius: 0 var(--pill) var(--pill) 0;
-  background: var(--gloss);
+  border-radius: 0 calc(var(--pill) - 1px) calc(var(--pill) - 1px) 0;
+  /* The capsule's own colour, so the player reads as one piece to its end. */
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
   transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
@@ -738,9 +750,12 @@ span.music-play {
 :root[data-window="floating"] #root {
   background: transparent;
 }
+/* Its window has room above and below the closed capsule to grow into (D-346), letting clicks through
+   there: the capsule sits in the middle, and growing never moves the window. */
 .floating-player {
+  --floating-room: 62px;
   position: absolute;
-  top: 4px;
+  top: calc(var(--floating-room) + 4px);
   right: 6px;
   left: 6px;
   display: flex;
@@ -765,7 +780,7 @@ span.music-play {
 }
 .floating-player[data-up] {
   top: auto;
-  bottom: 8px;
+  bottom: calc(var(--floating-room) + 8px);
 }
 .floating-controls,
 .floating-time {

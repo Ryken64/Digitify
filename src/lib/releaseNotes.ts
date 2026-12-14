@@ -12,6 +12,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.4",
+    date: "2026-12-14",
+    added: [
+      { icon: "music", title: "Your queue, kept", text: "Close Digitify and open it again: the songs you had queued are back, paused where you left them. Settings › Sound › Remember the queue turns it off." },
+      { icon: "music", title: "The music player always in the bar", text: "Even with only the menu's music: its controls greyed, but Play plays your music, and Undock is there. Now playing's Queue and Lyrics can be folded away, and the song's cover behind it reaches behind the top bar." },
+      { icon: "image", title: "Fit or Fill for a cover", text: "Adjust, in an item's Edit details, can show its whole cover, the rest of the box filled by the cover blurred." },
+      { icon: "gamepad", title: "Arcade, cleaner", text: "Nothing under the games, and closer together. Point at one for its name, and under a line where it's from and the time played." },
+      { icon: "monitor", title: "Your profile, tidier", text: "The bar's picture keeps your frame, and Edit profile is in parts, each picture's choices in one Change menu." },
+    ],
+    fixed: [
+      "The floating player's controls open smoothly near the screen's foot, without a flicker.",
+      "Epic Games' and GOG's logos are whole again.",
+      "Change lyrics, in Now playing, leaves the songs' names room; one too long slides.",
+    ],
+  },
+  {
     version: "0.16.3",
     date: "2026-12-13",
     added: [

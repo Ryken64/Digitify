@@ -287,12 +287,16 @@
 .wallpaper-adjust .picture-adjuster-frame {
   background: var(--bg);
 }
-.wallpaper-adjust-options {
+.wallpaper-adjust-options,
+.cover-adjust-options {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 12px 18px;
+}
+.cover-adjust-options {
+  margin-bottom: 14px;
 }
 
 /* Actual size's 1:1, in the buttons' own size (D-194). */

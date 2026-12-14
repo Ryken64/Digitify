@@ -10,8 +10,6 @@ import { ArrowDownLeft, Cast, Disc3, Gamepad2, House, Joystick, LibraryBig, Sear
 import { enterBigPicture, useBigPicture } from "../lib/bigpicture";
 import { Logo } from "./common";
 import { MiniPlayer } from "./MiniPlayer";
-import { MusicPill } from "./MusicPill";
-import { useMusic } from "../lib/music/MusicProvider";
 import { useFloatingMusic } from "../lib/music/floating";
 import { useDiscs } from "../lib/discs";
 import { usePreferences } from "../lib/preferences";
@@ -136,7 +134,6 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
   // Library opens where it was left (D-075).
   const libraryScope = useLibraryScope();
   const navigate = useNavigate();
-  const music = useMusic();
   const floating = useFloatingMusic();
   const { preferences } = usePreferences();
   const searchKey = keysFor("app.search", preferences.shortcuts)[0];
@@ -304,14 +301,12 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
         <div className="appbar-drag" data-tauri-drag-region ref={spare} />
         {/* Undocked (D-328), the player floats; Dock puts it back here. Now playing open, it's set
             aside and the player is back here until that page is left (D-332). */}
-        {music.active && floating.undocked && !floating.parked ? (
+        {floating.undocked && !floating.parked ? (
           <button type="button" className="round-btn music-dock" aria-label="Dock the music player" title="Dock the floating player back here" onClick={floating.dock}>
             <ArrowDownLeft size={18} strokeWidth={2.4} />
           </button>
-        ) : music.active ? (
-          <MiniPlayer />
         ) : (
-          <MusicPill />
+          <MiniPlayer />
         )}
         {/* Casting to a Chromecast (D-202): back to its remote from anywhere. */}
         {searchEnabled && cast && isCasting(cast) && location.pathname !== "/cast" && (
