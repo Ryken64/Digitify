@@ -418,9 +418,13 @@ button,
   position: relative;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+/* Everything but a scrolling page stays in its place, as before. */
+.app-main > :not(.page) {
+  min-height: 0;
 }
 /* Scroll to top (D-239): rises into the bottom right once a page is scrolled well down. */
 .scroll-top {
@@ -463,7 +467,19 @@ button,
   overflow-y: auto;
   /* The scrollbar's room is always kept, so nothing on the right moves when a page is short (D-145). */
   scrollbar-gutter: stable;
-  padding: 20px 40px 56px;
+  padding: calc(var(--top-room, 0px) + 20px) 40px 56px;
+}
+/* A page scrolls on up behind the top bar (D-356), which is see-through around its capsule (and
+   through it in some looks): it reaches the window's top, with the bar's height as room above what
+   it shows first, so it starts where it did. Its scrollbar and anything scrolled into view stay
+   below the bar. */
+.app-main > .page {
+  --top-room: var(--appbar-h, 78px);
+  margin-top: calc(-1 * var(--top-room));
+  scroll-padding-top: var(--top-room);
+}
+.app-main > .page::-webkit-scrollbar-track {
+  margin-top: var(--top-room);
 }
 
 /* ---------------------------------------------------------------- menus & dialogs */

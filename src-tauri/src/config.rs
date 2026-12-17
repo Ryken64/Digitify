@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 use crate::error::{AppError, AppResult};
 
@@ -57,7 +57,7 @@ impl ConfigStore {
     }
 }
 
-pub fn config_dir(app: &AppHandle) -> AppResult<PathBuf> {
+pub fn config_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> AppResult<PathBuf> {
     match std::env::var_os("DIGITIFY_CONFIG_DIR") {
         Some(dir) => Ok(PathBuf::from(dir)),
         None => Ok(app.path().app_local_data_dir()?),

@@ -140,14 +140,15 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
   ctx.restore();
 }
 
-export async function drawShareCard(profile: Profile, summary: ProfileSummary, extras: ProfileExtras | null = null): Promise<Blob> {
+/** The card; its colour the page's own when it has one (D-354), else the app's accent. */
+export async function drawShareCard(profile: Profile, summary: ProfileSummary, extras: ProfileExtras | null = null, pageAccent?: string): Promise<Blob> {
   const tracks = extras?.topTracks.slice(0, 5) ?? [];
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   const css = getComputedStyle(document.documentElement);
-  const accent = css.getPropertyValue("--accent-bright").trim() || "#1592d0";
+  const accent = pageAccent?.trim() || css.getPropertyValue("--accent-bright").trim() || "#1592d0";
   await Promise.all([document.fonts.load(`900 64px ${FONT}`), document.fonts.load(`700 24px ${FONT}`)]).catch(() => undefined);
   const [banner, avatar, ...covers] = await Promise.all([
     profile.banner ? load(profile.banner) : Promise.resolve(null),
@@ -257,7 +258,10 @@ export async function drawShareCard(profile: Profile, summary: ProfileSummary, e
   ctx.font = `700 28px ${FONT}`;
   ctx.fillStyle = "rgba(235,242,250,0.82)";
   if (profile.motto) ctx.fillText(fit(ctx, profile.motto, W - tx - 90), tx, 396);
+  // The achievements by the name go first (D-354).
+  const badges = profile.badges.map((key) => summary.achievements.find((a) => a.key === key && a.unlockedAt)?.title).filter(Boolean) as string[];
   const facts = [
+    ...badges.map((t) => `★ ${t}`),
     extras && `Level ${extras.level.level}`,
     sinceLabel(summary.since) && `Collecting since ${sinceLabel(summary.since)}`,
     summary.bestStreak > 1 && `Best streak ${summary.bestStreak} days`,
@@ -266,6 +270,8 @@ export async function drawShareCard(profile: Profile, summary: ProfileSummary, e
   let fx = tx;
   for (const fact of facts) {
     const w = ctx.measureText(fact).width + 32;
+    // What doesn't fit on the line is left out.
+    if (fx + w > W - 90) break;
     ctx.fillStyle = "rgba(255,255,255,0.1)";
     roundRect(ctx, fx, 418, w, 40, 20);
     ctx.fill();

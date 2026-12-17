@@ -223,8 +223,22 @@ export function TitleBar({ searchEnabled }: { searchEnabled: boolean }) {
     </label>
   );
 
+  // The bar's height, for the pages that scroll on under it (D-356).
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--appbar-h", `${Math.round(el.getBoundingClientRect().height)}px`));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--appbar-h");
+    };
+  }, []);
+
   return (
-    <header className="appbar" data-tauri-drag-region>
+    <header ref={bar} className="appbar" data-tauri-drag-region>
       <div className="appbar-pill" data-tauri-drag-region ref={pill}>
         <Link to="/" className="brand" aria-label="Home" title="Home">
           <Logo size={34} />

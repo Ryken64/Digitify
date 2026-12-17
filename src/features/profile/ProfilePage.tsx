@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { Award, BadgeCheck, BookOpen, Camera, ChevronDown, Clapperboard, Copy, Download, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
-import { api, artworkUrl, errorText, type ArcadeGame, type ProfileLevel, type ProfileView } from "../../lib/api";
-import { usePreferences } from "../../lib/preferences";
+import { Award, BadgeCheck, BookOpen, Camera, ChevronDown, Clapperboard, Copy, Download, Film, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LayoutDashboard, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
+import { api, artworkUrl, errorText, type ArcadeGame, type Profile, type ProfileLevel, type ProfileView } from "../../lib/api";
+import { useCoverShape, usePreferences } from "../../lib/preferences";
 import { CategoryIcon, Cover, Dialog, Field } from "../../components/common";
 import { BackButton } from "../../components/BackButton";
 import { FILTER_LABELS, GameCover, gameAspect } from "../arcade/shared";
@@ -15,6 +15,9 @@ import { hours, PROFILE_KEY, sinceLabel, useProfile, useProfileExtras, useProfil
 import { drawShareCard } from "./shareCard";
 import { DEFAULT_VIEW, PictureAdjuster, ProfileAvatar, ProfileBanner } from "./Picture";
 import { PICTURE_FILES } from "../../lib/format";
+import { arranged, ProfileArrange, rows, sectionWidth, type ProfileSectionKey, useProfileTheme } from "./sections";
+import { useCards, useGames, ActivitySection, BacklogSection, BadgesDialog, BadgesRow, GoalsSection, InsightsSection, ShowcaseSection, StatusLine, StreaksSection, TimelineSection } from "./ProfileMore";
+import { RewindShelf } from "../rewind/Rewind";
 
 /**
  * `/profile` (D-149): your own page in Digitify, on this computer and with no account. A banner and
@@ -29,9 +32,11 @@ export function ProfilePage() {
   const extras = useProfileExtras();
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [arranging, setArranging] = useState(false);
   const name = profile.data?.name || "My Digitify";
+  const theme = useProfileTheme(profile.data);
   return (
-    <div className="page profile-page">
+    <div className={`page profile-page${theme ? " themed" : ""}`} style={theme}>
       <BackButton />
       <header className="profile-hero">
         <div className="profile-banner" aria-hidden>
@@ -42,6 +47,8 @@ export function ProfilePage() {
           <div className="profile-identity">
             <h1 className="display">{name}</h1>
             {profile.data?.motto ? <p className="profile-motto">{profile.data.motto}</p> : <p className="profile-motto muted">Add a line about yourself in Edit profile.</p>}
+            {profile.data && <StatusLine profile={profile.data} />}
+            {profile.data && summary && <BadgesRow profile={profile.data} achievements={summary.achievements} />}
             <div className="profile-chips">
               {sinceLabel(summary?.since ?? null) && <span className="profile-chip">Collecting since {sinceLabel(summary!.since)}</span>}
               {summary && summary.streak > 0 && (
@@ -61,6 +68,9 @@ export function ProfilePage() {
             <button type="button" className="btn" onClick={() => setEditing(true)}>
               <Pencil size={16} /> Edit profile
             </button>
+            <button type="button" className="btn" aria-pressed={arranging} disabled={!profile.data} onClick={() => setArranging(!arranging)}>
+              <LayoutDashboard size={16} /> Customize page
+            </button>
             <button type="button" className="btn btn-primary" disabled={!summary || !profile.data} onClick={() => setSharing(true)}>
               <Share2 size={16} /> Share as image
             </button>
@@ -68,10 +78,16 @@ export function ProfilePage() {
         </div>
       </header>
 
-      {summary ? <ProfileBody summary={summary} /> : <p className="muted profile-loading">Gathering your figures…</p>}
+      {arranging && profile.data ? (
+        <ProfileArrange profile={profile.data} onDone={() => setArranging(false)} />
+      ) : summary && profile.data ? (
+        <ProfileBody summary={summary} profile={profile.data} />
+      ) : (
+        <p className="muted profile-loading">Gathering your figures…</p>
+      )}
 
       {editing && <ProfileEditor onClose={() => setEditing(false)} />}
-      {sharing && profile.data && summary && <ShareDialog onClose={() => setSharing(false)} />}
+      {sharing && profile.data && summary && <ShareDialog accent={theme ? (theme as Record<string, string>)["--accent-bright"] : undefined} onClose={() => setSharing(false)} />}
     </div>
   );
 }
@@ -115,7 +131,8 @@ function Figure({ icon, value, unit, label, index }: { icon: ReactNode; value: n
   );
 }
 
-function ProfileBody({ summary }: { summary: ProfileSummary }) {
+function ProfileBody({ summary, profile }: { summary: ProfileSummary; profile: Profile }) {
+  const [badges, setBadges] = useState(false);
   const yearTotal = summary.read + summary.watch + summary.listen + summary.play;
   const activities: [string, number, ReactNode, string][] = [
     ["Read", summary.read, <BookOpen size={16} key="r" />, "#f2b33d"],
@@ -125,8 +142,10 @@ function ProfileBody({ summary }: { summary: ProfileSummary }) {
   ];
   const most = Math.max(1, ...activities.map(([, s]) => s));
   const playedHours = Math.round(summary.played / 3600);
-  return (
-    <div className="profile-body">
+  // Every part of the page (D-354), shown in the order and the way the page is arranged.
+  const content: Record<ProfileSectionKey, ReactNode> = {
+    showcase: <ShowcaseSection profile={profile} />,
+    glance: (
       <section className="profile-figures" aria-label="At a glance">
         <Figure index={0} icon={<LibraryBig size={20} />} value={summary.items} label="In your library" />
         <Figure index={1} icon={<Gamepad2 size={20} />} value={summary.games} label="Games in Arcade" />
@@ -135,69 +154,82 @@ function ProfileBody({ summary }: { summary: ProfileSummary }) {
         <Figure index={4} icon={<Trophy size={20} />} value={summary.reached.length} label="Achievements" />
         <Figure index={5} icon={<Flame size={20} />} value={summary.bestStreak} unit={summary.bestStreak === 1 ? "day" : "days"} label="Best streak" />
       </section>
-
-      <div className="profile-columns">
-        <section className="panel profile-section" style={{ ["--i" as string]: 1 }}>
-          <h2>{summary.year} so far</h2>
-          <p className="muted">{yearTotal > 0 ? `${hours(yearTotal)} with your library this year, and ${summary.finishedYear.toLocaleString()} finished.` : "Your time with the library this year shows here."}</p>
-          <ul className="profile-bars">
-            {activities.map(([label, seconds, icon, color]) => (
-              <li key={label}>
-                <span className="profile-bar-label">
-                  {icon} {label}
-                </span>
-                <span className="profile-bar-track">
-                  <span style={{ width: `${(seconds / most) * 100}%`, background: color }} />
-                </span>
-                <span className="profile-bar-value">{hours(seconds)}</span>
+    ),
+    activity: <ActivitySection />,
+    year: (
+      <section className="panel profile-section">
+        <h2>{summary.year} so far</h2>
+        <p className="muted">{yearTotal > 0 ? `${hours(yearTotal)} with your library this year, and ${summary.finishedYear.toLocaleString()} finished.` : "Your time with the library this year shows here."}</p>
+        <ul className="profile-bars">
+          {activities.map(([label, seconds, icon, color]) => (
+            <li key={label}>
+              <span className="profile-bar-label">
+                {icon} {label}
+              </span>
+              <span className="profile-bar-track">
+                <span style={{ width: `${(seconds / most) * 100}%`, background: color }} />
+              </span>
+              <span className="profile-bar-value">{hours(seconds)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+    library: (
+      <section className="panel profile-section">
+        <h2>Your library</h2>
+        {summary.categories.length === 0 ? (
+          <p className="muted">Nothing in your library yet.</p>
+        ) : (
+          <ul className="profile-categories">
+            {summary.categories.map(({ category, count }) => (
+              <li key={category.key}>
+                <Link to="/library/$scope" params={{ scope: category.key }}>
+                  <CategoryIcon icon={category.icon} size={18} />
+                  <strong>{count.toLocaleString()}</strong>
+                  <span>{category.name}</span>
+                </Link>
               </li>
             ))}
           </ul>
-        </section>
-
-        <section className="panel profile-section" style={{ ["--i" as string]: 2 }}>
-          <h2>Your library</h2>
-          {summary.categories.length === 0 ? (
-            <p className="muted">Nothing in your library yet.</p>
-          ) : (
-            <ul className="profile-categories">
-              {summary.categories.map(({ category, count }) => (
-                <li key={category.key}>
-                  <Link to="/library/$scope" params={{ scope: category.key }}>
-                    <CategoryIcon icon={category.icon} size={18} />
-                    <strong>{count.toLocaleString()}</strong>
-                    <span>{category.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {summary.topArtists.length > 0 && (
-            <>
-              <h3>Most played artists this year</h3>
-              <p className="profile-artists">{summary.topArtists.map((a) => a.name).join(" · ")}</p>
-            </>
-          )}
-        </section>
-      </div>
-
-      <GameShelf title="Most played" empty="Play a game from Arcade and it shows here." games={summary.topGames} detail={(g) => hours(g.playSeconds)} index={3} />
+        )}
+        {summary.topArtists.length > 0 && (
+          <>
+            <h3>Most played artists this year</h3>
+            <p className="profile-artists">{summary.topArtists.map((a) => a.name).join(" · ")}</p>
+          </>
+        )}
+      </section>
+    ),
+    streaks: <StreaksSection />,
+    goals: <GoalsSection profile={profile} />,
+    backlog: <BacklogSection />,
+    mostPlayed: <GameShelf title="Most played" empty="Play a game from Arcade and it shows here." games={summary.topGames} detail={(g) => hours(g.playSeconds)} />,
+    completed: (
       <GameShelf
         title="Completed"
         empty="Mark a game as completed from its panel in Arcade, and it shows here."
         games={summary.completed.slice(0, 10)}
         detail={(g) => new Date(g.completedAt!).toLocaleDateString(undefined, { dateStyle: "medium" })}
-        index={4}
       />
-
-      <ProfileExtrasSections />
-
-      <section className="panel profile-section" style={{ ["--i" as string]: 5 }}>
+    ),
+    insights: <InsightsSection />,
+    systems: <SystemsSection />,
+    listened: <ListenedSection />,
+    timeline: <TimelineSection />,
+    ratings: <RatingsSection />,
+    achievements: (
+      <section className="panel profile-section">
         <div className="profile-section-head">
           <h2>Achievements</h2>
-          <Link to="/achievements" className="btn btn-sm">
-            See all
-          </Link>
+          <span className="profile-section-buttons">
+            <button type="button" className="btn btn-sm" disabled={summary.reached.length === 0} onClick={() => setBadges(true)}>
+              <Award size={14} /> By your name…
+            </button>
+            <Link to="/achievements" className="btn btn-sm">
+              See all
+            </Link>
+          </span>
         </div>
         <span className="profile-achievement-meter" role="progressbar" aria-valuenow={summary.reached.length} aria-valuemin={0} aria-valuemax={summary.achievements.length} aria-label="Achievements reached">
           <span style={{ width: `${(summary.reached.length / Math.max(1, summary.achievements.length)) * 100}%` }} />
@@ -206,7 +238,7 @@ function ProfileBody({ summary }: { summary: ProfileSummary }) {
           <p className="muted">They come by themselves as you read, watch, listen and play.</p>
         ) : (
           <ul className="profile-medals">
-            {summary.reached.slice(0, 12).map((a) => (
+            {summary.reached.slice(0, 8).map((a) => (
               <li key={a.key} title={a.description}>
                 <span className="achievement-medal" aria-hidden>
                   <Award size={20} />
@@ -217,14 +249,34 @@ function ProfileBody({ summary }: { summary: ProfileSummary }) {
             ))}
           </ul>
         )}
+        {badges && <BadgesDialog profile={profile} achievements={summary.achievements} onClose={() => setBadges(false)} />}
       </section>
+    ),
+    rewind: <RewindShelf />,
+  };
+  const shown = arranged(profile.sections)
+    .filter((s) => s.shown)
+    .map((s) => s.key as ProfileSectionKey);
+  return (
+    <div className="profile-body">
+      {rows(shown).map((row, index) => (
+        <div
+          key={row.join("+")}
+          className={`profile-row${row.length > 1 ? " shared" : ""}`}
+          style={{ ["--i" as string]: index, ["--cols" as string]: row.map((key) => `minmax(0, ${sectionWidth(key)}fr)`).join(" ") } as CSSProperties}
+        >
+          {row.map((key) => (
+            <Fragment key={key}>{content[key]}</Fragment>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
-function GameShelf({ title, empty, games, detail, index }: { title: string; empty: string; games: ArcadeGame[]; detail: (game: ArcadeGame) => string; index: number }) {
+function GameShelf({ title, empty, games, detail }: { title: string; empty: string; games: ArcadeGame[]; detail: (game: ArcadeGame) => string }) {
   return (
-    <section className="panel profile-section" style={{ ["--i" as string]: index }}>
+    <section className="panel profile-section">
       <h2>{title}</h2>
       {games.length === 0 ? (
         <p className="muted">{empty}</p>
@@ -255,6 +307,8 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
   const profile = useProfile();
   const [name, setName] = useState(profile.data?.name ?? "");
   const [motto, setMotto] = useState(profile.data?.motto ?? "");
+  const [status, setStatus] = useState(profile.data?.status ?? "");
+  const [statusAuto, setStatusAuto] = useState(profile.data?.statusAuto ?? true);
   const [choosing, setChoosing] = useState<"avatar" | "banner" | null>(null);
   const [picking, setPicking] = useState<"avatar" | "banner" | null>(null);
   const [adjusting, setAdjusting] = useState<"avatar" | "banner" | null>(null);
@@ -277,7 +331,13 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
   const save = () =>
     run(async () => {
       await api.profileSetText(name, motto);
+      await api.profileSetStatus(status, statusAuto);
       onClose();
+    });
+  const pickVideo = () =>
+    run(async () => {
+      const path = await openDialog({ multiple: false, title: "Choose a video for your banner", filters: [{ name: "Videos (MP4, WebM)", extensions: ["mp4", "webm", "m4v"] }] });
+      if (typeof path === "string") await api.profileSetBannerVideo(path);
     });
   // A picture's choices in one menu (D-344): Adjust, where it comes from, and Remove.
   const change = (kind: "avatar" | "banner") => {
@@ -308,6 +368,11 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
             <DropdownMenu.Item className="menu-item" title="A picture or a GIF from Pictures" onSelect={() => setPicking(kind)}>
               <Images size={15} /> From Pictures…
             </DropdownMenu.Item>
+            {kind === "banner" && (
+              <DropdownMenu.Item className="menu-item" title="An MP4 or WebM that plays, silent, across the top" onSelect={() => void pickVideo()}>
+                <Film size={15} /> A video…
+              </DropdownMenu.Item>
+            )}
             {picture && (
               <>
                 <DropdownMenu.Separator className="menu-separator" />
@@ -356,6 +421,13 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
           <Field label="A line about you">
             <input className="input" value={motto} maxLength={120} placeholder="Collector of everything I love" onChange={(event) => setMotto(event.target.value)} />
           </Field>
+          <Field label="Status">
+            <input className="input" value={status} maxLength={60} placeholder="Replaying my childhood favourites" onChange={(event) => setStatus(event.target.value)} />
+          </Field>
+          <label className="check profile-status-auto">
+            <input type="checkbox" checked={statusAuto} onChange={(event) => setStatusAuto(event.target.checked)} />
+            <span>While a game runs, or a video or a song plays, show that instead</span>
+          </label>
         </section>
         <section className="profile-edit-section" aria-label="Profile picture">
           <h3>Profile picture</h3>
@@ -408,7 +480,7 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
             </span>
             <div className="profile-edit-side">{change("banner")}</div>
           </div>
-          <small className="hint">Shown across the top of your profile, wide; Adjust, in Change banner, chooses which part and how close.</small>
+          <small className="hint">Shown across the top of your profile, wide: a picture, a GIF or a video. Adjust, in Change banner, chooses which part and how close.</small>
         </section>
         {error && <div className="dialog-error">{error}</div>}
       </form>
@@ -471,113 +543,132 @@ export function LevelBar({ level: l }: { level: ProfileLevel }) {
   );
 }
 
-/** Consoles and launchers in use, everything rated, and the songs played most (D-183). */
-function ProfileExtrasSections() {
-  const extras = useProfileExtras();
+/** Consoles and launchers in use (D-183). */
+function SystemsSection() {
   const status = useQuery({ queryKey: ["arcade-status"], queryFn: api.arcadeStatus });
   const games = useQuery({ queryKey: ["arcade-games"], queryFn: api.arcadeGames });
-  const [allRatings, setAllRatings] = useState(false);
   const launchers = (status.data?.stores ?? []).filter((s) => s.found);
   const emulators = (status.data?.emulators ?? []).filter((e) => e.found && !e.ignored);
   const consoles = [...new Set((games.data ?? []).filter((g) => !g.missing && g.platform !== "pc").map((g) => g.platform))];
-  const ratings = extras.data?.ratings ?? [];
-  const tracks = extras.data?.topTracks ?? [];
   return (
-    <>
-      <div className="profile-columns">
-        <section className="panel profile-section" style={{ ["--i" as string]: 5 }}>
-          <h2>Consoles &amp; launchers</h2>
-          {launchers.length + consoles.length + emulators.length === 0 ? (
-            <p className="muted">Arcade shows here the stores, emulators and consoles it finds.</p>
-          ) : (
-            <>
-              {launchers.length > 0 && <h3>Launchers</h3>}
-              <ul className="profile-systems">
-                {launchers.map((s) => (
-                  <li key={s.key}>
-                    <LogoMark name={s.key} className="setup-logo" /> {s.name}
-                    <span className="muted">{s.games.toLocaleString()}</span>
-                  </li>
-                ))}
-              </ul>
-              {consoles.length > 0 && <h3>Consoles</h3>}
-              <ul className="profile-systems">
-                {consoles.map((c) => (
-                  <li key={c}>
-                    <LogoMark name={c} className="setup-logo" /> {FILTER_LABELS[c as keyof typeof FILTER_LABELS] ?? c}
-                    <span className="muted">{(games.data ?? []).filter((g) => !g.missing && g.platform === c).length.toLocaleString()}</span>
-                  </li>
-                ))}
-              </ul>
-              {emulators.length > 0 && <h3>Emulators</h3>}
-              <ul className="profile-systems">
-                {emulators.map((e) => (
-                  <li key={e.key}>{e.name}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-        <section className="panel profile-section" style={{ ["--i" as string]: 6 }}>
-          <h2>Most listened</h2>
-          {tracks.length === 0 ? (
-            <p className="muted">Play some music and your favourite songs show here.</p>
-          ) : (
-            <ol className="profile-tracks">
-              {tracks.map((t, i) => (
-                <li key={t.id}>
-                  <span className="profile-track-rank">{i + 1}</span>
-                  <span className="profile-track-art">
-                    <Cover item={{ title: t.title, coverKey: t.coverKey, coverView: t.coverView, handler: "audio" }} iconOnly />
-                  </span>
-                  <span className="profile-track-text">
-                    <Link to="/item/$id" params={{ id: String(t.id) }}>
-                      <Marquee hover text={t.title} />
-                    </Link>
-                    <span className="muted">{t.artist ?? ""}</span>
-                  </span>
-                  <span className="muted">{t.plays === 1 ? "1 play" : `${t.plays} plays`}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </div>
-      <section className="panel profile-section" style={{ ["--i" as string]: 7 }}>
-        <div className="profile-section-head">
-          <h2>Your ratings</h2>
-          {ratings.length > 12 && (
-            <button type="button" className="btn btn-sm" onClick={() => setAllRatings(!allRatings)}>
-              {allRatings ? "Show fewer" : `Show all ${ratings.length}`}
-            </button>
-          )}
-        </div>
-        {ratings.length === 0 ? (
-          <p className="muted">Give a book, film, song or game your stars from its page or panel, and it shows here.</p>
-        ) : (
-          <ul className="profile-ratings">
-            {(allRatings ? ratings : ratings.slice(0, 12)).map((r) => (
-              <li key={`${r.kind}-${r.id}`}>
-                <Link to={r.kind === "game" ? "/arcade" : "/item/$id"} params={r.kind === "game" ? undefined : { id: String(r.id) }} search={r.kind === "game" ? { game: r.id } : undefined} className="profile-rating">
-                  <span className="profile-rating-art">
-                    <Cover item={{ title: r.title, coverKey: r.coverKey, coverView: r.coverView, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />
-                  </span>
-                  <span className="profile-rating-text">
-                    <Marquee hover text={r.title} />
-                    <span className="muted">{r.kind === "game" ? (FILTER_LABELS[r.place as keyof typeof FILTER_LABELS] ?? r.place) : r.place}</span>
-                  </span>
-                  <span className="profile-rating-stars" aria-label={`${r.rating} of 5 stars`}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star key={n} size={14} fill={n <= r.rating ? "currentColor" : "none"} aria-hidden />
-                    ))}
-                  </span>
-                </Link>
+    <section className="panel profile-section">
+      <h2>Consoles &amp; launchers</h2>
+      {launchers.length + consoles.length + emulators.length === 0 ? (
+        <p className="muted">Arcade shows here the stores, emulators and consoles it finds.</p>
+      ) : (
+        <>
+          {launchers.length > 0 && <h3>Launchers</h3>}
+          <ul className="profile-systems">
+            {launchers.map((s) => (
+              <li key={s.key}>
+                <LogoMark name={s.key} className="setup-logo" /> {s.name}
+                <span className="muted">{s.games.toLocaleString()}</span>
               </li>
             ))}
           </ul>
+          {consoles.length > 0 && <h3>Consoles</h3>}
+          <ul className="profile-systems">
+            {consoles.map((c) => (
+              <li key={c}>
+                <LogoMark name={c} className="setup-logo" /> {FILTER_LABELS[c as keyof typeof FILTER_LABELS] ?? c}
+                <span className="muted">{(games.data ?? []).filter((g) => !g.missing && g.platform === c).length.toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+          {emulators.length > 0 && <h3>Emulators</h3>}
+          <ul className="profile-systems">
+            {emulators.map((e) => (
+              <li key={e.key}>{e.name}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The songs played most (D-183). */
+function ListenedSection() {
+  const extras = useProfileExtras();
+  const tracks = extras.data?.topTracks ?? [];
+  return (
+    <section className="panel profile-section">
+      <h2>Most listened</h2>
+      {tracks.length === 0 ? (
+        <p className="muted">Play some music and your favourite songs show here.</p>
+      ) : (
+        <ol className="profile-tracks">
+          {tracks.map((t, i) => (
+            <li key={t.id}>
+              <span className="profile-track-rank">{i + 1}</span>
+              <span className="profile-track-art">
+                <Cover item={{ title: t.title, coverKey: t.coverKey, coverView: t.coverView, handler: "audio" }} iconOnly />
+              </span>
+              <span className="profile-track-text">
+                <Link to="/item/$id" params={{ id: String(t.id) }}>
+                  <Marquee hover text={t.title} />
+                </Link>
+                <span className="muted">{t.artist ?? ""}</span>
+              </span>
+              <span className="muted">{t.plays === 1 ? "1 play" : `${t.plays} plays`}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** Everything rated (D-183). */
+function RatingsSection() {
+  const extras = useProfileExtras();
+  const [allRatings, setAllRatings] = useState(false);
+  const ratings = extras.data?.ratings ?? [];
+  // Each cover as the library and Arcade show it: its own shape and framing.
+  const games = useGames();
+  const cards = useCards(ratings.filter((r) => r.kind !== "game").map((r) => r.id));
+  const shapeOf = useCoverShape();
+  return (
+    <section className="panel profile-section">
+      <div className="profile-section-head">
+        <h2>Your ratings</h2>
+        {ratings.length > 12 && (
+          <button type="button" className="btn btn-sm" onClick={() => setAllRatings(!allRatings)}>
+            {allRatings ? "Show fewer" : `Show all ${ratings.length}`}
+          </button>
         )}
-      </section>
-    </>
+      </div>
+      {ratings.length === 0 ? (
+        <p className="muted">Give a book, film, song or game your stars from its page or panel, and it shows here.</p>
+      ) : (
+        <ul className="profile-ratings">
+          {(allRatings ? ratings : ratings.slice(0, 12)).map((r) => (
+            <li key={`${r.kind}-${r.id}`}>
+              <Link to={r.kind === "game" ? "/arcade" : "/item/$id"} params={r.kind === "game" ? undefined : { id: String(r.id) }} search={r.kind === "game" ? { game: r.id } : undefined} className="profile-rating">
+                {(() => {
+                  const game = r.kind === "game" ? games.data?.find((g) => g.id === r.id) : undefined;
+                  const card = r.kind === "game" ? undefined : cards.data?.find((c) => c.id === r.id);
+                  return (
+                    <span className="profile-rating-art" style={{ aspectRatio: String(game ? gameAspect(game) : card ? shapeOf(card).aspect : 1) }}>
+                      {game ? <GameCover game={game} size="cover" /> : card ? <Cover item={card} /> : <Cover item={{ title: r.title, coverKey: r.coverKey, coverView: r.coverView, handler: r.kind === "game" ? "generic" : "book" }} iconOnly />}
+                    </span>
+                  );
+                })()}
+                <span className="profile-rating-text">
+                  <Marquee hover text={r.title} />
+                  <span className="muted">{r.kind === "game" ? (FILTER_LABELS[r.place as keyof typeof FILTER_LABELS] ?? r.place) : r.place}</span>
+                </span>
+                <span className="profile-rating-stars" aria-label={`${r.rating} of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star key={n} size={14} fill={n <= r.rating ? "currentColor" : "none"} aria-hidden />
+                  ))}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -699,7 +790,7 @@ function CoverChooser({ kind, onClose, onChosen }: { kind: "avatar" | "banner"; 
 // ---------------------------------------------------------------------------------------------
 // Sharing it
 
-function ShareDialog({ onClose }: { onClose: () => void }) {
+function ShareDialog({ accent, onClose }: { accent?: string; onClose: () => void }) {
   const profile = useProfile();
   const summary = useProfileSummary();
   const extras = useProfileExtras();
@@ -709,7 +800,7 @@ function ShareDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (made.current || !profile.data || !summary || extras.isLoading) return;
     made.current = true;
-    drawShareCard(profile.data, summary, extras.data ?? null).then(
+    drawShareCard(profile.data, summary, extras.data ?? null, accent).then(
       (blob) => setCard({ blob, url: URL.createObjectURL(blob) }),
       (reason) => setNote(errorText(reason)),
     );

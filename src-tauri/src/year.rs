@@ -245,6 +245,19 @@ const LADDERS: &[(&str, &str, &str, &str, &[i64])] = &[
     ("rated", "Critic", "items and games rated|item or game rated", "SELECT (SELECT count(*) FROM items WHERE rating IS NOT NULL) + (SELECT count(*) FROM arcade_games WHERE rating IS NOT NULL)", &[1, 10, 50]),
 ];
 
+/// An achievement's title from its key ("read-10" is "Bookworm II"), for the timeline and Rewind (D-354).
+pub fn achievement_title(key: &str) -> Option<String> {
+    let (family, goal) = key.rsplit_once('-')?;
+    let goal: i64 = goal.parse().ok()?;
+    let (title, steps): (&str, Vec<i64>) = if family == "streak" {
+        ("On a roll", vec![3, 7, 30, 100, 365])
+    } else {
+        LADDERS.iter().find(|(k, ..)| *k == family).map(|(_, t, _, _, steps)| (*t, steps.to_vec()))?
+    };
+    let level = steps.iter().position(|s| *s == goal)?;
+    Some(format!("{title} {}", ["I", "II", "III", "IV", "V"][level.min(4)]))
+}
+
 /// The achievements, unlocking (and remembering) the ones just reached.
 pub fn achievements(conn: &Connection) -> AppResult<Vec<Achievement>> {
     let days: Vec<i64> = conn
@@ -430,6 +443,13 @@ pub async fn profile_extras(state: State<'_, AppState>) -> AppResult<ProfileExtr
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn achievement_titles_come_from_their_keys() {
+        assert_eq!(achievement_title("read-10").as_deref(), Some("Bookworm II"));
+        assert_eq!(achievement_title("streak-3").as_deref(), Some("On a roll I"));
+        assert!(achievement_title("read-11").is_none() && achievement_title("nothing").is_none());
+    }
 
     #[test]
     fn levels_take_a_little_more_each_time() {

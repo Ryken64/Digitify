@@ -4,7 +4,7 @@
 .downloads-page {
   display: flex;
   flex-direction: column;
-  padding-top: 16px;
+  padding-top: calc(var(--top-room, 0px) + 16px);
   padding-bottom: 18px;
 }
 .downloads-page .page-header {

@@ -14,9 +14,27 @@
 #   bash install-arch.sh --uninstall          remove Digitify (your library and settings stay)
 set -euo pipefail
 
-say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m==> Warning:\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[1;31m==> Error:\033[0m %s\n' "$*" >&2; exit 1; }
+# Digitify's look in the terminal (D-352): its blue, numbered steps and a box at the end. Colours only
+# on a terminal that shows them (not when the output goes to a file, nor with NO_COLOR set).
+if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]]; then
+  B=$'\033[1m' D=$'\033[2m' R=$'\033[0m' BLUE=$'\033[38;5;39m' CYAN=$'\033[38;5;117m' GREEN=$'\033[38;5;78m' YELLOW=$'\033[38;5;221m' RED=$'\033[38;5;203m'
+else
+  B= D= R= BLUE= CYAN= GREEN= YELLOW= RED=
+fi
+STEPS=5
+step=0
+banner() {
+  printf '\n%s  ╭──────────────────────────────────────────────────╮%s\n' "$BLUE" "$R"
+  printf '%s  │%s  %sDigitify%s                                        %s│%s\n' "$BLUE" "$R" "$B$CYAN" "$R" "$BLUE" "$R"
+  printf '%s  │%s  %sYour media library and universal game launcher%s  %s│%s\n' "$BLUE" "$R" "$D" "$R" "$BLUE" "$R"
+  printf '%s  ╰──────────────────────────────────────────────────╯%s\n' "$BLUE" "$R"
+}
+# A numbered step: [2/5] Checking what Digitify needs
+next() { step=$((step + 1)); printf '\n%s[%d/%d]%s %s%s%s\n' "$BLUE$B" "$step" "$STEPS" "$R" "$B" "$*" "$R"; }
+say()  { printf '  %s·%s %s\n' "$CYAN" "$R" "$*"; }
+ok()   { printf '  %s✔%s %s\n' "$GREEN" "$R" "$*"; }
+warn() { printf '  %s!%s %sWarning:%s %s\n' "$YELLOW$B" "$R" "$YELLOW" "$R" "$*" >&2; }
+die()  { printf '\n  %s✖ Error:%s %s\n\n' "$RED$B" "$R" "$*" >&2; exit 1; }
 
 # What Digitify needs at run time, by Arch package name.
 RUNTIME_DEPS=(
@@ -37,11 +55,13 @@ command -v pacman >/dev/null 2>&1 || die "pacman wasn't found. This script is fo
 command -v sudo >/dev/null 2>&1 || die "sudo isn't installed. Install it, or ask whoever manages this computer."
 [[ $(uname -m) == x86_64 ]] || die "Digitify is built for 64-bit Intel/AMD computers (x86_64); this one is $(uname -m)."
 
+banner
+
 if [[ ${1:-} == --uninstall ]]; then
   if pacman -Q digitify >/dev/null 2>&1; then
     say "Removing Digitify…"
     sudo pacman -R digitify
-    say "Digitify was removed. Your library folder, settings (~/.local/share/com.digitify.desktop) and media were left alone."
+    ok "Digitify was removed. Your library folder, settings (~/.local/share/com.digitify.desktop) and media were left alone."
   else
     say "Digitify isn't installed."
   fi
@@ -49,6 +69,7 @@ if [[ ${1:-} == --uninstall ]]; then
 fi
 
 # Find the .deb.
+next "Finding Digitify's package"
 deb=${1:-}
 if [[ -z $deb ]]; then
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -60,8 +81,9 @@ if [[ -z $deb ]]; then
 fi
 [[ -f $deb ]] || die "File not found: $deb"
 deb=$(cd "$(dirname "$deb")" && pwd)/$(basename "$deb")
-say "Installing Digitify from $(basename "$deb")"
+ok "$(basename "$deb")"
 
+next "Checking what Digitify needs"
 # Dependencies: only what's missing, from your current package lists. No -y, no -u.
 missing=()
 for pkg in "${RUNTIME_DEPS[@]}" "${BUILD_DEPS[@]}"; do
@@ -69,11 +91,13 @@ for pkg in "${RUNTIME_DEPS[@]}" "${BUILD_DEPS[@]}"; do
 done
 if [[ ${#missing[@]} -gt 0 ]]; then
   say "Installing what Digitify needs: ${missing[*]}"
-  if ! sudo pacman -S --needed "${missing[@]}"; then
+  if sudo pacman -S --needed "${missing[@]}"; then
+    ok "Installed."
+  else
     die "pacman couldn't install those packages. If it said a file wasn't found (404) or a package couldn't be found, your package lists are older than the mirrors; update your system the way you normally do (for example sudo pacman -Syu), then run this script again. It won't update your system for you."
   fi
 else
-  say "Everything Digitify needs is already installed."
+  ok "Everything Digitify needs is already installed."
 fi
 
 # The version: from the package's own control file (a release's .deb is named Digitify-Linux-amd64.deb,
@@ -82,7 +106,7 @@ version=$( (bsdtar -xOf "$deb" 'control.tar.*' | bsdtar -xOf - ./control control
 [[ -n $version ]] || version=$(basename "$deb" | sed -nE 's/^[^_]+_([0-9][0-9A-Za-z.+~-]*)_.*\.deb$/\1/p')
 version=${version//-/.}
 version=${version:-0.1.0}
-say "Digitify $version"
+ok "Digitify $version"
 
 # Build a pacman package from the .deb in a scratch folder.
 work=$(mktemp -d -t digitify-pkg.XXXXXX)
@@ -113,17 +137,20 @@ package() {
 }
 EOF
 
-say "Making the pacman package…"
+next "Making the pacman package"
 (cd "$work" && PKGDEST="$work" makepkg --force --nodeps --noconfirm >"$work/makepkg.log" 2>&1) || {
   cat "$work/makepkg.log" >&2
   die "Making the package failed (the log is above)."
 }
 pkgfile=$(ls "$work"/digitify-*.pkg.tar.* 2>/dev/null | head -n1)
 [[ -n $pkgfile ]] || die "makepkg finished but no package was made."
+ok "$(basename "$pkgfile")"
 
-say "Installing Digitify…"
+next "Installing Digitify"
 sudo pacman -U "$pkgfile"
+ok "Installed."
 
+next "Checking the installation"
 # A last check that every library the program uses is on this system.
 bin=$(pacman -Qlq digitify | grep -E '/usr/bin/[^/]+$' | head -n1 || true)
 if [[ -n $bin ]] && command -v ldd >/dev/null 2>&1; then
@@ -131,6 +158,8 @@ if [[ -n $bin ]] && command -v ldd >/dev/null 2>&1; then
     warn "Some libraries Digitify uses weren't found:"
     ldd "$bin" | grep 'not found' >&2
     warn "Install the packages that provide them (pacman -F <library> tells you which), then start Digitify."
+  else
+    ok "Every library Digitify uses is here."
   fi
 fi
 
@@ -140,8 +169,11 @@ if [[ -e /dev/sr0 && ! -r /dev/sr0 ]]; then
   groups_needed=$(stat -c %G /dev/sr0 2>/dev/null || echo optical)
 fi
 
-say "Done. Open Digitify from your applications menu, or run: ${bin:-digitify}"
-say "Remove it any time with: sudo pacman -R digitify   (or: bash $(basename "$0") --uninstall)"
+printf '\n%s  ╭─ Digitify %s is installed%s\n' "$GREEN$B" "$version" "$R"
+printf '%s  │%s Open it from your applications menu, or run: %s%s%s\n' "$GREEN" "$R" "$B" "${bin:-digitify}" "$R"
+printf '%s  │%s Its manual is waiting in Library, Books.\n' "$GREEN" "$R"
+printf '%s  │%s %sRemove it any time: sudo pacman -R digitify   (or: bash %s --uninstall)%s\n' "$GREEN" "$R" "$D" "$(basename "$0")" "$R"
+printf '%s  ╰─%s\n' "$GREEN" "$R"
 if [[ -n $groups_needed ]]; then
   say "To use CDs, DVDs and Blu-rays, add yourself to the '$groups_needed' group and log in again: sudo usermod -aG $groups_needed \$USER"
 fi

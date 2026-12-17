@@ -79,7 +79,37 @@ pub fn add(conn: &Connection, item: i64, kind: &str, seconds: i64) -> AppResult<
          ON CONFLICT (day, item_id, kind) DO UPDATE SET seconds = seconds + excluded.seconds",
         params![item, kind, seconds],
     )?;
+    add_hours(conn, kind, seconds)
+}
+
+/// The same time by the hour it was spent (D-354): the `seconds` just ended now, spread back over
+/// the local hours they fell in (a two-hour game session counts in each of its hours).
+pub fn add_hours(conn: &Connection, kind: &str, seconds: i64) -> AppResult<()> {
+    // Local time as seconds, so whole hours are whole multiples of 3600.
+    let now: i64 = conn.query_row("SELECT CAST(strftime('%s', 'now', 'localtime') AS INTEGER)", [], |row| row.get(0))?;
+    for (start, part) in hour_spans(now, seconds) {
+        conn.execute(
+            "INSERT INTO activity_hours (day, hour, kind, seconds) VALUES (strftime('%Y-%m-%d', ?1, 'unixepoch'), CAST(strftime('%H', ?1, 'unixepoch') AS INTEGER), ?2, ?3) \
+             ON CONFLICT (day, hour, kind) DO UPDATE SET seconds = seconds + excluded.seconds",
+            params![start, kind, part],
+        )?;
+    }
     Ok(())
+}
+
+/// `seconds` ending at `end` as (the start of each hour, the seconds in it), latest first; at most a day.
+fn hour_spans(end: i64, seconds: i64) -> Vec<(i64, i64)> {
+    let mut left = seconds.clamp(0, 86_400);
+    let mut at = end;
+    let mut out = Vec::new();
+    while left > 0 {
+        let hour = (at - 1).div_euclid(3600) * 3600;
+        let part = left.min(at - hour);
+        out.push((hour, part));
+        left -= part;
+        at = hour;
+    }
+    out
 }
 
 #[tauri::command]
@@ -214,6 +244,20 @@ pub async fn library_stats(state: State<'_, AppState>) -> AppResult<Stats> {
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn time_is_spread_over_the_hours_it_was_spent() {
+        // 10:30 back 90 minutes: 30 in the 10 o'clock hour, 60 in the 9 o'clock one.
+        let ten_thirty = 10 * 3600 + 1800;
+        assert_eq!(hour_spans(ten_thirty, 5400), vec![(36_000, 1800), (32_400, 3600)]);
+        // Ending on the hour, it belongs to the hour before.
+        assert_eq!(hour_spans(36_000, 600), vec![(32_400, 600)]);
+        assert!(hour_spans(36_000, 0).is_empty());
+        let conn = crate::db::memory();
+        add_hours(&conn, "read", 7200).unwrap();
+        let (rows, total): (i64, i64) = conn.query_row("SELECT count(*), sum(seconds) FROM activity_hours", [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        assert!((2..=3).contains(&rows) && total == 7200);
+    }
 
     #[test]
     fn streaks_count_days_in_a_row() {

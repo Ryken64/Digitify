@@ -106,6 +106,8 @@ export interface MusicPreferences {
   settingsMusic: MenuMusic;
   /** Big Picture's own music (D-174), the same choices. */
   bigPictureMusic: MenuMusic;
+  /** The Rewind's own music (D-355), the same choices. */
+  rewindMusic: MenuMusic;
 }
 
 /** What a menu other than the main one plays (D-174). */
@@ -392,6 +394,7 @@ const DEFAULT_MUSIC: MusicPreferences = {
   pauseWhileReading: true,
   settingsMusic: DEFAULT_MENU_MUSIC,
   bigPictureMusic: DEFAULT_MENU_MUSIC,
+  rewindMusic: DEFAULT_MENU_MUSIC,
 };
 
 const DEFAULT_READER: ReaderPreferences = {
@@ -568,6 +571,7 @@ function sanitizeMusic(raw: unknown): MusicPreferences {
     pauseWhileReading: pick("pauseWhileReading", isBoolean),
     settingsMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.settingsMusic),
     bigPictureMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.bigPictureMusic),
+    rewindMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.rewindMusic),
   };
 }
 

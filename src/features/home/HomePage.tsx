@@ -26,6 +26,7 @@ import { Featured } from "./Featured";
 import { DiscsBanner } from "./DiscsBanner";
 import { StatsPanel } from "./Stats";
 import { FeaturedGame, GameCard, GameRow, useHomeGames } from "./GameSections";
+import { RewindOffer } from "../rewind/Rewind";
 
 /** Each section's name and what it shows, Library or Arcade (D-042). */
 const SECTION_TITLES: Record<HomeSection, [string, string | null]> = {
@@ -756,6 +757,9 @@ export function HomePage() {
           </button>
         </div>
       )}
+
+      {/* December's Rewind (D-355), above everything until it's January's turn to go. */}
+      {!editing && <RewindOffer />}
 
       {editing ? (
         <ol ref={reorder.listRef} className="home-arrange">

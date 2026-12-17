@@ -20,7 +20,7 @@ export function setVideoNow(next: VideoNow | null) {
   video.set(next);
 }
 
-const useVideoNow = () => useStore(video);
+export const useVideoNow = () => useStore(video);
 
 /** Whether two presences show the same, give or take a few seconds of their time bar. */
 function same(a: Presence | null, b: Presence | null) {

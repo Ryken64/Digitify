@@ -634,6 +634,16 @@
 .arcade-tile-frame:hover {
   transform: translateY(-4px);
 }
+/* D-353: lifted, it leaves the pointer at its bottom edge no longer over it, so it would drop,
+   be pointed at again and lift, over and over. A strip as tall as the lift under it keeps it. */
+.arcade-tile-frame:hover::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 5px;
+}
 .arcade-tile-frame .arcade-tile-art:hover,
 .arcade-tile-frame .arcade-tile-art:focus-visible {
   transform: none;

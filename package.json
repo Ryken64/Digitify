@@ -1,7 +1,7 @@
 {
   "name": "digitify",
   "private": true,
-  "version": "0.16.4",
+  "version": "0.16.5",
   "license": "MIT",
   "repository": "github:Ryken64/Digitify",
   "description": "Digitify: a home for all your media (Library) and a universal launcher for your games (Arcade).",
@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "installer": "tauri build && node scripts/copy-installer.mjs",
     "manual": "node scripts/build-manual.mjs",
-    "installer:linux": "node scripts/get-linux-installer.mjs"
+    "installer:linux": "node scripts/get-linux-installer.mjs",
+    "installer-art": "node scripts/installer-art.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

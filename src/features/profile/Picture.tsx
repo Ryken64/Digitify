@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { UserRound } from "lucide-react";
-import type { Profile, ProfileView } from "../../lib/api";
+import { profileBannerVideoUrl, type Profile, type ProfileView } from "../../lib/api";
+import { motionAllowed } from "../reader/chrome";
 import { initials } from "./data";
 
 /**
@@ -47,8 +48,16 @@ export function ProfileAvatar({ profile, size, ring = false }: { profile: Profil
   return <Avatar picture={profile?.avatar ?? null} name={profile?.name || "My Digitify"} size={size} ring={ring} view={profile?.avatarView} shape={profile?.shape} ringStyle={profile?.ring} />;
 }
 
-/** The banner, as its view says (the accent's colours without one); it drifts slowly. */
+/** The banner, as its view says (the accent's colours without one); it drifts slowly. A video (D-354)
+ *  plays silently over and over, its first frame while it loads, and only that without motion. */
 export function ProfileBanner({ profile }: { profile: Profile | undefined }) {
+  if (profile?.bannerVideo && motionAllowed()) {
+    return (
+      <span className="profile-banner-drift profile-banner-video">
+        <video src={profileBannerVideoUrl(profile.bannerVideo)} poster={profile.banner ?? undefined} style={viewStyle(profile.bannerView)} autoPlay muted loop playsInline disablePictureInPicture aria-hidden />
+      </span>
+    );
+  }
   return profile?.banner ? (
     <span className="profile-banner-drift">
       <img src={profile.banner} alt="" style={viewStyle(profile.bannerView)} draggable={false} />

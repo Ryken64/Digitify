@@ -38,7 +38,7 @@ impl AmbientState {
 }
 
 /// The menus that can have music of their own (D-174).
-const SLOTS: &[&str] = &["main", "settings", "bigpicture"];
+const SLOTS: &[&str] = &["main", "settings", "bigpicture", "rewind"];
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]

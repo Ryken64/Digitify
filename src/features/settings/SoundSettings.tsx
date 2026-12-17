@@ -172,7 +172,7 @@ function MusicSources({ sources, onChange, playlist, label }: { sources: MusicSo
   );
 }
 
-const MENU_THEMES: Record<MenuId, { name: string; place: string; about: string }> = {
+const MENU_THEMES: Record<MenuId, { name: string; place: string; about: string; label?: string }> = {
   settings: {
     name: "Digitify Settings Music",
     place: "Settings",
@@ -183,25 +183,33 @@ const MENU_THEMES: Record<MenuId, { name: string; place: string; about: string }
     place: "Big Picture",
     about: "spacious and warm, for the TV",
   },
+  rewind: {
+    name: "Digitify Rewind Music",
+    place: "the Rewind",
+    label: "Rewind",
+    about: "bright and a little nostalgic, like a game's end credits",
+  },
 };
 
 /** Settings' or Big Picture's own music (D-174): its theme, the main menu's music, or songs of its own. */
 function MenuMusicSettings({ menu }: { menu: MenuId }) {
   const { music, updateMenuMusic, playlists } = useAmbient();
-  const own: MenuMusic = menu === "settings" ? music.settingsMusic : music.bigPictureMusic;
+  const own: MenuMusic = menu === "settings" ? music.settingsMusic : menu === "bigpicture" ? music.bigPictureMusic : music.rewindMusic;
   const theme = MENU_THEMES[menu];
+  const Start = theme.place.charAt(0).toUpperCase() + theme.place.slice(1);
+  const Place = theme.label ?? Start;
   const text =
     own.source === "off"
       ? `No music in ${theme.place}; the other menus keep theirs.`
       : own.source === "custom"
       ? `Your own songs, played only in ${theme.place}: files, folders, or tracks from your Digitify library.`
       : own.source === "main"
-        ? `${theme.place} keeps playing the main menu's music${music.source === "off" ? ", which is off" : ""}.`
+        ? `${Start} keeps playing the main menu's music${music.source === "off" ? ", which is off" : ""}.`
         : `“${theme.name}”, an original theme written for Digitify: ${theme.about}. Switching to and from ${theme.place} crossfades the music.`;
   return (
     <>
-      <Setting title={`${theme.place} music`} text={text}>
-        <div className="segmented" role="group" aria-label={`${theme.place} music`}>
+      <Setting title={`${Place} music`} text={text}>
+        <div className="segmented" role="group" aria-label={`${Place} music`}>
           <button type="button" aria-pressed={own.source === "original"} onClick={() => updateMenuMusic(menu, { source: "original" })}>
             Digitify original
           </button>
@@ -219,9 +227,9 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
       </Setting>
       {own.source === "custom" && (
         <>
-          <MusicSources sources={own.sources} onChange={(sources) => updateMenuMusic(menu, { sources })} playlist={playlists[menu]} label={`${theme.place} music sources`} />
+          <MusicSources sources={own.sources} onChange={(sources) => updateMenuMusic(menu, { sources })} playlist={playlists[menu]} label={`${Place} music sources`} />
           <Setting title="Shuffle" text={`Play ${theme.place}'s music in a random order.`}>
-            <Switch checked={own.shuffle} onChange={(shuffle) => updateMenuMusic(menu, { shuffle })} label={`Shuffle ${theme.place} music`} />
+            <Switch checked={own.shuffle} onChange={(shuffle) => updateMenuMusic(menu, { shuffle })} label={`Shuffle ${Place} music`} />
           </Setting>
         </>
       )}
@@ -306,7 +314,7 @@ export function SoundSettings() {
       <VolumeRow
         icon={<Music size={18} />}
         title="Menu music"
-        text="The menus' music: the main menu, Settings and Big Picture. Also in the music capsule at the top of the window."
+        text="The menus' music: the main menu, Settings, Big Picture and the Rewind. Also in the music capsule at the top of the window."
         volume={music.volume}
         muted={music.muted}
         onVolume={(volume) => updateMusic({ volume, muted: false })}
@@ -422,6 +430,8 @@ export function SoundSettings() {
       <MenuMusicSettings menu="settings" />
       <h3 className="settings-subhead">Big Picture</h3>
       <MenuMusicSettings menu="bigpicture" />
+      <h3 className="settings-subhead">Rewind</h3>
+      <MenuMusicSettings menu="rewind" />
       <h3 className="settings-subhead">Everywhere</h3>
       <Setting title="Pause while reading" text="The reader stays quiet; the music picks up again when you close it.">
         <Switch checked={music.pauseWhileReading} onChange={(pauseWhileReading) => updateMusic({ pauseWhileReading })} label="Pause while reading" />

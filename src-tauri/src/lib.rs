@@ -50,6 +50,8 @@ mod updates;
 mod session;
 mod player;
 mod profile;
+mod insights;
+mod rewind;
 mod refresh;
 mod reshape;
 mod series;
@@ -365,6 +367,19 @@ pub fn run() {
             profile::artwork_import,
             profile::profile_clear_image,
             profile::profile_save_png,
+            profile::profile_set_layout,
+            profile::profile_set_showcase,
+            profile::profile_set_badges,
+            profile::profile_set_status,
+            profile::profile_set_goals,
+            profile::profile_set_banner_video,
+            insights::activity_day,
+            insights::profile_insights,
+            insights::profile_backlog,
+            insights::profile_timeline,
+            insights::profile_year_progress,
+            rewind::rewind_list,
+            rewind::rewind_get,
             arcade::collections::arcade_collections,
             arcade::collections::arcade_collection_create,
             arcade::collections::arcade_collection_update,

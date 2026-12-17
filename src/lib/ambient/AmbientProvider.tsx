@@ -36,6 +36,8 @@ interface AmbientContext {
   playlist: PlaylistInfo;
   /** Pauses the music until the returned release is called (e.g. while a video plays). */
   hold: (reason: "video" | "media" | "reading" | "game" | "hidden") => () => void;
+  /** A screen over everything with music of its own (the Rewind, D-355) until the returned release. */
+  enterScene: (id: MenuId) => () => void;
   /** A game from Arcade is running (D-041). */
   inGame: boolean;
   /** The menu music is silent for the game; it can be switched back on while the game runs. */
@@ -58,7 +60,11 @@ const THEME_TITLES: Record<PieceName, string> = {
   lounge: "Digitify Main Menu Music",
   settings: "Digitify Settings Music",
   bigpicture: "Digitify Big Picture Music",
+  rewind: "Digitify Rewind Music",
 };
+
+/** Each menu's own music in the preferences. */
+const MENU_KEYS = { settings: "settingsMusic", bigpicture: "bigPictureMusic", rewind: "rewindMusic" } as const;
 
 /** The menu a screen belongs to, by its path: Settings, Big Picture, or the rest. */
 function menuOf(path: string): ChannelId {
@@ -192,9 +198,12 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   const [game, setGame] = useState<{ silenced: boolean } | null>(null);
   const minimized = useMinimized();
   const engine = useSyncExternalStore(ambientEngine.subscribe, ambientEngine.getState);
-  const menu = useMenu();
+  // The Rewind (D-355) plays its own music over whichever menu it opened on.
+  const [scenes, setScenes] = useState<readonly { token: symbol; id: MenuId }[]>([]);
+  const routeMenu = useMenu();
+  const menu: ChannelId = scenes.length ? scenes[scenes.length - 1].id : routeMenu;
   // A menu whose music is off (D-208), or that plays the main menu's while that's off, is silent.
-  const ownSource = menu === "settings" ? music.settingsMusic.source : menu === "bigpicture" ? music.bigPictureMusic.source : null;
+  const ownSource = menu === "main" ? null : music[MENU_KEYS[menu]].source;
   const menuOff = ownSource === "off" || ((ownSource === null || ownSource === "main") && music.source === "off");
   const play = music.enabled && !menuOff && holds.size === 0 && !game?.silenced && !(minimized && music.pauseWhenMinimized);
   useInterfaceSounds(interfaceSounds);
@@ -210,16 +219,18 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
     main: mainSpec,
     settings: menuSpec("settings", music.settingsMusic),
     bigpicture: menuSpec("bigpicture", music.bigPictureMusic),
+    rewind: menuSpec("rewind", music.rewindMusic),
   };
   const active = specs[menu];
   const playlists: Record<ChannelId, PlaylistInfo> = {
     main: useChannelPlaylist("main", music.source === "custom", music.sources, music.shuffle),
     settings: useChannelPlaylist("settings", music.settingsMusic.source === "custom", music.settingsMusic.sources, music.settingsMusic.shuffle),
     bigpicture: useChannelPlaylist("bigpicture", music.bigPictureMusic.source === "custom", music.bigPictureMusic.sources, music.bigPictureMusic.shuffle),
+    rewind: useChannelPlaylist("rewind", music.rewindMusic.source === "custom", music.rewindMusic.sources, music.rewindMusic.shuffle),
   };
   const playlist = playlists[active.id];
   const custom = active.mode === "custom";
-  const sources = active.id === "main" ? music.sources : active.id === "settings" ? music.settingsMusic.sources : music.bigPictureMusic.sources;
+  const sources = active.id === "main" ? music.sources : music[MENU_KEYS[active.id]].sources;
 
   useEffect(() => {
     ambientEngine.configure({ play, volume: music.volume, muted: music.muted, active: { id: active.id, mode: active.mode, piece: active.piece } });
@@ -242,7 +253,7 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   const updateMenuMusic = useCallback(
     (which: MenuId, change: Partial<MenuMusic>) =>
       update((current) => {
-        const key = which === "settings" ? "settingsMusic" : "bigPictureMusic";
+        const key = MENU_KEYS[which];
         return { music: { ...current.music, [key]: { ...current.music[key], ...change } } };
       }),
     [update],
@@ -265,6 +276,12 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
         next.delete(token);
         return next;
       });
+  }, []);
+
+  const enterScene = useCallback((id: MenuId) => {
+    const token = Symbol(id);
+    setScenes((current) => [...current, { token, id }]);
+    return () => setScenes((current) => current.filter((scene) => scene.token !== token));
   }, []);
 
   let title = THEME_TITLES[active.piece];
@@ -315,6 +332,7 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
       skip: () => ambientEngine.skip(),
       playlist,
       hold,
+      enterScene,
       inGame: game != null,
       gameSilenced: !!game?.silenced,
       setGameSilenced,
@@ -322,7 +340,7 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
       musicOn,
       toggleMusic,
     }),
-    [music, updateMusic, updateMenuMusic, playlists.main, playlists.settings, playlists.bigpicture, interfaceSounds, setInterfaceSounds, engine.playing, title, status, custom, playlist, hold, game, setGameSilenced, setInGame, musicOn, toggleMusic],
+    [music, updateMusic, updateMenuMusic, playlists.main, playlists.settings, playlists.bigpicture, playlists.rewind, interfaceSounds, setInterfaceSounds, engine.playing, title, status, custom, playlist, hold, enterScene, game, setGameSilenced, setInGame, musicOn, toggleMusic],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -337,4 +355,10 @@ export function useAmbient(): AmbientContext {
 export function useAmbientHold(reason: "video" | "media" | "reading" | "game" | "hidden", active = true) {
   const { hold } = useAmbient();
   useEffect(() => (active ? hold(reason) : undefined), [hold, reason, active]);
+}
+
+/** Plays a screen's own music (the Rewind's, D-355) while the calling component is mounted. */
+export function useAmbientScene(id: MenuId, active = true) {
+  const { enterScene } = useAmbient();
+  useEffect(() => (active ? enterScene(id) : undefined), [enterScene, id, active]);
 }

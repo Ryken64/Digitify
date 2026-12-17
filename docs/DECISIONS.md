@@ -105,6 +105,63 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-356 · Pages that scroll on behind the top bar
+- **Date:** 2026-12-16 · **Approved by:** project owner (showed Home cut off a little below the top bar and asked for things to reach the bar)
+- **Decision:**
+  - A page that scrolls whole (Home, an item, the profile, Settings, Achievements, Search, Downloads, Now playing and the like) now reaches the window's top, behind the top bar, which is see-through around its capsule (and through it in the looks that blur it). The room for the bar is added above what the page shows first, so at the top it looks as before, and its scrollbar starts below the bar.
+  - The bar's height is measured, so the room follows it. A page's own top padding (the profile's, Downloads') keeps adding to it; Settings' Back still sticks where it did.
+  - Library's and Arcade's views keep their header and toolbar in place, the covers scrolling under them, as before; the readers and players are unchanged.
+- **Why:** content stopped in a straight line a little below the bar, which looked cut (D-348 did the same for Now playing's backdrop and Arcade's hidden list).
+
+### D-355 · Digitify Rewind
+- **Date:** 2026-12-16 · **Approved by:** project owner (asked for a yearly recap like Spotify Wrapped or Steam Replay, with animations, offered by itself at the end of each year with no update, and kept to watch again; approved the proposal as given; then asked for music of its own, in the style of the menus', chosen in Settings; then for more animation, covers in their own shape and framing, and an end card with covers where nothing spills over; then for every name whole, sliding when it doesn't fit)
+- **Decision:**
+  - **When:** from December 1, Home shows a card for this year's Rewind; through January, for the year before. The profile's Rewind part lists every year with enough in it (3 days or an hour), and the current one only in December. Nothing in the code names a year.
+  - **What:** a full-screen story of slides that move on by themselves (7 s each; click right or left, the arrow keys, Space to pause, hold to pause, Esc to close): the year's hours and days; time per reading, watching, listening and playing; the top five games, reads and watches with their covers; songs played, the artist and the top five songs; the busiest month, day of the week and hour; the longest streak and the biggest day; things finished and games completed as a wall of covers; what was added, by category; achievements reached; the change from the year before; and a "personality" from where most of the time went. Slides with nothing to tell are left out. It ends on a card, which Copy or Save as picture… gives as a 1080 × 1350 PNG drawn on this computer.
+  - **Covers as in the library:** each cover keeps its box (a game's by its console or store, an item's by its category and the shape chosen for it, a photo's by its own proportions) and its framing (zoom, position, Fit or Fill); a game's art of another shape shows whole over a blur of itself, as in Arcade. They share one height wherever they're shown together.
+  - **Names whole:** the first of a top five shows its whole name, smaller the longer it is; the others, the songs and the card's highlights slide sideways to show the rest when they don't fit (without motion, they go on more lines). The picture puts each highlight's name on up to four lines, smaller the longer it is.
+  - **Motion:** each slide comes in from the depth (from the left going back); the year's digits drop in one by one, the logo turns back like a tape with rings around it; the first of a top five flips in with a glow and the rest slide in; the finished wall pops in, slightly turned; big numbers count up and glow; bars fill with a shine; the year's covers drift faintly at the edges; confetti on the last two slides.
+  - **The card:** the name and year, five of the year's covers fanned in their own shapes, the total, four figures (days active, finished, best streak, added), the year's best with their covers, and the personality. The user's name ends in "…" if long, and the card shrinks to fit a small window. The picture is drawn the same way, its parts spread over the page by how many there are.
+  - **Kept:** each Rewind is saved in the profile's folder (`profile/rewind/<year>.json`) with copies of its covers, so it stays the same even if items are removed later. A past year is kept as made once it has ended; the current one is made again each time it's opened.
+  - **Honest:** it tells only what Digitify recorded, so the first Rewind starts on the first day recorded ("It began on …"), and the hour of the day only from 0.16.5 on (D-354).
+  - **Music:** "Digitify Rewind Music", a fourth original theme generated live like the menus' (D-174): bright and a little nostalgic, like a game's end credits (a soft four-on-the-floor kick and claps, plucked arpeggios, a pumping bass, a lead with a hint of an old console's square wave, a music box on the improvised passes and a rising run every eighth bar), in the menus' key and beat, so opening and closing the Rewind crossfades in step. Settings › Sound › Rewind gives it the menus' four choices: Digitify original, Main menu's, My music (songs of its own) or Off. It follows the menu music's volume and on/off switch; a button in the Rewind's corner mutes it. A library song playing is paused while the Rewind plays its music and goes on when it closes.
+  - Without motion (Settings or the system's reduced motion, or Light mode) the slides show at once and nothing drifts. All offline.
+- **Why:** the year's records were already there (activity, plays, progress, Arcade's sessions, achievements); a story told from them each year needs nothing but the date.
+
+### D-354 · A profile of your own
+- **Date:** 2026-12-16 · **Approved by:** project owner (asked for a more customizable and more useful profile; approved every idea proposed; then asked for a less crowded Showcase whose pointer effect doesn't slide sideways, and Your ratings' covers as in the library)
+- **Decision:**
+  - **Customize page** (next to Edit profile): the page's colour (the app's, from the banner, a preset or any colour), and its parts dragged or moved, shown or hidden, as Home's are.
+  - **Layout:** each part takes a share of the width (a third, half, two thirds or all of it); parts next to each other share a row while they fit, all as tall as the tallest, so the page is short and uses its width. The usual order: Showcase; At a glance; Activity calendar with Streaks; This year so far, Goals and Your library; Pick up where you left off; Most played with Completed; Where your time goes; Timeline with Achievements; Most listened with Your ratings; Consoles & launchers with Rewind. The Timeline scrolls in its own box. Below 1080 px rows share the width evenly.
+  - **Showcase:** up to five favourites, games or anything in the library, each with up to 80 characters of your words. All of them one height, each as wide as its cover's shape, centred in one row (the height goes down, to 130 px at least, before they wrap). Under each cover only its name (on up to two lines) and your words (two lines at most). Pointed at, the cover rises and grows a little with a glow in the page's colour, and its whole name comes up from its foot (not over a cover with no picture, which shows its name already).
+  - **Achievements by your name:** up to three, chosen from the Achievements part, shown under the name and on the share card.
+  - **Status:** a line of your own (60 characters) in Edit profile, or, if chosen, what's going on while it does: the game running, the video or the song playing.
+  - **Banner video:** Change banner › A video… plays an MP4 or WebM (up to 150 MB) silently across the top, with Adjust as for pictures; its first frame (FFmpeg) shows while it loads and without motion.
+  - **Activity:** the year's calendar of days (Home's), each day opening what was read, watched, listened to and played that day, songs played, things finished and added.
+  - **Streaks:** the current run, whether today counts yet, the last seven days, and the best run with its dates.
+  - **Goals for the year:** things finished (all, or per category), games completed, hours of reading, watching, listening or playing, with bars; a new year starts fresh, with last year's goals offered.
+  - **Pick up where you left off:** things started and not finished (Continue) and games played and not completed (Play).
+  - **Where your time goes:** time per console or store, per category and genre, per day of the week and hour of the day. The hour is recorded from 0.16.5 on (a new `activity_hours` table, filled as time is counted), and the part says so.
+  - **Your ratings:** each cover in its own shape and framing, as in the library and Arcade.
+  - **Timeline:** finished, completed, started playing, added (grouped by day) and achievements, by month, older ones on request.
+  - The share card takes the page's colour and the achievements by the name.
+- **Why:** the profile only showed figures; these make it the user's own and something to come back to, all from what Digitify already records, with no account.
+
+### D-353 · Covers that stay lifted at their bottom edge
+- **Date:** 2026-12-16 · **Approved by:** project owner (reported an Arcade game flickering, as if chosen and let go over and over, with the pointer held near its bottom corner)
+- **Decision:** a cover that lifts when pointed at keeps the pointer under it: Arcade's games get an invisible strip as tall as the lift under them while lifted, and the profile's game shelf lifts each cover when its row is pointed at, the row staying put.
+- **Why:** lifted 4 px by its own hover, a cover left a pointer near its bottom edge no longer over it, dropped, was pointed at again and lifted, without end.
+
+### D-352 · Installers with Digitify's look
+- **Date:** 2026-12-16 · **Approved by:** project owner (asked for branded, more professional installer pages; chose branded images over a dark custom template, and a styled Arch script)
+- **Decision:** Windows' installer keeps Windows' own window, with Digitify's art on it: a tall panel (logo, name, "Your media library and universal game launcher") on the Welcome and Finish pages, a logo banner at the top of the other pages and of the uninstaller, Digitify's icon on both, and its own Welcome and Finish texts (no account, your library stays on this computer; "Open Digitify now"). The art is drawn from `src-tauri/installer/art.html` by `npm run installer-art` into the BMPs the installer needs, at twice their size for sharp high-DPI screens. Linux's Arch script shows a Digitify banner, five numbered steps with ✔ marks and a box at the end; colours only on a real terminal, none with `NO_COLOR`. What either installs is unchanged.
+- **Why:** the default installer looked generic; Windows' own controls stay, so it works everywhere and nothing looks half dark, half light.
+
+### D-351 · Arcade's covers laid out again after a fold
+- **Date:** 2026-12-16 · **Approved by:** project owner (reported the games coming back bigger, fewer to a row, with a gap at the right, after folding and unfolding their heading)
+- **Decision:** a grid of covers laid out in rows (Arcade's, Search's games) is laid out again whenever its covers come or go, not only when its width changes: unfolded, they're back in their rows as before.
+- **Why:** covers given back at the same width kept their own sizes until the window changed.
+
 ### D-350 · Arcade's boxes, clean and close together
 - **Date:** 2026-12-14 · **Approved by:** project owner (asked for nothing under the games and less room between them, as a launcher's library, where it's from and the hours shown with the name, under a line)
 - **Decision:** Arcade's boxes (and the games Search finds) have **nothing under them**, and are **16 px apart** each way (were 26 down, 20 across). Pointed at, or reached with the keyboard, the label over the box shows the game's **name**, a fine line, then **where it's from and the time played**, smaller and quieter. Home's game rows are as they were.

@@ -9,10 +9,10 @@
 
 import { onLinux } from "../api";
 import { MorningLounge, Synth, type VoiceOptions } from "./lounge";
-import { BigPictureTheme, SettingsTheme, type Piece } from "./themes";
+import { BigPictureTheme, RewindTheme, SettingsTheme, type Piece } from "./themes";
 
-export type ChannelId = "main" | "settings" | "bigpicture";
-export type PieceName = "lounge" | "settings" | "bigpicture";
+export type ChannelId = "main" | "settings" | "bigpicture" | "rewind";
+export type PieceName = "lounge" | "settings" | "bigpicture" | "rewind";
 
 /** What a menu plays: one of Digitify's themes, or the user's music of that channel. */
 export interface ChannelSpec {
@@ -103,7 +103,7 @@ class AmbientEngine {
   private idleTimer = 0;
   private unlockArmed = false;
   private settings: EngineSettings = { play: false, volume: 70, muted: false, active: { id: "main", mode: "piece", piece: "lounge" } };
-  private channels: Record<ChannelId, Channel> = { main: newChannel(), settings: newChannel(), bigpicture: newChannel() };
+  private channels: Record<ChannelId, Channel> = { main: newChannel(), settings: newChannel(), bigpicture: newChannel(), rewind: newChannel() };
   private listeners = new Set<() => void>();
   private state: EngineState = { unlocked: true, playing: false, track: null, failed: false };
 
@@ -165,6 +165,7 @@ class AmbientEngine {
         lounge: voice((out) => new MorningLounge(synth, out)),
         settings: voice((out) => new SettingsTheme(synth, out)),
         bigpicture: voice((out) => new BigPictureTheme(synth, out)),
+        rewind: voice((out) => new RewindTheme(synth, out)),
       },
     };
     return this.graph;
@@ -293,12 +294,12 @@ class AmbientEngine {
   private apply() {
     const { play, active } = this.settings;
     let playing = false;
-    for (const name of ["lounge", "settings", "bigpicture"] as PieceName[]) {
+    for (const name of ["lounge", "settings", "bigpicture", "rewind"] as PieceName[]) {
       const on = play && active.mode === "piece" && active.piece === name;
       this.setPiece(name, on);
       playing ||= on;
     }
-    for (const id of ["main", "settings", "bigpicture"] as ChannelId[]) {
+    for (const id of ["main", "settings", "bigpicture", "rewind"] as ChannelId[]) {
       const on = this.customOn(id);
       this.setCustom(id, on);
       playing ||= on;

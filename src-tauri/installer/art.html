@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- Windows installer's artwork (D-352), drawn by scripts/installer-art.mjs at twice its size:
+     #side, the Welcome and Finish pages' panel (164 × 314); #head, the other pages' banner (150 × 57). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: "Nunito";
+        src: url("../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2") format("woff2");
+        font-weight: 200 1000;
+      }
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #0b1220;
+        font-family: "Nunito", sans-serif;
+        color: #fff;
+      }
+      .art {
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(120% 60% at 50% 30%, rgba(53, 178, 239, 0.34), transparent 62%),
+          radial-gradient(90% 50% at 10% 100%, rgba(166, 107, 255, 0.22), transparent 70%),
+          linear-gradient(180deg, #13284a 0%, #0d1a31 55%, #0a1222 100%);
+      }
+      /* Faint diagonal lines, as the app's own background has. */
+      .art::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 14px);
+      }
+      .logo {
+        display: block;
+        filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(69, 185, 239, 0.45));
+      }
+      #side {
+        width: 164px;
+        height: 314px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      #side .logo {
+        width: 74px;
+        height: 74px;
+        margin-top: 62px;
+      }
+      #side .name {
+        position: relative;
+        margin-top: 14px;
+        font-size: 25px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+      #side .line {
+        position: relative;
+        width: 34px;
+        height: 3px;
+        margin: 10px 0 11px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #45b9ef, #127fbb);
+      }
+      #side .tag {
+        position: relative;
+        max-width: 132px;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.35;
+        color: rgba(255, 255, 255, 0.78);
+      }
+      #side .foot {
+        position: absolute;
+        bottom: 16px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.5);
+      }
+      #head {
+        width: 150px;
+        height: 57px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      #head .logo {
+        position: relative;
+        width: 30px;
+        height: 30px;
+      }
+      #head .name {
+        position: relative;
+        font-size: 19px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+      body:not(.side) #side,
+      body:not(.head) #head {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="side" class="art">
+      <img class="logo" src="../icons/app-icon.svg" alt="" />
+      <div class="name">Digitify</div>
+      <div class="line"></div>
+      <div class="tag">Your media library and universal game launcher</div>
+      <div class="foot"><span>Library</span><span>·</span><span>Arcade</span></div>
+    </div>
+    <div id="head" class="art">
+      <img class="logo" src="../icons/app-icon.svg" alt="" />
+      <div class="name">Digitify</div>
+    </div>
+    <script>
+      document.body.className = location.hash.slice(1);
+    </script>
+  </body>
+</html>

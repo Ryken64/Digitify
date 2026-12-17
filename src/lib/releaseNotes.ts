@@ -12,6 +12,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.5",
+    date: "2026-12-16",
+    added: [
+      { icon: "film", title: "Digitify Rewind", text: "Your year as an animated story: your games, books, films and songs of the year with their covers, your rhythm, streaks and more, whole names, and a card to share at the end. It has music of its own (Settings › Sound › Rewind). It's on Home every December and January, and kept on your profile to watch again." },
+      { icon: "monitor", title: "A profile of your own", text: "Laid out to use your window's width. Customize page gives it your colour and your order. Add a showcase of favourites, achievements by your name, a status, or a video banner. New parts: a calendar of your days, streaks, goals for the year, what you left half done, where your time goes and a timeline." },
+      { icon: "download", title: "Installers with Digitify's look", text: "Windows' installer shows Digitify's art and its own words on every page, and the Arch script shows its steps one by one." },
+    ],
+    fixed: [
+      "Pages scroll on up behind the top bar, instead of stopping a little below it.",
+      "A game pointed at near its bottom edge, in Arcade or on your profile, stays lifted instead of flickering.",
+      "Arcade's games come back in their rows after their heading is folded and unfolded, instead of bigger and with a gap at the right.",
+    ],
+  },
+  {
     version: "0.16.4",
     date: "2026-12-14",
     added: [

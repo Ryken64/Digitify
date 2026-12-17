@@ -13,7 +13,7 @@ const longDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 /** The activity calendar (D-067): every day of a year as a square, darker the more time it had. */
-export function ActivityCalendar({ year, onYear, extra }: { year: number; onYear: (year: number) => void; extra?: ReactNode }) {
+export function ActivityCalendar({ year, onYear, extra, onDay }: { year: number; onYear: (year: number) => void; extra?: ReactNode; onDay?: (day: string) => void }) {
   const thisYear = new Date().getFullYear();
   const days = useQuery({ queryKey: ["activity-calendar", year], queryFn: () => api.activityCalendar(year), staleTime: 60_000 });
   const [hover, setHover] = useState<{ day: string; seconds: number; x: number; y: number } | null>(null);
@@ -75,7 +75,9 @@ export function ActivityCalendar({ year, onYear, extra }: { year: number; onYear
             cell ? (
               <span
                 key={cell.day}
-                className={`calendar-day level-${level(cell.seconds)}${cell.future ? " future" : ""}${cell.day === today ? " today" : ""}`}
+                className={`calendar-day level-${level(cell.seconds)}${cell.future ? " future" : ""}${cell.day === today ? " today" : ""}${onDay && !cell.future ? " pickable" : ""}`}
+                // The profile's calendar (D-354): a day's own detail.
+                onClick={onDay && !cell.future ? () => onDay(cell.day) : undefined}
                 onMouseEnter={(event) => {
                   const box = frame.current!.getBoundingClientRect();
                   const r = event.currentTarget.getBoundingClientRect();

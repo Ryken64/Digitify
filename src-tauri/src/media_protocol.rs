@@ -43,8 +43,26 @@ fn route<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Routed {
         (Some("picture"), Some(item)) => picture(app, item, request),
         (Some("preview"), Some(item)) => preview(app, item, request),
         (Some("clip"), Some(item)) => game_clip(app, item, request),
+        // The profile banner's video (D-354); what comes after the name only tells one from the next.
+        (Some("profile-banner"), Some(_)) => match crate::profile::banner_video(app) {
+            Some((file, mime)) => stream(&file, mime, request),
+            None => Err((StatusCode::NOT_FOUND, "no banner video".into())),
+        },
+        (Some("rewind"), Some(cover)) => rewind_cover(app, cover),
         _ => Err((StatusCode::NOT_FOUND, format!("unknown resource {path}"))),
     }
+}
+
+/// A cover kept with a year's Rewind (D-355), `<year>/<key>`: there even if it left the library.
+fn rewind_cover<R: Runtime>(app: &AppHandle<R>, cover: &str) -> Routed {
+    let file = crate::rewind::cover_file(app, cover).ok_or_else(|| (StatusCode::NOT_FOUND, format!("no Rewind cover {cover}")))?;
+    let bytes = std::fs::read(file).map_err(|_| (StatusCode::NOT_FOUND, format!("no Rewind cover {cover}")))?;
+    Response::builder()
+        .header(header::CONTENT_TYPE, "image/jpeg")
+        .header(header::CACHE_CONTROL, "max-age=31536000, immutable")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 /// `?still` asks for an animated cover's first frame (Lighter effects, D-214).

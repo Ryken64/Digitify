@@ -123,7 +123,7 @@ export function justifyRows(natural: number[], breaks: ReadonlySet<number>, widt
  * size, so it never shows one way first and moves after.
  */
 export function useBlockRows(ref: RefObject<HTMLElement | null>, tile: string, deps: unknown[]) {
-  const state = useRef<{ el: HTMLElement | null; deps: unknown[]; observer: ResizeObserver | null; place: ((force: boolean) => void) | null }>({ el: null, deps: [], observer: null, place: null });
+  const state = useRef<{ el: HTMLElement | null; deps: unknown[]; observer: ResizeObserver | null; children: MutationObserver | null; place: ((force: boolean) => void) | null }>({ el: null, deps: [], observer: null, children: null, place: null });
   // After every render: a new grid (Arcade's All games again after its collections, D-260) is laid
   // out at once, whatever the deps say; the same grid again when the deps change.
   useLayoutEffect(() => {
@@ -131,7 +131,9 @@ export function useBlockRows(ref: RefObject<HTMLElement | null>, tile: string, d
     const el = ref.current;
     if (el !== s.el) {
       s.observer?.disconnect();
+      s.children?.disconnect();
       s.observer = null;
+      s.children = null;
       s.el = el;
       s.deps = deps;
       s.place = el ? rowPlacer(el, tile) : null;
@@ -141,6 +143,10 @@ export function useBlockRows(ref: RefObject<HTMLElement | null>, tile: string, d
       // Again only when its width changes: its height follows the covers' sizes.
       s.observer = new ResizeObserver(() => place(false));
       s.observer.observe(el, { box: "border-box" });
+      // And when its covers come or go at the same width: a console's or the view's heading folded
+      // and unfolded again (D-351) gives back covers that would otherwise keep their own sizes.
+      s.children = new MutationObserver(() => place(true));
+      s.children.observe(el, { childList: true });
       return;
     }
     if (deps.length !== s.deps.length || deps.some((d, i) => !Object.is(d, s.deps[i]))) {
@@ -148,7 +154,13 @@ export function useBlockRows(ref: RefObject<HTMLElement | null>, tile: string, d
       s.place?.(true);
     }
   });
-  useEffect(() => () => state.current.observer?.disconnect(), []);
+  useEffect(
+    () => () => {
+      state.current.observer?.disconnect();
+      state.current.children?.disconnect();
+    },
+    [],
+  );
 }
 
 /** Lays out one grid's rows (see useBlockRows); `force` lays them out even at the same width. */

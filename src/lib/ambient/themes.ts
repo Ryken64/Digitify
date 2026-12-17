@@ -242,3 +242,102 @@ export class BigPictureTheme extends Theme {
     if (position === 7 && Math.random() < 0.25) synth.voice(t, pick(chord.tones) + 12, B_SHIMMER, echo);
   }
 }
+
+// ------------------------------------------------------------------------------------------------
+// "Digitify Rewind Music" (D-355)
+//
+// For the year's story: bright and a little nostalgic, like the end credits of a game you loved. A
+// soft four-on-the-floor kick with claps on two and four, plucked arpeggios, a pad, a pumping bass,
+// and a lead with a hint of an old console's square wave, echoing; the improvised passes add a
+// music box, and every eighth bar ends on a rising run, as if the tape rewinds. Same key, beat and
+// swing as the other themes, so it crossfades in step.
+
+// Fmaj7, Am7, Bbmaj7, Cadd9, Dm7, Bbmaj7, Gm7, Csus4.
+const REWIND_CHORDS: Chord[] = [
+  { keys: [57, 60, 64, 67], bass: 41, tones: [72, 76, 77, 79, 81] },
+  { keys: [55, 60, 64, 69], bass: 45, tones: [72, 76, 79, 81, 84] },
+  { keys: [58, 62, 65, 69], bass: 46, tones: [74, 77, 81, 82, 86] },
+  { keys: [55, 60, 62, 67], bass: 48, tones: [72, 74, 76, 79, 84] },
+  { keys: [57, 60, 62, 65], bass: 38, tones: [74, 77, 81, 84, 86] },
+  { keys: [58, 62, 65, 69], bass: 46, tones: [74, 77, 81, 82, 86] },
+  { keys: [55, 58, 62, 65], bass: 43, tones: [74, 77, 79, 82, 86] },
+  { keys: [55, 60, 65, 67], bass: 48, tones: [72, 77, 79, 84, 89] },
+];
+
+const REWIND_THEME = [
+  [72, 0, 77, 0, 79, 0, 81, 0],
+  [79, 0, 76, 0, 72, 0, 76, 79],
+  [81, 0, 82, 0, 81, 0, 77, 0],
+  [79, 0, 0, 0, 76, 0, 74, 0],
+  [77, 0, 81, 0, 84, 0, 81, 0],
+  [82, 0, 81, 0, 77, 0, 74, 0],
+  [74, 0, 77, 0, 79, 0, 82, 81],
+  [79, 0, 0, 0, 77, 0, 0, 0],
+];
+
+// The arpeggio climbs the chord and comes back, an octave up on the off-beats.
+const CLIMB = [0, 1, 2, 3, 1, 2, 3, 2];
+const R_KICK: VoiceOptions = { gain: 0.2, attack: 0.002, decay: 0.2, lowpass: 180 };
+const R_PAD: VoiceOptions = { gain: 0.01, attack: 0.9, decay: EIGHTH * 9, lowpass: 2000, partials: [[1, 1], [2, 0.3], [3, 0.08]] };
+const R_PLUCK: VoiceOptions = { gain: 0.024, attack: 0.003, decay: 0.32, lowpass: 3600, partials: [[1, 1], [2, 0.3], [3, 0.1]] };
+const R_BASS: VoiceOptions = { type: "triangle", gain: 0.24, attack: 0.006, decay: 0.34, lowpass: 520 };
+const R_LEAD: VoiceOptions = { gain: 0.062, attack: 0.008, decay: 0.75, lowpass: 3800, partials: [[1, 1], [3, 0.2], [5, 0.07]] };
+const R_BOX: VoiceOptions = { gain: 0.03, attack: 0.002, decay: 1.4, partials: [[1, 1], [4, 0.2], [7.5, 0.05]] };
+const R_RUN: VoiceOptions = { gain: 0.02, attack: 0.002, decay: 0.5, partials: [[1, 1], [2.76, 0.3]] };
+
+export class RewindTheme extends Theme {
+  /** The lead's echo, a dotted eighth, as Big Picture's bell has. */
+  private readonly echo: AudioNode;
+
+  constructor(synth: Synth, output: AudioNode) {
+    super(synth, output, EIGHTH, SWING);
+    const { ctx } = synth;
+    const delay = ctx.createDelay(2);
+    delay.delayTime.value = EIGHTH * 1.5;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.28;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.26;
+    delay.connect(feedback).connect(delay);
+    delay.connect(wet).connect(output);
+    const send = ctx.createGain();
+    send.connect(output);
+    send.connect(delay);
+    this.echo = send;
+  }
+
+  protected play(step: number, t: number) {
+    const bar = Math.floor(step / 8) % 8;
+    const position = step % 8;
+    const pass = Math.floor(step / 64);
+    const chord = REWIND_CHORDS[bar];
+    const { synth, output, echo } = this;
+
+    // The beat: a soft kick on every beat, claps (two quick bursts) on two and four, hats between.
+    if (position % 2 === 0) synth.voice(t, 33, R_KICK, output);
+    if (position === 2 || position === 6) {
+      synth.shaker(t, 0.05, output);
+      synth.shaker(t + 0.012, 0.035, output);
+    }
+    if (position % 2 === 1) synth.shaker(t, 0.014, output);
+    if (position === 0) for (const key of chord.keys) synth.voice(t, key, R_PAD, output);
+    // The bass pumps: the root, then its octave pushing ahead of the beat.
+    if (position === 0) synth.voice(t, chord.bass, R_BASS, output);
+    if (position === 3 || position === 6) synth.voice(t, chord.bass + 12, { ...R_BASS, gain: 0.14, decay: 0.22 }, output);
+    synth.voice(t, chord.keys[CLIMB[position]] + (position % 2 ? 12 : 0), R_PLUCK, output);
+
+    let note = 0;
+    if (pass % 2 === 0) note = REWIND_THEME[bar][position];
+    else if (position % 2 === 0 && Math.random() < 0.42) note = pick(chord.tones);
+    if (note) synth.voice(t, note, R_LEAD, echo);
+    // A music box answers on the improvised passes.
+    if (pass % 2 === 1 && (position === 3 || position === 7) && Math.random() < 0.5) synth.voice(t, pick(chord.tones) + 12, R_BOX, echo);
+    // The last bar ends rising, two notes an eighth, louder as it climbs.
+    if (bar === 7 && position >= 4) {
+      const run = chord.tones;
+      const i = (position - 4) * 2;
+      synth.voice(t, run[i % run.length] + 12, { ...R_RUN, gain: 0.012 + position * 0.003 }, output);
+      synth.voice(t + EIGHTH / 2, run[(i + 1) % run.length] + 12, { ...R_RUN, gain: 0.014 + position * 0.003 }, output);
+    }
+  }
+}

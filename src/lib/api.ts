@@ -1231,7 +1231,7 @@ export const api = {
   backupRestore: (name: string) => invoke<void>("backup_restore", { name }),
   backupReveal: (name: string | null) => invoke<void>("backup_reveal", { name }),
   filesRelink: (folder: string) => invoke<RelinkReport>("files_relink", { folder }),
-  ambientPlaylist: (sources: MusicSource[], slot: "main" | "settings" | "bigpicture" = "main") => invoke<AmbientPlaylist>("ambient_playlist", { sources, slot }),
+  ambientPlaylist: (sources: MusicSource[], slot: "main" | "settings" | "bigpicture" | "rewind" = "main") => invoke<AmbientPlaylist>("ambient_playlist", { sources, slot }),
   ambientTrackInfo: (generation: number, id: number) => invoke<TrackDetails>("ambient_track_info", { generation, id }),
 
   categories: () => invoke<Category[]>("categories_list"),
@@ -1384,6 +1384,19 @@ export const api = {
   /** A picture of one's own kept in the artwork store (D-183); its key, for artworkUrl. */
   artworkImport: (path: string) => invoke<string>("artwork_import", { path }),
   profileSetView: (kind: "avatar" | "banner", view: ProfileView) => invoke<void>("profile_set_view", { kind, view }),
+  profileSetLayout: (theme: string, sections: ProfileSection[]) => invoke<void>("profile_set_layout", { theme, sections }),
+  profileSetShowcase: (showcase: Showcased[]) => invoke<void>("profile_set_showcase", { showcase }),
+  profileSetBadges: (badges: string[]) => invoke<void>("profile_set_badges", { badges }),
+  profileSetStatus: (status: string, auto: boolean) => invoke<void>("profile_set_status", { status, auto }),
+  profileSetGoals: (year: number, goals: YearGoal[]) => invoke<void>("profile_set_goals", { year, goals }),
+  profileSetBannerVideo: (path: string) => trackBusy("profile_set_banner_video", invoke<void>("profile_set_banner_video", { path })),
+  activityDay: (day: string) => invoke<DayDetail>("activity_day", { day }),
+  profileInsights: () => invoke<ProfileInsights>("profile_insights"),
+  profileBacklog: () => invoke<{ items: Started[]; games: Started[] }>("profile_backlog"),
+  profileTimeline: (before: string | null) => invoke<ProfileEvent[]>("profile_timeline", { before }),
+  profileYearProgress: (year: number) => invoke<YearProgress>("profile_year_progress", { year }),
+  rewindList: () => invoke<RewindList>("rewind_list"),
+  rewindGet: (year: number) => invoke<Rewind>("rewind_get", { year }),
   profileSetFrame: (shape: Profile["shape"], ring: Profile["ring"]) => invoke<void>("profile_set_frame", { shape, ring }),
   /** The share card's PNG, sent as it is (not as JSON), saved where the user chose. */
   profileSavePng: (path: string, png: Uint8Array) => trackBusy("profile_save_png", callCore<void>("profile_save_png", png, { headers: { path: encodeURIComponent(path) } })),
@@ -1568,6 +1581,11 @@ export const onLinux = typeof navigator !== "undefined" && /Linux/.test(navigato
 /** The core's private `digitify` scheme: `http://digitify.localhost` on Windows, `digitify://localhost` elsewhere. */
 const MEDIA = onLinux ? "digitify://localhost" : "http://digitify.localhost";
 
+/** The profile banner's video (D-354), by its token. */
+export const profileBannerVideoUrl = (token: string) => `${MEDIA}/profile-banner/${encodeURIComponent(token)}`;
+/** A cover kept with a year's Rewind (D-355). */
+export const rewindCoverUrl = (year: number, key: string) => `${MEDIA}/rewind/${year}/${key}`;
+
 /** How a disc drive is named: "E:" on Windows, "sr0" on Linux (its device, `/dev/sr0`). */
 export function driveName(letter: string): string {
   return /^\d$/.test(letter) ? `sr${letter}` : `${letter}:`;
@@ -1747,6 +1765,155 @@ export interface Profile {
   /** The picture's frame (D-150). */
   shape: "circle" | "rounded" | "hexagon";
   ring: "rainbow" | "accent" | "gold" | "none";
+  /** D-354: the page's colour ("app", "banner" or a #rrggbb), its sections in order and which show. */
+  theme: string;
+  sections: ProfileSection[];
+  showcase: Showcased[];
+  /** Achievements shown by the name, by their keys. */
+  badges: string[];
+  status: string;
+  /** What's playing or running shows instead of the status while it does. */
+  statusAuto: boolean;
+  yearGoals: { year: number; goals: YearGoal[] };
+  /** The banner's video, when it has one: a token that changes with it; `banner` is its first frame. */
+  bannerVideo: string | null;
+}
+
+export interface ProfileSection {
+  key: string;
+  shown: boolean;
+}
+
+/** A favourite in the profile's showcase (D-354). */
+export interface Showcased {
+  kind: "item" | "game";
+  id: number;
+  note: string;
+}
+
+/** A goal for the year (D-354): `finished`, `finished:<category key>`, `games`, or hours of `read`, `watch`, `listen`, `play`. */
+export interface YearGoal {
+  kind: string;
+  target: number;
+}
+
+/** What a day of the activity calendar held (D-354). */
+export interface DayDetail {
+  day: string;
+  items: { id: number; kind: string; seconds: number }[];
+  games: { id: number; kind: string; seconds: number }[];
+  tracks: number;
+  finished: string[];
+  added: number;
+}
+
+export interface Run {
+  days: number;
+  start: string | null;
+  end: string | null;
+}
+
+/** The profile's deeper figures (D-354). */
+export interface ProfileInsights {
+  streaks: { current: Run; best: Run; today: boolean; week: boolean[] };
+  consoles: { platform: string; store: string | null; seconds: number; games: number }[];
+  genres: { name: string; seconds: number }[];
+  categories: { name: string; seconds: number }[];
+  /** Sunday first. */
+  weekdays: number[];
+  /** From midnight. */
+  hours: number[];
+  hoursSince: string | null;
+}
+
+export interface Started {
+  id: number;
+  fraction: number;
+  at: string;
+}
+
+export interface ProfileEvent {
+  kind: "finished" | "completed" | "started" | "added" | "achievement";
+  at: string;
+  title: string;
+  id: number | null;
+  count: number;
+  place: string | null;
+}
+
+export interface YearProgress {
+  year: number;
+  finished: number;
+  byCategory: { key: string; name: string; count: number }[];
+  games: number;
+  read: number;
+  watch: number;
+  listen: number;
+  play: number;
+}
+
+/** An entry of a Rewind (D-355): an item, a game, a song or an artist. */
+export interface RewindEntry {
+  id: number | null;
+  title: string;
+  place: string | null;
+  /** Seconds, or plays for a song or an artist. */
+  count: number;
+  /** Its cover, kept with the Rewind. */
+  cover: string | null;
+  /** What its cover needs to keep its box and its framing (D-355). */
+  kind?: "game" | "item" | null;
+  handler?: Handler | null;
+  category?: string | null;
+  shape?: CoverShape | null;
+  aspect?: number | null;
+  platform?: ArcadePlatform | null;
+  store?: ArcadeStore | null;
+  view?: CoverView | null;
+}
+
+/** A year in Digitify (D-355). */
+export interface Rewind {
+  year: number;
+  madeAt: string;
+  closed: boolean;
+  read: number;
+  pictures: number;
+  watch: number;
+  listen: number;
+  play: number;
+  daysActive: number;
+  streak: number;
+  streakStart: string | null;
+  streakEnd: string | null;
+  months: number[];
+  weekdays: number[];
+  bestDay: string | null;
+  bestDaySeconds: number;
+  peakHour: number | null;
+  firstDay: string | null;
+  topGames: RewindEntry[];
+  topReads: RewindEntry[];
+  topWatches: RewindEntry[];
+  topTracks: RewindEntry[];
+  topArtists: RewindEntry[];
+  tracksPlayed: number;
+  artists: number;
+  gamesPlayed: number;
+  newGames: number;
+  finished: number;
+  finishedList: RewindEntry[];
+  completed: RewindEntry[];
+  added: number;
+  addedByCategory: RewindEntry[];
+  achievements: string[];
+  previous: number | null;
+}
+
+export interface RewindList {
+  offer: number | null;
+  years: number[];
+  saved: { year: number; closed: boolean; madeAt: string; total: number }[];
 }
 
 /** A picture in its frame (D-150): zoomed in 1 to 4 times, around a point 0 to 100 % across and down. */

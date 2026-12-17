@@ -166,6 +166,8 @@ fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, res
                  ON CONFLICT (day, game_id) DO UPDATE SET seconds = seconds + excluded.seconds",
                 params![id, seconds],
             )?;
+            // And by the hour (D-354).
+            crate::stats::add_hours(conn, "play", seconds)?;
             Ok(())
         });
     }

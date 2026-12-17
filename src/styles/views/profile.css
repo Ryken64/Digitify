@@ -33,7 +33,7 @@
   }
 }
 .profile-page {
-  padding-top: 12px;
+  padding-top: calc(var(--top-room, 0px) + 12px);
 }
 .profile-hero {
   position: relative;
@@ -304,9 +304,10 @@
 }
 .profile-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
 .profile-bars {
   display: grid;
@@ -418,7 +419,9 @@
   box-shadow: var(--cover-shadow);
   transition: transform 0.2s var(--ease);
 }
-.profile-shelf-art:hover {
+/* D-353: lifted by its row, which stays put, so the cover never slips from under the pointer. */
+.profile-shelf li:hover .profile-shelf-art,
+.profile-shelf-art:focus-visible {
   transform: translateY(-4px);
 }
 .profile-shelf strong {
@@ -731,4 +734,788 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* ---------------------------------------------------------------- a profile of your own (D-354) */
+
+.profile-section-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-section-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.profile-bar-track span:not([style*="background"]) {
+  background: var(--bar);
+}
+
+/* The status line, alive (a beating dot) while something plays. */
+@keyframes profile-beat {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, #30a46c 0%, transparent);
+  }
+}
+.profile-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 8px 0 0;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-status-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.profile-status.live .profile-status-dot {
+  background: #30a46c;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #30a46c 55%, transparent);
+  animation: profile-beat 1.6s ease-out infinite;
+}
+.profile-status-auto {
+  margin-top: -4px;
+}
+
+/* Achievements by the name. */
+.profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 7px;
+  border: 1px solid color-mix(in srgb, #f2b33d 55%, transparent);
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, #f2b33d 26%, transparent), color-mix(in srgb, #f2b33d 10%, transparent));
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.profile-badge svg {
+  color: #e9a422;
+}
+.profile-badge-choices {
+  display: grid;
+  gap: 8px;
+  max-height: 52vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.profile-badge-choices button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-badge-choices button > span:nth-child(2) {
+  display: grid;
+}
+.profile-badge-choices button[aria-pressed="true"] {
+  border-color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+.profile-badge-choices button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.profile-badge-check {
+  color: var(--accent-text);
+}
+
+/* Customize page: the colour, then the parts as Home's are arranged. */
+.profile-arrange-notice {
+  margin-bottom: 14px;
+}
+.profile-theme-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+}
+.profile-theme-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 4px;
+  font-weight: 800;
+}
+.profile-theme-picker .btn[aria-pressed="true"] {
+  border-color: var(--accent-bright);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.profile-theme-swatches {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: 6px;
+}
+.profile-theme-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  transition: transform var(--duration) var(--ease);
+}
+.profile-theme-swatch:hover {
+  transform: scale(1.1);
+}
+.profile-theme-swatch[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text);
+}
+.profile-theme-custom {
+  overflow: hidden;
+  background: conic-gradient(#ef5f4f, #f2a516, #3fae49, #1592d0, #8b5cf6, #ef5f4f);
+}
+.profile-theme-custom input {
+  position: absolute;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  opacity: 0;
+  cursor: pointer;
+}
+.profile-arrange-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+/* Showcase: one height for every favourite, each as wide as its cover's shape, centred; the words
+   under it never wider than its cover. */
+.profile-showcase-list {
+  --h: 230px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 22px 26px;
+  margin: 16px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.profile-showcase-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: clamp(150px, calc(var(--h) * var(--a, 0.667)), 420px);
+  min-width: 0;
+  animation: profile-rise 0.6s var(--spring) both;
+}
+.profile-showcase-card:nth-child(2) {
+  animation-delay: 80ms;
+}
+.profile-showcase-card:nth-child(3) {
+  animation-delay: 160ms;
+}
+.profile-showcase-card:nth-child(4) {
+  animation-delay: 240ms;
+}
+.profile-showcase-card:nth-child(5) {
+  animation-delay: 320ms;
+}
+.profile-showcase-art {
+  position: relative;
+  display: block;
+  align-self: center;
+  width: min(100%, calc(var(--h) * var(--a, 0.667)));
+  height: var(--h);
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3), 0 0 0 2px color-mix(in srgb, var(--accent-bright) 45%, transparent);
+  transition:
+    transform 0.3s var(--spring),
+    box-shadow 0.3s ease;
+}
+.profile-showcase-card:is(:hover, :focus-within) .profile-showcase-art {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.38), 0 0 0 2px var(--accent-bright), 0 0 26px color-mix(in srgb, var(--accent-bright) 45%, transparent);
+}
+/* The whole name, coming up from the cover's foot while it's pointed at. */
+.profile-showcase-caption {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  max-height: 100%;
+  padding: 26px 10px 9px;
+  overflow: hidden;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.82) 38%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  transform: translateY(100%);
+  transition:
+    transform 0.32s var(--ease),
+    opacity 0.2s ease;
+  pointer-events: none;
+}
+.profile-showcase-card:is(:hover, :focus-within) .profile-showcase-caption {
+  opacity: 1;
+  transform: none;
+}
+.profile-showcase-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-showcase-card strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.profile-showcase-card p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.profile-showcase-edit {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.profile-showcase-edit li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.profile-showcase-edit li.muted {
+  display: block;
+  padding: 10px;
+  border-style: dashed;
+}
+.profile-showcase-edit-kind {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.profile-showcase-find {
+  display: flex;
+  width: 100%;
+}
+.profile-showcase-find .input {
+  flex: 1;
+}
+.profile-showcase-found {
+  display: grid;
+  gap: 4px;
+  max-height: 34vh;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.profile-showcase-found button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-showcase-found button:hover:not(:disabled) {
+  background: var(--hover, color-mix(in srgb, var(--text) 6%, transparent));
+}
+.profile-showcase-found button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The calendar's days open their detail. */
+.calendar-day.pickable {
+  cursor: pointer;
+  transition: transform 0.12s var(--ease);
+}
+.calendar-day.pickable:hover {
+  transform: scale(1.35);
+  outline: 1.5px solid var(--text);
+  outline-offset: 0;
+}
+.profile-activity .calendar {
+  margin-top: 10px;
+}
+.profile-day-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-day-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.profile-day-list a {
+  min-width: 0;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+.profile-day-list li > svg {
+  color: var(--accent-text);
+}
+.profile-day-facts {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.profile-day-facts:empty {
+  display: none;
+}
+
+/* Streaks. */
+@keyframes profile-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(3deg);
+  }
+}
+.profile-streak-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+.profile-streak-now > span:last-child {
+  display: grid;
+}
+.profile-streak-now strong {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.profile-streak-flame {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--muted);
+}
+.profile-streak-flame.lit {
+  background: radial-gradient(circle at 50% 70%, rgba(255, 170, 60, 0.45), rgba(239, 95, 79, 0.15));
+  color: #ff8a2a;
+}
+.profile-streak-flame.lit svg {
+  animation: profile-flicker 1.8s ease-in-out infinite;
+}
+.profile-streak-week {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-streak-week li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.profile-streak-week li > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px dashed color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 50%;
+  color: #fff;
+}
+.profile-streak-week li.on > span {
+  border: 0;
+  background: linear-gradient(180deg, #ffae42, #ef5f4f);
+}
+.profile-streak-best {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+}
+.profile-streak-best svg {
+  color: #e9a422;
+}
+
+/* Goals for the year. */
+.profile-goal-list {
+  margin-top: 14px;
+}
+.profile-goal-edit {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.profile-goal-edit li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pick up where you left off. */
+.profile-backlog-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-backlog-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.profile-backlog-art {
+  display: block;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--raised);
+}
+.profile-backlog-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-backlog-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+.profile-backlog-text .muted {
+  font-size: 12.5px;
+}
+.profile-backlog-text .meter {
+  height: 6px;
+}
+
+/* Where the time goes. */
+.profile-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 30px;
+}
+.profile-insights-grid h3:first-child {
+  margin-top: 10px;
+}
+.profile-insight-bars {
+  margin-top: 8px;
+}
+.profile-insight-bars li {
+  grid-template-columns: minmax(0, 150px) 1fr auto;
+}
+.profile-insight-bars .profile-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-insight-bars .setup-logo {
+  width: 18px;
+  height: 18px;
+}
+.profile-columns-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 130px;
+  margin-top: 10px;
+}
+.profile-col {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.profile-col-bar {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 6px 6px 3px 3px;
+  background: color-mix(in srgb, var(--accent-bright) 45%, var(--track));
+  transform-origin: bottom;
+  animation: profile-grow-up 0.9s var(--ease) both 0.4s;
+}
+.profile-col.top .profile-col-bar {
+  background: var(--bar);
+}
+.profile-col-label {
+  height: 14px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@keyframes profile-grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Timeline. */
+.profile-timeline-month h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.profile-timeline-month ol {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+}
+.profile-timeline-month ol::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 18px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.profile-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 4px;
+}
+.profile-event-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.profile-event.finished .profile-event-icon,
+.profile-event.completed .profile-event-icon {
+  background: color-mix(in srgb, #30a46c 22%, var(--panel));
+  color: #30a46c;
+}
+.profile-event.achievement .profile-event-icon {
+  background: color-mix(in srgb, #f2b33d 25%, var(--panel));
+  color: #d99a1f;
+}
+.profile-event-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-event-text a {
+  color: inherit;
+  text-decoration: none;
+}
+.profile-event-text a:hover b {
+  text-decoration: underline;
+}
+/* The timeline scrolls in its own room, so it never makes its row taller than the rest of the page. */
+.profile-timeline-scroll {
+  max-height: 440px;
+  margin-right: -10px;
+  padding-right: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.profile-timeline-scroll > .btn {
+  margin-top: 10px;
+}
+
+/* Rewind's years. */
+.profile-rewind-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-rewind-year {
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1b2f63, #5a2a86 55%, #c2386f);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(90, 42, 134, 0.35);
+  transition: transform 0.2s var(--spring), box-shadow 0.2s var(--ease);
+}
+.profile-rewind-year:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 16px 32px rgba(90, 42, 134, 0.45);
+}
+.profile-rewind-year-num {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+}
+.profile-rewind-year-note {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.profile-rewind-year.new {
+  box-shadow: 0 0 0 3px #ffd66b, 0 16px 32px rgba(90, 42, 134, 0.45);
+}
+
+.profile-banner-video video {
+  width: 100%;
+  height: 100%;
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"], [data-perf="light"]) :is(.profile-status.live .profile-status-dot, .profile-streak-flame.lit svg, .profile-showcase-card, .profile-col-bar) {
+  animation: none;
+}
+
+@media (max-width: 980px) {
+  .profile-insights-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* In a half-width part, each goal on two lines: its name and count, then its bar. */
+.profile-goal-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.profile-goal-list li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 6px;
+}
+.profile-goal-list .goal-meter {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 10px;
+}
+.profile-backlog-list {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+}
+
+/* Parts sharing a row (D-354): their widths as their sizes say, all as tall as the tallest. */
+.profile-row.shared {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: stretch;
+  gap: 22px;
+}
+.profile-row > * {
+  min-width: 0;
+}
+@media (max-width: 1080px) {
+  .profile-row.shared {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+}
+/* A cover with no picture already shows its whole name: nothing comes up over it. */
+.profile-showcase-art:has(.arcade-cover-blank, .cover-fallback) .profile-showcase-caption {
+  display: none;
 }
