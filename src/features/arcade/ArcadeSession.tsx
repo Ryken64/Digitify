@@ -3,20 +3,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../../lib/api";
 import { useAmbient } from "../../lib/ambient/AmbientProvider";
-import { useMusic } from "../../lib/music/MusicProvider";
 import { usePreferences } from "../../lib/preferences";
 import { libraryChanged } from "../../lib/queries";
 
 /**
- * While an Arcade game runs (D-035, D-041), Digitify stays silent: the menu music is silenced (it
- * can be switched back on for the game) and the music player paused. Whether Digitify stays open
- * or hides meanwhile is the core's part. When the game closes, both carry on where they were.
+ * While an Arcade game runs (D-035, D-041), the menu music is silenced (it can be switched back on
+ * for the game); a song of the library playing goes on (D-357). Whether Digitify stays open or hides
+ * meanwhile is the core's part. When the game closes, the menu music carries on.
  */
 export function ArcadeSession() {
-  const music = useMusic();
-  const latest = useRef(music);
-  latest.current = music;
-  const resumeMusic = useRef(false);
   const { setInGame } = useAmbient();
 
   // A game installed or removed in a store (D-037): Arcade looks again by itself.
@@ -66,19 +61,15 @@ export function ArcadeSession() {
       if (!event.payload || !("running" in event.payload)) return;
       const running = event.payload.running != null;
       setInGame(running);
+      // Which game runs, wherever Digitify is: the profile's status shows it (D-358).
+      void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });
       // Time played counts in Home's statistics (D-041).
       if (!running) {
         void queryClient.invalidateQueries({ queryKey: ["stats"] });
         void queryClient.invalidateQueries({ queryKey: ["week-review"] });
       }
-      const player = latest.current;
-      if (running) {
-        resumeMusic.current = player.active && !player.paused;
-        if (resumeMusic.current) player.pause();
-      } else if (resumeMusic.current) {
-        resumeMusic.current = false;
-        if (player.paused) player.toggle();
-      }
+      // Only the menu music falls silent while a game runs (setInGame); a song of the library playing
+      // goes on (D-357).
     });
     return () => void off.then((stop) => stop());
   }, [setInGame, queryClient]);

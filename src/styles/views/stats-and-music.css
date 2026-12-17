@@ -892,62 +892,33 @@ html.reordering * {
   height: 28px;
 }
 
-/* Home's "Discs" section. */
-.discs-banner {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--accent-bright) 14%, transparent), transparent 55%),
-    var(--surface);
-  box-shadow: var(--raise-sm);
-  color: inherit;
-  text-decoration: none;
-  transition: box-shadow var(--duration) var(--ease), transform 200ms var(--ease);
+/* Home's Discs button (D-359): its disc turns while one is in. */
+.home-discs-btn {
+  position: relative;
 }
-.discs-banner:hover,
-.discs-banner:focus-visible {
-  box-shadow: var(--glow-sm);
-  transform: translateY(-2px);
-}
-.discs-banner-icon {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: var(--gloss);
-  box-shadow: var(--raise-sm);
-  color: var(--accent-bright);
-}
-.discs-banner:hover .discs-banner-icon,
-.discs-banner-icon.spinning {
+.home-discs-btn.has-disc svg,
+.home-discs-btn:hover svg {
   animation: disc-spin 2.4s linear infinite;
+}
+.home-discs-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: #30a46c;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #30a46c 55%, transparent);
+  animation: profile-beat 1.6s ease-out infinite;
 }
 @keyframes disc-spin {
   to {
     transform: rotate(360deg);
   }
 }
-.discs-banner-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.discs-banner-text strong {
-  font-size: 17px;
-  font-weight: 900;
-}
-.discs-banner-text span {
-  color: var(--muted);
-  font-weight: 700;
-  line-height: 1.45;
+@media (prefers-reduced-motion: reduce) {
+  .home-discs-btn svg,
+  .home-discs-dot {
+    animation: none !important;
+  }
 }
 
 /* "Featured today" wears its own badge. */

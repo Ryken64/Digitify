@@ -49,7 +49,6 @@ export function shortcutColor(tile: string, sectionColors: { enabled: boolean; c
  * "featuredGame" in the hidden list).
  */
 export const HOME_SECTIONS = [
-  "discs",
   "tiles",
   "featured",
   "upNext",
@@ -849,7 +848,8 @@ export function useCoverShape() {
 const isOrdered = (v: unknown): v is HomeSection => (HOME_SECTIONS as readonly string[]).includes(v as string);
 const isHomeSection = (v: unknown): v is HomeSection => isOrdered(v) || v === "featuredGame";
 // Game of the day has no place of its own since the Spotlight (D-184): old orders read without it.
-const OLD_ORDERS = OLD_HOME_ORDERS.map((order) => order.split(",").filter((s) => s !== "featuredGame").join(","));
+// Discs left Home for a button beside Achievements (D-359): old orders read without them too.
+const OLD_ORDERS = OLD_HOME_ORDERS.map((order) => order.split(",").filter((s) => s !== "featuredGame" && s !== "discs").join(","));
 
 function sanitizeHome(raw: unknown): HomeLayout {
   const value = (raw && typeof raw === "object" ? raw : {}) as Raw<HomeLayout>;

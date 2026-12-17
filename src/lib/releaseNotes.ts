@@ -12,6 +12,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.6",
+    date: "2026-12-17",
+    added: [
+      { icon: "disc", title: "Discs, redone", text: "A button beside Achievements on Home, and a page with a disc that turns in the colours of a CD, a DVD or a Blu-ray. Without a drive it says so, with Check again, and shows what a drive can do." },
+      { icon: "music", title: "Playing and listening", text: "Your profile's status shows the game you're playing and the song you're listening to, both at once." }],
+    fixed: ["Starting a game silences only Digitify's menu music: a song you're playing goes on."],
+  },
+  {
     version: "0.16.5",
     date: "2026-12-16",
     added: [

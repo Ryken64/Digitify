@@ -1289,8 +1289,273 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
   justify-content: space-between;
   gap: 10px;
 }
-.discs-note {
-  max-width: 760px;
+/* The page's disc and what drives do (D-359). */
+.discs-hero {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  margin: 6px 0 22px;
+  padding: 26px 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 12% 50%, color-mix(in srgb, var(--accent-bright) 16%, transparent), transparent 46%),
+    var(--surface);
+  box-shadow: var(--raise-sm);
+  animation: discs-rise 520ms var(--ease) both;
+}
+.discs-hero.none {
+  background:
+    radial-gradient(circle at 12% 50%, color-mix(in srgb, #e5a50a 12%, transparent), transparent 46%),
+    var(--surface);
+}
+.discs-hero-text {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  justify-items: start;
+}
+.discs-hero-text h1 {
+  margin: 0;
+}
+.discs-hero-line {
+  margin: 0;
+  max-width: 620px;
+  color: var(--muted);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.discs-hero-line b {
+  color: var(--text);
+}
+.discs-missing {
+  max-width: 640px;
+}
+.discs-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.disc-drive {
+  animation: discs-rise 520ms var(--ease) 120ms both;
+}
+.disc-drive.has-disc {
+  border-color: color-mix(in srgb, var(--accent-bright) 40%, var(--line));
+}
+.discs-can-head {
+  margin: 26px 0 12px;
+}
+.discs-can {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.discs-can-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--raise-sm);
+  animation: discs-rise 480ms var(--ease) calc(180ms + var(--i, 0) * 70ms) both;
+  transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+}
+.discs-can-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--glow-sm);
+}
+.discs-can-card strong {
+  font-size: 15.5px;
+}
+.discs-can-card > span:last-child {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.discs-can-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.discs-can-card.quiet .discs-can-icon {
+  background: var(--field);
+  color: var(--muted);
+}
+/* The kind of the disc in lights up. */
+.discs-can-card.lit {
+  border-color: var(--accent-bright);
+  box-shadow: var(--glow-sm);
+}
+.discs-can-card.lit .discs-can-icon {
+  background: var(--accent-bright);
+  color: #fff;
+}
+@keyframes discs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* A disc as one: its colours by kind, its rings, a glint that stays while the face turns. */
+.disc-art {
+  --disc-a: #d6dbe2;
+  --disc-b: #f7f9fb;
+  --disc-c: #bfeaff;
+  --disc-d: #ffd3f1;
+  --disc-e: #fff1bd;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 168px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.32));
+}
+.disc-art.sm {
+  width: 54px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+}
+.disc-art[data-kind="dvd"] {
+  --disc-a: #cfa548;
+  --disc-b: #fbe7a8;
+  --disc-c: #ffd27a;
+  --disc-d: #f3b0a0;
+  --disc-e: #fff4cf;
+}
+.disc-art[data-kind="bluray"] {
+  --disc-a: #3f6fcf;
+  --disc-b: #9cc8ff;
+  --disc-c: #7ee0ff;
+  --disc-d: #b9a3ff;
+  --disc-e: #d9ecff;
+}
+.disc-art-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0) 0 3px, rgba(255, 255, 255, 0.07) 3px 4px),
+    conic-gradient(from 20deg, var(--disc-a), var(--disc-b) 7%, var(--disc-c) 13%, var(--disc-d) 19%, var(--disc-a) 28%, var(--disc-a) 46%, var(--disc-e) 56%, var(--disc-c) 62%, var(--disc-a) 72%, var(--disc-b) 88%, var(--disc-a));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+  animation: disc-float 3.4s ease-in-out infinite;
+}
+.disc-art-hole {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bg, #111) 0 36%, rgba(255, 255, 255, 0.6) 37% 42%, color-mix(in srgb, var(--disc-a) 80%, #fff) 43% 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.disc-art-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(130deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.18) 100%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+/* A disc in turns, its rainbow sweeping past the fixed glint. */
+.disc-art:is([data-kind="cd"], [data-kind="dvd"], [data-kind="bluray"]) .disc-art-face {
+  animation: disc-spin 3.2s linear infinite;
+}
+.disc-art.sm:is([data-kind="cd"], [data-kind="dvd"], [data-kind="bluray"]) .disc-art-face {
+  animation-duration: 2.4s;
+}
+/* No disc: the drive's empty outline, floating; no drive: fainter, dashed. */
+.disc-art:is([data-kind="empty"], [data-kind="missing"]) {
+  filter: none;
+}
+.disc-art:is([data-kind="empty"], [data-kind="missing"]) .disc-art-face {
+  background: color-mix(in srgb, var(--field) 70%, transparent);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+.disc-art[data-kind="missing"] .disc-art-face {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--line-strong);
+  opacity: 0.75;
+}
+.disc-art:is([data-kind="empty"], [data-kind="missing"]) .disc-art-hole {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+.disc-art:is([data-kind="empty"], [data-kind="missing"]) .disc-art-glint {
+  display: none;
+}
+@keyframes disc-float {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+/* The playing track's bars. */
+.disc-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.disc-eq i {
+  width: 3px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--accent-bright);
+  animation: disc-eq 0.9s ease-in-out infinite;
+}
+.disc-eq i:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.disc-eq i:nth-child(3) {
+  animation-delay: 0.5s;
+}
+@keyframes disc-eq {
+  50% {
+    height: 14px;
+  }
+}
+/* A rip's bar shimmers while it works. */
+.disc-job:not(.done, .failed, .cancelled) .meter span {
+  background:
+    linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%) 0 0 / 200% 100%,
+    var(--bar);
+  animation: disc-shimmer 1.6s linear infinite;
+}
+@keyframes disc-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discs-hero,
+  .disc-drive,
+  .discs-can-card,
+  .disc-art-face,
+  .disc-eq i,
+  .disc-job .meter span {
+    animation: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .discs-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+  .discs-hero-text {
+    justify-items: center;
+  }
 }
 .disc-button {
   position: relative;

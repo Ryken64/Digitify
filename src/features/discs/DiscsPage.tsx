@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BackButton } from "../../components/BackButton";
-import { AudioLines, ChevronRight, Disc3, Download, FileIcon, Folder, HardDriveDownload, Pause, Play, ShieldAlert, Square, Upload, X } from "lucide-react";
+import { AudioLines, ChevronRight, Disc3, Download, FileIcon, Film, Folder, FolderOpen, HardDriveDownload, Music, Pause, Play, RefreshCw, ShieldAlert, ShieldCheck, Square, TriangleAlert, Upload, X } from "lucide-react";
 import { api, cdTrackUrl, errorText, type DiscContents, type DiscJob, type DiscTitle, type DriveInfo, driveName, onLinux } from "../../lib/api";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { DISC_KINDS, useDiscs } from "../../lib/discs";
@@ -149,7 +149,17 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
                 })
               }
             />
-            <span className="no">{track.number}</span>
+            <span className="no">
+              {playing === track.number && !paused ? (
+                <span className="disc-eq" aria-label={`Track ${track.number}, playing`}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                track.number
+              )}
+            </span>
             {track.audio ? (
               <input className="input track-name" aria-label={`Track ${track.number} title`} value={titles[track.number] ?? ""} placeholder={`Track ${track.number}`} onChange={(e) => setTitles({ ...titles, [track.number]: e.target.value })} />
             ) : (
@@ -350,11 +360,9 @@ function DriveCard({ drive }: { drive: DriveInfo }) {
   const [error, setError] = useState<string | null>(null);
   const media = drive.media;
   return (
-    <section className="panel disc-drive">
+    <section className={`panel disc-drive${media ? " has-disc" : ""}`}>
       <div className="disc-head">
-        <span className="disc-icon">
-          <Disc3 size={26} aria-hidden />
-        </span>
+        <DiscArt media={media} size="sm" />
         <div className="disc-name">
           <span className="eyebrow">
             Drive {driveName(drive.letter)} {drive.name ? `· ${drive.name}` : ""}
@@ -384,38 +392,116 @@ function DriveCard({ drive }: { drive: DriveInfo }) {
   );
 }
 
-/** `/discs`: the optical drives and what's in them (Phase 4, D-022). */
+/**
+ * A disc drawn as one (D-359): silver for a CD or a data disc, gold for a DVD, blue for a Blu-ray,
+ * turning while it's in; with no disc, an outline that floats.
+ */
+function DiscArt({ media, size, missing = false }: { media: DriveInfo["media"] | undefined; size: "lg" | "sm"; missing?: boolean }) {
+  const kind = media ? (media.kind === "dvd" ? "dvd" : media.kind === "bluray" ? "bluray" : "cd") : missing ? "missing" : "empty";
+  return (
+    <span className={`disc-art ${size}`} data-kind={kind} aria-hidden>
+      <span className="disc-art-face">
+        <span className="disc-art-hole" />
+      </span>
+      <span className="disc-art-glint" />
+    </span>
+  );
+}
+
+/** What a drive does, shown whether there's one or not (D-359); the kind of the disc in lights up. */
+const DISC_CAN = [
+  { key: "audio", icon: Music, title: "Audio CDs", text: "Play them here, or rip them into your music as FLAC or WAV, each track checked as it's read." },
+  { key: "video", icon: Film, title: "DVDs and Blu-rays", text: "Home-made ones show their titles, chapters and languages, play, and import as videos." },
+  { key: "data", icon: FolderOpen, title: "Data discs", text: "Browse their folders and import the files you pick into your library." },
+  { key: "protected", icon: ShieldCheck, title: "Protected discs", text: "Recognized, never unlocked: Digitify doesn't work around copy protection." },
+] as const;
+
+/** `/discs`: the optical drives and what's in them (Phase 4, D-022), redone with a disc of its own (D-359). */
 export function DiscsPage() {
   const { drives } = useDiscs();
+  const queryClient = useQueryClient();
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const loaded = queryClient.getQueryState(["drives"])?.status === "success";
+  const withDisc = drives.find((drive) => drive.media);
+  const state = drives.length === 0 ? "none" : withDisc ? "disc" : "ready";
+  const lit = withDisc?.media?.protection
+    ? "protected"
+    : withDisc?.media?.kind === "audio"
+      ? "audio"
+      : withDisc?.media?.kind === "dvd" || withDisc?.media?.kind === "bluray"
+        ? "video"
+        : withDisc?.media?.kind === "data"
+          ? "data"
+          : null;
+  // Asks the computer for its drives again, besides the core noticing them by itself.
+  const checkAgain = async () => {
+    setChecking(true);
+    try {
+      await Promise.all([queryClient.refetchQueries({ queryKey: ["drives"] }), new Promise((done) => setTimeout(done, 700))]);
+    } finally {
+      setChecking(false);
+      setChecked(true);
+    }
+  };
+  const names = drives.map((drive) => driveName(drive.letter)).join(", ");
   return (
     <div className="library-view">
       <div className="discs-page">
         {/* A screen of its own (D-184): no Library header or categories above it. */}
         <BackButton />
-        <div className="page-header">
-          <div className="title-row">
-            <span className="title-badge">
-              <Disc3 size={26} aria-hidden />
+        <section className={`discs-hero ${state}`}>
+          <DiscArt media={withDisc?.media} size="lg" missing={state === "none"} />
+          <div className="discs-hero-text">
+            <span className="eyebrow">
+              {state === "none"
+                ? "No drive found"
+                : `${drives.length} drive${drives.length === 1 ? "" : "s"} · ${withDisc ? `a disc in ${driveName(withDisc.letter)}` : "ready"}`}
             </span>
-            <div>
-              <h1 className="display">Discs</h1>
-              <div className="count">
-                {drives.length} drive{drives.length === 1 ? "" : "s"}
+            <h1 className="display">Discs</h1>
+            {state === "none" ? (
+              loaded && (
+                <div className="notice warning discs-missing" role="status">
+                  <TriangleAlert size={18} aria-hidden style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>Digitify doesn't recognize a disc drive.</strong> Connect a CD, DVD or Blu-ray drive (an external USB one works), and it shows up here by itself.
+                  </span>
+                </div>
+              )
+            ) : state === "ready" ? (
+              <p className="discs-hero-line">
+                Drive {names} {drives.length === 1 ? "is" : "are"} ready. Put in a CD, DVD or Blu-ray; Digitify notices it by itself.
+              </p>
+            ) : (
+              <p className="discs-hero-line">
+                <b>{withDisc!.media!.label ?? DISC_KINDS[withDisc!.media!.kind]}</b> is in drive {driveName(withDisc!.letter)}. Play it, or bring it into your library, below.
+              </p>
+            )}
+            {state === "none" && (
+              <div className="discs-hero-actions">
+                <button type="button" className="btn" disabled={checking} onClick={() => void checkAgain()}>
+                  <RefreshCw size={16} className={checking ? "spin" : undefined} aria-hidden /> {checking ? "Looking…" : "Check again"}
+                </button>
+                {checked && !checking && <span className="hint">Still no drive found.</span>}
               </div>
+            )}
+          </div>
+        </section>
+        {drives.map((drive) => (
+          <DriveCard key={drive.letter} drive={drive} />
+        ))}
+        <h2 className="discs-can-head">{drives.length ? "What your drive can do" : "What a drive lets you do"}</h2>
+        <div className="discs-can">
+          {DISC_CAN.map(({ key, icon: Icon, title, text }, index) => (
+            <div key={key} className={`discs-can-card${lit === key ? " lit" : ""}${key === "protected" ? " quiet" : ""}`} style={{ "--i": index } as React.CSSProperties}>
+              <span className="discs-can-icon">
+                <Icon size={20} aria-hidden />
+              </span>
+              <strong>{title}</strong>
+              <span>{text}</span>
             </div>
-          </div>
+          ))}
         </div>
-        {drives.length === 0 ? (
-          <div className="empty">
-            <p>No CD, DVD or Blu-ray drive is connected. Connect one (an external USB drive works), and it appears here.</p>
-          </div>
-        ) : (
-          drives.map((drive) => <DriveCard key={drive.letter} drive={drive} />)
-        )}
-        <p className="hint discs-note">
-          Audio CDs, home-made DVDs and Blu-rays, and data discs play and import. Commercial DVDs and Blu-rays are usually copy-protected; Digitify recognizes them, but
-          never works around the protection.
-        </p>
       </div>
     </div>
   );

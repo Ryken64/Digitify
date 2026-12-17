@@ -70,8 +70,8 @@ export function ArcadeSettings() {
           arcade.whilePlaying === "quit"
             ? "Digitify closes once the game starts and stays closed until you open it again. Time played isn't counted, since Digitify isn't running."
             : arcade.whilePlaying === "hide"
-              ? "Digitify hides and goes silent, then comes back when the game ends."
-              : "Digitify stays open and silences its music until the game ends; you can turn the music back on (or off again) meanwhile."
+              ? "Digitify hides, then comes back when the game ends; a song you're playing goes on."
+              : "Digitify stays open and silences its menu music until the game ends; a song you're playing goes on. You can turn the menu music back on (or off again) meanwhile."
         }
       >
         <select

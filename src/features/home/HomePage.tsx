@@ -23,14 +23,13 @@ import { RowScroller } from "../../components/RowScroller";
 import { useLaunch } from "../arcade/shared";
 import { useAutoBackupStatus, useRelink } from "../settings/LibraryTools";
 import { Featured } from "./Featured";
-import { DiscsBanner } from "./DiscsBanner";
+import { useDiscs } from "../../lib/discs";
 import { StatsPanel } from "./Stats";
 import { FeaturedGame, GameCard, GameRow, useHomeGames } from "./GameSections";
 import { RewindOffer } from "../rewind/Rewind";
 
 /** Each section's name and what it shows, Library or Arcade (D-042). */
 const SECTION_TITLES: Record<HomeSection, [string, string | null]> = {
-  discs: ["Discs", null],
   tiles: ["Home Shortcuts", null],
   featured: ["Spotlight", null],
   featuredGame: ["Game of the day", "Arcade"],
@@ -380,9 +379,20 @@ function UpNext({ watching, reading, next, games, running }: { watching: ItemCar
   );
 }
 
+/** Home's Discs button (D-359), beside Achievements: its disc turns and a dot lights while a disc is in. */
+function HomeDiscsButton() {
+  const { drives } = useDiscs();
+  const discIn = drives.some((drive) => drive.media);
+  return (
+    <Link to="/discs" className={`btn home-discs-btn${discIn ? " has-disc" : ""}`} title={discIn ? "Discs: a disc is in" : "Discs: CDs, DVDs and Blu-rays"}>
+      <Disc3 size={17} strokeWidth={2.4} aria-hidden /> Discs
+      {discIn && <span className="home-discs-dot" aria-label="a disc is in" />}
+    </Link>
+  );
+}
+
 /** Each section's symbol in Customize Home (D-184). */
 const SECTION_ICONS: Record<HomeSection, typeof Award> = {
-  discs: Disc3,
   tiles: LayoutGrid,
   featured: Award,
   featuredGame: Gamepad2,
@@ -589,11 +599,6 @@ export function HomePage() {
     recentlyOpened: data.recentlyOpened.length > 0 && <Row title={<SectionTitle section="recentlyOpened" />} items={data.recentlyOpened} />,
     recentlyAdded: data.recent.length > 0 && <Row title={<SectionTitle section="recentlyAdded" />} items={data.recent} more={{ scope: "all" }} />,
     favorites: data.favorites.length > 0 && <Row title={<SectionTitle section="favorites" />} items={data.favorites} more={{ scope: "favorites" }} />,
-    discs: (
-      <section className="section">
-        <DiscsBanner />
-      </section>
-    ),
     stats: hasItems && (
       <section className="section">
         <div className="section-head">
@@ -632,6 +637,8 @@ export function HomePage() {
           <Link to="/achievements" className="btn">
             <Award size={17} strokeWidth={2.4} aria-hidden /> Achievements
           </Link>
+          {/* Discs beside it (D-359): a button where the section was, its disc turning while one is in. */}
+          <HomeDiscsButton />
           {hasItems && (
             <button type="button" className="btn glow-when-on" aria-pressed={editing} onClick={() => setEditing(!editing)}>
               <LayoutDashboard size={17} strokeWidth={2.4} aria-hidden /> Customize Home

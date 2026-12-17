@@ -786,6 +786,33 @@
   box-shadow: 0 0 0 0 color-mix(in srgb, #30a46c 55%, transparent);
   animation: profile-beat 1.6s ease-out infinite;
 }
+/* Two things at once (D-358): a game or a video, and a song, each shortened on its own. */
+.profile-status-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.profile-status-part.song {
+  flex: 0 1 auto;
+}
+.profile-status-part > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.profile-status-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-status-divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--line-strong);
+}
 .profile-status-auto {
   margin-top: -4px;
 }

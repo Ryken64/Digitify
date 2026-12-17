@@ -105,6 +105,21 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-359 · Discs, redone, and a button on Home
+- **Date:** 2026-12-17 · **Approved by:** project owner (asked for a more lively, animated and good-looking Discs page, Home's Discs menu turned into a button like Achievements beside it, and the page readable without a drive, saying so when none is recognized; approved the design with: the Home section removed, the disc coloured by its kind, and Check again looking for drives)
+- **Decision:** Home's Discs section (its banner) leaves Home and Customize Home; a **Discs** button sits beside Achievements, its disc turning and a green dot lit while a disc is in (saved Home orders read without the section). The Discs page opens on a disc drawn as one: silver for a CD or a data disc, gold for a DVD, blue for a Blu-ray, turning with its rainbow sweeping past a fixed glint; an outline that floats for an empty drive, dashed and faint when there's no drive. Beside it the drives and the disc in; with no drive, a warning that Digitify doesn't recognize one and **Check again**, which asks the computer for its drives again (as the core does by itself). Each drive keeps its card and everything in it, with its own small disc; a playing track's number becomes moving bars, a rip's bar shimmers. Below, always, what a drive lets you do (audio CDs, DVDs and Blu-rays, data discs, protected discs), the kind of the disc in lit up; the protected-discs card says what the page's closing note said. Things rise in one after another; motion stops with reduced motion and light performance.
+- **Why:** the page was a bare list that said little without a drive; the banner took a whole row of Home.
+
+### D-358 · Playing and listening, both in the status
+- **Date:** 2026-12-17 · **Approved by:** project owner (asked that the profile's status show the song playing in Digitify while a game runs, both things and not one at a time)
+- **Decision:** the status, when it shows what's going on (D-354), shows the game running (or else the video playing) and the song of the library playing, side by side in the same pill, each with its icon and shortened on its own, a thin line between them. Which game runs is now refreshed wherever Digitify is when a game starts or ends (it was only while Arcade was open), so the profile sees it.
+- **Why:** listening to music while playing (D-357) is two things at once; the status said only one.
+
+### D-357 · A game silences only the menu music
+- **Date:** 2026-12-17 · **Approved by:** project owner (asked that opening a game silence only Digitify's menu music, not the song playing in the music player)
+- **Decision:** while an Arcade game runs, only the menu music falls silent (as before, it can be brought back for the game). A song of the library playing goes on, whether Digitify stays open or hides; it's no longer paused when the game starts nor started again when it ends. Settings › Arcade › While a game runs, Arcade's note when a game starts, the manual and the README say so.
+- **Why:** music chosen to play is the user's own; the menu's is Digitify's background.
+
 ### D-356 · Pages that scroll on behind the top bar
 - **Date:** 2026-12-16 · **Approved by:** project owner (showed Home cut off a little below the top bar and asked for things to reach the bar)
 - **Decision:**

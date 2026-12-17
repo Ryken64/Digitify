@@ -398,7 +398,7 @@ export function ArcadePage() {
           <span className="arcade-running-dot" aria-hidden />
           <span>
             Playing <strong>{running.title}</strong>.{" "}
-            {arcade.whilePlaying === "hide" ? "Digitify waits, hidden and quiet, until the game closes." : "Digitify's music is silent until the game closes (the music button on Home or in the title bar brings it back)."}
+            {arcade.whilePlaying === "hide" ? "Digitify waits, hidden, until the game closes; a song you're playing goes on." : "Digitify's menu music is silent until the game closes (the music button on Home or in the title bar brings it back); a song you're playing goes on."}
           </span>
         </div>
       )}
@@ -407,7 +407,7 @@ export function ArcadePage() {
           <LoaderCircle size={16} className="spin" />
           <span>
             Starting <strong>{startingGame.title}</strong> through {starting!.store}.{" "}
-            {arcade.whilePlaying === "hide" ? "Digitify hides once the game is up." : "Digitify goes quiet once the game is up."}
+            {arcade.whilePlaying === "hide" ? "Digitify hides once the game is up." : "Digitify's menu music goes quiet once the game is up."}
           </span>
         </div>
       )}

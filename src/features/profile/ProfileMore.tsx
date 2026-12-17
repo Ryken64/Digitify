@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Award, BadgeCheck, BookOpen, CalendarDays, Check, Clapperboard, Flame, Gamepad2, Headphones, Library, Pencil, Play, Plus, Search, Target, Trash, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Award, BadgeCheck, BookOpen, CalendarDays, Check, Clapperboard, Flame, Gamepad2, Headphones, Library, Music2, Pencil, Play, Plus, Search, Target, Trash, Trophy, X } from "lucide-react";
 import { api, errorText, type Achievement, type ArcadeGame, type ItemCard, type Profile, type ProfileEvent, type Showcased, type YearGoal } from "../../lib/api";
 import { useCategories } from "../../lib/queries";
 import { useCoverShape } from "../../lib/preferences";
@@ -38,35 +38,44 @@ const KIND_VERB: Record<string, string> = { read: "Read", watch: "Watched", list
 // The status line and the achievements by the name
 
 /** What's going on in Digitify right now: a game running, a video or a song playing. */
-export function useNowDoing(): { verb: string; title: string; sub: string | null } | null {
+type Doing = { kind: "game" | "video" | "song"; verb: string; title: string; sub: string | null };
+
+/** What's going on now: a game running or a video playing, and a song of the library playing, both
+ *  at once if they are (D-358: listening while playing). */
+export function useNowDoing(): Doing[] {
   const status = useQuery({ queryKey: ["arcade-status"], queryFn: api.arcadeStatus });
   const games = useGames();
   const music = useMusic();
   const video = useVideoNow();
+  const out: Doing[] = [];
   const running = status.data?.running != null ? games.data?.find((g) => g.id === status.data!.running) : undefined;
-  if (running) return { verb: "Playing", title: running.title, sub: consoleOf(running) };
-  if (video && !video.paused) return { verb: "Watching", title: video.title, sub: video.episode };
+  if (running) out.push({ kind: "game", verb: "Playing", title: running.title, sub: consoleOf(running) });
+  else if (video && !video.paused) out.push({ kind: "video", verb: "Watching", title: video.title, sub: video.episode });
   const track = music.current;
-  if (track && !music.paused && !music.idle) return { verb: "Listening to", title: track.title, sub: track.artist ? `by ${track.artist}` : null };
-  return null;
+  if (track && !music.paused && !music.idle) out.push({ kind: "song", verb: "Listening to", title: track.title, sub: track.artist ? `by ${track.artist}` : null });
+  return out;
 }
 
 /** The status (D-354): what's playing or running while it does (if asked), else the line of the user's. */
 export function StatusLine({ profile }: { profile: Profile }) {
   const now = useNowDoing();
-  const live = profile.statusAuto ? now : null;
+  const live = profile.statusAuto && now.length ? now : null;
   if (!live && !profile.status) return null;
   return (
     <p className={`profile-status${live ? " live" : ""}`} aria-live="polite">
       <span className="profile-status-dot" aria-hidden />
-      {live ? (
-        <>
-          {live.verb} <b>{live.title}</b>
-          {live.sub && <span className="muted"> · {live.sub}</span>}
-        </>
-      ) : (
-        profile.status
-      )}
+      {live
+        ? live.map((doing, i) => (
+            <span key={doing.kind} className={`profile-status-part ${doing.kind}`}>
+              {i > 0 && <span className="profile-status-divider" aria-hidden />}
+              {doing.kind === "song" ? <Music2 size={13} aria-hidden /> : doing.kind === "game" ? <Gamepad2 size={13} aria-hidden /> : <Clapperboard size={13} aria-hidden />}
+              <span className="profile-status-text">
+                {doing.verb} <b>{doing.title}</b>
+                {doing.sub && <span className="muted"> · {doing.sub}</span>}
+              </span>
+            </span>
+          ))
+        : profile.status}
     </p>
   );
 }
