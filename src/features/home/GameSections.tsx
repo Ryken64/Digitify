@@ -6,7 +6,7 @@ import { Gamepad2 } from "lucide-react";
 import type { ArcadeGame, TileCover } from "../../lib/api";
 import { artworkUrl } from "../../lib/api";
 import { GameQuick } from "../arcade/GameMenu";
-import { consoleOf, GameBadge, GameMarks, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
+import { consoleOf, GameArt, GameBadge, GameMarks, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
 
 /** Arcade's games for Home (D-041): recently played, favorites, one featured a day, and the tile's covers. */
 export function useHomeGames() {
@@ -28,7 +28,7 @@ export function useHomeGames() {
     .sort((a, b) => (b.lastPlayedAt ?? b.addedAt).localeCompare(a.lastPlayedAt ?? a.addedAt))
     .slice(0, 15)
     .map((g) => ({ key: g.coverKey!, color: g.coverColor, handler: "book", box: gameAspect(g), view: g.coverView }));
-  return { count: list.length, recent, favorites, featured, covers, starting, running: status.data?.running ?? null, loaded: games.isSuccess };
+  return { count: list.length, recent, favorites, featured, covers, starting, playing: status.data?.playing ?? [], loaded: games.isSuccess };
 }
 
 /** Cover height in Home's game rows. */
@@ -42,9 +42,11 @@ export function GameCard({ game, running, onPlay }: { game: ArcadeGame; running:
     <div className={`arcade-tile home-game${running ? " running" : ""}`} style={{ width: Math.round(GAME_ART_HEIGHT * aspect) }}>
       <div className="arcade-tile-frame">
         <Link to="/arcade" search={{ game: game.id }} className="arcade-tile-art" style={{ aspectRatio: aspect }} aria-label={`${game.title}, ${consoleOf(game)}`} data-blip>
-          <GameCover game={game} />
-          <GameBadge game={game} />
-          <GameMarks game={game} />
+          <GameArt>
+            <GameCover game={game} />
+            <GameBadge game={game} />
+            <GameMarks game={game} />
+          </GameArt>
         </Link>
         {/* As in Arcade (D-185): Play along the bottom, the quick menu at the top left. */}
         <GameQuick game={game} running={running} onPlay={onPlay} games={undefined} />
@@ -63,7 +65,7 @@ export function GameCard({ game, running, onPlay }: { game: ArcadeGame; running:
 }
 
 /** "Continue playing" and "Favorite games": a row of games, with what starting one says. */
-export function GameRow({ title, games, running, starting }: { title: ReactNode; games: ArcadeGame[]; running: number | null; starting: { id: number; store: string } | null }) {
+export function GameRow({ title, games, playing, starting }: { title: ReactNode; games: ArcadeGame[]; playing: number[]; starting: { id: number; store: string } | null }) {
   const { launch, error, clearError } = useLaunch();
   const startingHere = starting && games.find((g) => g.id === starting.id);
   return (
@@ -79,7 +81,7 @@ export function GameRow({ title, games, running, starting }: { title: ReactNode;
       )}
       <RowScroller className="home-games">
         {games.map((game) => (
-          <GameCard key={game.id} game={game} running={running === game.id} onPlay={() => void launch(game)} />
+          <GameCard key={game.id} game={game} running={playing.includes(game.id)} onPlay={() => void launch(game)} />
         ))}
       </RowScroller>
     </section>
@@ -102,9 +104,11 @@ export function FeaturedGame({ game, running }: { game: ArcadeGame; running: boo
         </div>
       )}
       <div className="featured-cover" style={{ aspectRatio: aspect, height: aspect > 1 ? 104 : undefined }}>
-        <GameCover game={game} size="cover" />
-        <GameBadge game={game} />
-        <GameMarks game={game} />
+        <GameArt>
+          <GameCover game={game} size="cover" />
+          <GameBadge game={game} />
+          <GameMarks game={game} />
+        </GameArt>
       </div>
       <div className="featured-body">
         <span className="featured-eyebrow-row">

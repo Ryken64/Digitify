@@ -36,11 +36,42 @@ fn quit_for_game(app: &AppHandle, id: i64) {
     });
 }
 
+/// The games being played now, oldest first (D-360).
+fn playing_now(app: &AppHandle) -> Vec<i64> {
+    app.try_state::<ArcadeState>().and_then(|s| s.running.lock().ok().map(|r| r.iter().map(|r| r.game).collect())).unwrap_or_default()
+}
+
+/// A game starts being played (D-360: beside any others), and the UI is told: `running` the game
+/// started last, `playing` all of them.
+fn add_playing(app: &AppHandle, id: i64, outside: bool) {
+    if let Some(state) = app.try_state::<ArcadeState>() {
+        if let Ok(mut running) = state.running.lock() {
+            if !running.iter().any(|r| r.game == id) {
+                running.push(Running { game: id });
+            }
+        }
+    }
+    let _ = app.emit("arcade-session", serde_json::json!({ "running": id, "playing": playing_now(app), "outside": outside }));
+}
+
+/// A store game Digitify waits to see start, or no longer waits for.
+fn set_starting(app: &AppHandle, id: i64, waiting: bool) {
+    if let Some(state) = app.try_state::<ArcadeState>() {
+        if let Ok(mut starting) = state.starting.lock() {
+            starting.retain(|g| *g != id);
+            if waiting {
+                starting.push(id);
+            }
+        }
+    }
+}
+
 /// Starts the emulator on a game, with the emulator's own settings. Nintendo 64 games use `n64`
 /// (`project64` or `rmg`) and Nintendo DS games `ds` (`melonds` or `desmume`) when both are found;
 /// games from RetroArch's playlists start in RetroArch with their core. Play time is counted until
 /// the emulator closes. `mode` says what Digitify does meanwhile: `stay` (default), `hide` or
-/// `quit` (D-041).
+/// `quit` (D-041). Several games can be played at once (D-360): `max` of them started from Digitify
+/// (0: no limit), never the same game twice.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn arcade_launch(
@@ -52,10 +83,17 @@ pub async fn arcade_launch(
     ds: Option<String>,
     mode: Option<String>,
     choices: Option<HashMap<String, String>>,
+    max: Option<u32>,
 ) -> AppResult<()> {
     let mode = WhilePlaying::parse(mode.as_deref());
-    if arcade.running.lock().map(|r| r.is_some()).unwrap_or(false) {
-        return Err(AppError::msg("A game is already running. Close it first."));
+    let playing = playing_now(&app);
+    if playing.contains(&id) || arcade.starting.lock().map(|s| s.contains(&id)).unwrap_or(false) {
+        return Err(AppError::msg("That game is already running."));
+    }
+    let max = max.unwrap_or(1) as usize;
+    if max > 0 && playing.len() >= max {
+        let many = if max == 1 { "A game is already running".to_string() } else { format!("{} games are already running", playing.len()) };
+        return Err(AppError::msg(format!("{many}, as many as Settings › Arcade › Games at once allows. Close one first, or allow more there.")));
     }
     let library = state.library()?;
     type Row = (String, String, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>);
@@ -132,10 +170,7 @@ pub async fn arcade_launch(
         quit_for_game(&app, id);
         return Ok(());
     }
-    if let Ok(mut running) = arcade.running.lock() {
-        *running = Some(Running { game: id });
-    }
-    let _ = app.emit("arcade-session", serde_json::json!({ "running": id }));
+    add_playing(&app, id, false);
     // The UI goes silent on the event above. Hiding (D-035): out of the taskbar until the game closes.
     if mode == WhilePlaying::Hide {
         if let Some(window) = app.get_webview_window("main") {
@@ -150,8 +185,9 @@ pub async fn arcade_launch(
     Ok(())
 }
 
-/// The end of a game session: play time (a start that ends at once isn't a session), Arcade free
-/// again, the UI told, and Digitify back where it was when it hid (Big Picture stays full screen).
+/// The end of a game session: play time (a start that ends at once isn't a session), the game no
+/// longer playing, the UI told (`running`: the game still played started last, or none), and, once
+/// no game is left, Digitify back where it was when it hid (Big Picture stays full screen).
 fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, restore: bool) {
     if seconds >= 5 {
         let _ = library.db.with(|conn| {
@@ -173,11 +209,12 @@ fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, res
     }
     if let Some(state) = app.try_state::<ArcadeState>() {
         if let Ok(mut running) = state.running.lock() {
-            *running = None;
+            running.retain(|r| r.game != id);
         }
     }
-    let _ = app.emit("arcade-session", serde_json::json!({ "running": null, "seconds": seconds }));
-    if restore {
+    let playing = playing_now(app);
+    let _ = app.emit("arcade-session", serde_json::json!({ "running": playing.last(), "playing": playing, "ended": id, "seconds": seconds }));
+    if restore && playing.is_empty() {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.show();
             let _ = window.unminimize();
@@ -254,14 +291,7 @@ fn launch_store_game(app: AppHandle, library: std::sync::Arc<Library>, id: i64, 
     }
     let _ = app.emit("arcade-session", serde_json::json!({ "starting": id, "store": name }));
     let Some(dir) = install_dir.filter(|d| d.is_dir()) else { return Ok(()) };
-    let set_starting = |app: &AppHandle, value: Option<i64>| {
-        if let Some(state) = app.try_state::<ArcadeState>() {
-            if let Ok(mut starting) = state.starting.lock() {
-                *starting = value;
-            }
-        }
-    };
-    set_starting(&app, Some(id));
+    set_starting(&app, id, true);
     std::thread::spawn(move || {
         let mut system = sysinfo::System::new();
         let deadline = Instant::now() + std::time::Duration::from_secs(STORE_START_WAIT);
@@ -272,20 +302,16 @@ fn launch_store_game(app: AppHandle, library: std::sync::Arc<Library>, id: i64, 
             }
             if Instant::now() > deadline {
                 log::info!("arcade: game {id} wasn't seen running; Digitify stays as it is");
-                set_starting(&app, None);
-                let _ = app.emit("arcade-session", serde_json::json!({ "running": null, "notSeen": id }));
+                set_starting(&app, id, false);
+                let playing = playing_now(&app);
+                let _ = app.emit("arcade-session", serde_json::json!({ "running": playing.last(), "playing": playing, "notSeen": id }));
                 return;
             }
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
         log::info!("arcade: game {id} is running");
-        if let Some(state) = app.try_state::<ArcadeState>() {
-            if let Ok(mut running) = state.running.lock() {
-                *running = Some(Running { game: id });
-            }
-        }
-        set_starting(&app, None);
-        let _ = app.emit("arcade-session", serde_json::json!({ "running": id }));
+        set_starting(&app, id, false);
+        add_playing(&app, id, false);
         if mode == WhilePlaying::Hide {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.hide();
@@ -315,14 +341,14 @@ fn game_running(system: &mut sysinfo::System, dir: &Path) -> bool {
         .with_cmd(sysinfo::UpdateKind::Always)
         .with_cwd(sysinfo::UpdateKind::Always);
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, what);
-    let wanted = normalize(&dir.display().to_string());
-    if wanted.len() < 4 {
+    // With its closing slash (D-360): "Game" isn't "Game 2".
+    let wanted = format!("{}/", normalize(&dir.display().to_string()));
+    if wanted.len() < 5 {
         return false;
     }
+    let inside = |path: &Path| format!("{}/", normalize(&path.display().to_string())).starts_with(&wanted);
     system.processes().values().any(|process| {
-        process.exe().is_some_and(|p| normalize(&p.display().to_string()).starts_with(&wanted))
-            || process.cwd().is_some_and(|p| normalize(&p.display().to_string()).starts_with(&wanted))
-            || process.cmd().iter().any(|arg| normalize(&arg.to_string_lossy()).contains(&wanted))
+        process.exe().is_some_and(inside) || process.cwd().is_some_and(inside) || process.cmd().iter().any(|arg| normalize(&arg.to_string_lossy()).contains(&wanted))
     })
 }
 
@@ -360,9 +386,9 @@ fn helper_program(stem: &str) -> bool {
 }
 
 /// Games started some other way (D-083): from their own launcher, a desktop shortcut, or before
-/// Digitify opened. Every few seconds, when no game is being played, Digitify looks for a program
-/// running from one of Arcade's PC games' folders; it then shows that game as playing and counts
-/// its time until no program from its folder is left, as if it had been started from Arcade.
+/// Digitify opened. Every few seconds Digitify looks for a program running from the folder of one of
+/// Arcade's PC games not already being played; it then shows that game as playing too (D-360) and
+/// counts its time until no program from its folder is left, as if it had been started from Arcade.
 pub fn watch_outside(app: AppHandle) {
     std::thread::Builder::new()
         .name("arcade-outside".into())
@@ -372,10 +398,8 @@ pub fn watch_outside(app: AppHandle) {
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(8));
                 let Some(state) = app.try_state::<ArcadeState>() else { continue };
-                let busy = state.running.lock().map(|r| r.is_some()).unwrap_or(true) || state.starting.lock().map(|s| s.is_some()).unwrap_or(true);
-                if busy {
-                    continue;
-                }
+                let Ok(starting) = state.starting.lock().map(|s| s.clone()) else { continue };
+                let busy: Vec<i64> = playing_now(&app).into_iter().chain(starting).collect();
                 let Some(library) = app.try_state::<AppState>().and_then(|s| s.library().ok()) else { continue };
                 let games: Vec<(i64, String)> = library
                     .db
@@ -386,6 +410,7 @@ pub fn watch_outside(app: AppHandle) {
                             .collect::<Result<_, _>>()?)
                     })
                     .unwrap_or_default();
+                let games: Vec<(i64, String)> = games.into_iter().filter(|(id, _)| !busy.contains(id)).collect();
                 if games.is_empty() {
                     continue;
                 }
@@ -393,21 +418,26 @@ pub fn watch_outside(app: AppHandle) {
                 // Claimed now, unless a launch from Arcade got there first.
                 {
                     let Ok(mut running) = state.running.lock() else { continue };
-                    if running.is_some() || state.starting.lock().map(|s| s.is_some()).unwrap_or(true) {
+                    if running.iter().any(|r| r.game == id) || state.starting.lock().map(|s| s.contains(&id)).unwrap_or(true) {
                         continue;
                     }
-                    *running = Some(Running { game: id });
+                    running.push(Running { game: id });
                 }
                 log::info!("arcade: game {id} is running, started outside Digitify");
-                let _ = app.emit("arcade-session", serde_json::json!({ "running": id, "outside": true }));
+                add_playing(&app, id, true);
                 let dir = games.iter().find(|(g, _)| *g == id).map(|(_, d)| d.clone()).unwrap_or_default();
-                let started = Instant::now();
-                let mut absent = 0;
-                while absent < 2 {
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                    absent = if running_among(&mut system, &[(id, dir.clone())]).is_some() { 0 } else { absent + 1 };
-                }
-                finish_session(&app, &library, id, started.elapsed().as_secs() as i64, false);
+                // Its end is watched on its own, so other games keep being noticed meanwhile.
+                let (app, library) = (app.clone(), library.clone());
+                std::thread::spawn(move || {
+                    let mut system = sysinfo::System::new();
+                    let started = Instant::now();
+                    let mut absent = 0;
+                    while absent < 2 {
+                        std::thread::sleep(std::time::Duration::from_secs(4));
+                        absent = if running_among(&mut system, &[(id, dir.clone())]).is_some() { 0 } else { absent + 1 };
+                    }
+                    finish_session(&app, &library, id, started.elapsed().as_secs() as i64, false);
+                });
             }
         })
         .ok();

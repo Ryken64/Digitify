@@ -149,7 +149,7 @@ export function SearchPage() {
                       key={game.id}
                       game={game}
                       index={index}
-                      running={status.data?.running === game.id}
+                      running={!!status.data?.playing.includes(game.id)}
                       selecting={false}
                       checked={false}
                       onOpen={() => void navigate({ to: "/arcade", search: { game: game.id } })}

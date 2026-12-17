@@ -342,6 +342,8 @@ export interface ArcadePreferences {
   /** What Digitify does while a game runs (D-041): stays open with its music silenced (the default;
    *  the music can be switched back on), hides and comes back when the game ends, or quits. */
   whilePlaying: "stay" | "hide" | "quit";
+  /** How many games may be played at once (D-360), started from Digitify; 0: no limit. */
+  maxGames: number;
   /** "console": by console and launcher, in the views' order, each under its name (D-149). */
   sort: "title" | "played" | "most" | "added" | "rating" | "console" | "custom";
   /** Games' badges (D-148): the console's or store's logo and name, the logo alone, the logo with
@@ -499,6 +501,7 @@ const DEFAULT_PREFERENCES: Preferences = {
     hiddenFilters: [],
     defaults: 183,
     whilePlaying: "stay",
+    maxGames: 3,
     sort: "title",
     showEmptyViews: false,
     steamHoursAuto: true,
@@ -785,6 +788,7 @@ function sanitizeArcade(raw: unknown): ArcadePreferences {
     hiddenFilters,
     defaults: 183,
     whilePlaying: pick("whilePlaying", (v) => v === "stay" || v === "hide" || v === "quit"),
+    maxGames: pick("maxGames", (v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 99),
     sort,
     badge: pick("badge", (v) => v === "full" || v === "logo" || v === "hover" || v === "none"),
     showEmptyViews: pick("showEmptyViews", isBoolean),

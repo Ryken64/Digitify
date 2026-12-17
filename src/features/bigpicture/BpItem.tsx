@@ -26,7 +26,8 @@ export function GameScreen({ id }: { id: number }) {
   const { launch, error } = useLaunch();
   const game = games.data?.find((g) => g.id === id);
   if (!game) return games.data ? <p className="bp-empty">That game isn't in Arcade anymore.</p> : null;
-  const running = status.data?.running ?? null;
+  const playing = status.data?.playing ?? [];
+  const running = playing.includes(game.id) ? game.id : null;
   const when = lastPlayed(game.lastPlayedAt);
   const facts = [
     game.playSeconds > 0 ? `${playTime(game.playSeconds)} played` : "Not played yet",
@@ -71,7 +72,7 @@ export function GameScreen({ id }: { id: number }) {
         )}
         {error && <p className="bp-arcade-note error">{error}</p>}
         <div className="bp-actions">
-          <button type="button" className="bp-button primary" data-bp-focus data-bp-autofocus disabled={running != null} onClick={() => void launch(game)}>
+          <button type="button" className="bp-button primary" data-bp-focus data-bp-autofocus disabled={running === game.id} onClick={() => void launch(game)}>
             {running === game.id ? <span className="arcade-running-dot" aria-hidden /> : <Play size={26} fill="currentColor" />} {running === game.id ? "Playing…" : "Play"}
           </button>
           <button type="button" className="bp-button" data-bp-focus aria-pressed={game.isFavorite} onClick={() => void favorite()}>

@@ -167,6 +167,12 @@ export function badgeOf(game: ArcadeGame): string {
   return game.platform === "pc" && store ? (short[store] ?? STORE_NAMES[store]) : PLATFORM_SHORT[game.platform];
 }
 
+/** A game's cover with its badge and marks, as one layer its box's rounded corners trim at once:
+ *  trimmed one by one, a thin line of the cover showed along the badge's curve (D-361). */
+export function GameArt({ children }: { children: React.ReactNode }) {
+  return <span className="game-art">{children}</span>;
+}
+
 /** A game's badge on its box, as Settings › Arcade says (D-148): its console's or store's logo with
  *  its name when the game is pointed at (D-336, the usual one since D-339), its logo and name, the
  *  logo alone (the name where there's no logo), or none. A tab in the box's top left corner, in the
@@ -472,7 +478,7 @@ export function useLaunch() {
   const launch = async (game: ArcadeGame) => {
     setError(null);
     try {
-      await api.arcadeLaunch(game.id, preferences.arcade.whilePlaying, preferences.arcade.playsIn);
+      await api.arcadeLaunch(game.id, preferences.arcade.whilePlaying, preferences.arcade.playsIn, preferences.arcade.maxGames);
       void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });
     } catch (reason) {
       setError(errorText(reason));

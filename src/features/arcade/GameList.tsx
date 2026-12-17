@@ -103,7 +103,7 @@ export function GameList({
   search,
   onSearch,
   current,
-  running,
+  playing,
   selecting,
   picked,
   onOpen,
@@ -119,7 +119,7 @@ export function GameList({
   search: string;
   onSearch: (search: string) => void;
   current: number | null;
-  running: number | null;
+  playing: number[];
   selecting: boolean;
   picked: ReadonlySet<number>;
   onOpen: (game: ArcadeGame) => void;
@@ -283,9 +283,9 @@ export function GameList({
               <ul>
                 {group.map((game) => {
                   const checked = picked.has(game.id);
-                  const playing = running === game.id;
+                  const isPlaying = playing.includes(game.id);
                   return (
-                    <li key={game.id} className={`arcade-list-row${current === game.id ? " current" : ""}${checked ? " checked" : ""}${playing ? " playing" : ""}`}>
+                    <li key={game.id} className={`arcade-list-row${current === game.id ? " current" : ""}${checked ? " checked" : ""}${isPlaying ? " playing" : ""}`}>
                       <button
                         type="button"
                         className="arcade-list-game"
@@ -299,11 +299,11 @@ export function GameList({
                         {selecting && <span className={`card-check${checked ? " on" : ""}`} aria-hidden>{checked && <Check size={12} strokeWidth={3.2} />}</span>}
                         <GameIcon game={game} icon={icons[game.id]} />
                         <span className="arcade-list-title">{game.title}</span>
-                        {playing && <span className="arcade-list-live" aria-hidden />}
+                        {isPlaying && <span className="arcade-list-live" aria-hidden />}
                       </button>
                       {!selecting && (
                         <span className="arcade-list-actions">
-                          <GameMenu game={game} games={games} onDetails={() => onOpen(game)} onPlay={() => onPlay(game)} playing={playing} className="arcade-list-more" />
+                          <GameMenu game={game} games={games} onDetails={() => onOpen(game)} onPlay={() => onPlay(game)} playing={isPlaying} className="arcade-list-more" />
                         </span>
                       )}
                     </li>

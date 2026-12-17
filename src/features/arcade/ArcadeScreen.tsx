@@ -10,7 +10,12 @@ import { coverViewOf } from "../../components/common";
 import { arcadeTag } from "./Collections";
 import { allCollections, belongsTo, defaultCollection, gamesOf, isCompleted, isFavorites, useArcadeCollections } from "./Collections";
 import { LogoMark } from "./logos";
-import { consoleKey, consoleOf, GameBadge, GameMarks, FILTER_LABELS, GameCover, gameAspect, playTime, useArcade, useArcadeFilters, useLaunch, useShownGames } from "./shared";
+import { consoleKey, consoleOf, GameArt, GameBadge, GameMarks, FILTER_LABELS, GameCover, gameAspect, playTime, useArcade, useArcadeFilters, useLaunch, useShownGames } from "./shared";
+
+/** "A", "A and B", "A, B and C" (D-360: the games being played). */
+function listTitles(titles: string[]): string {
+  return titles.length < 2 ? (titles[0] ?? "") : `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
+}
 
 /**
  * Arcade in Big Picture (D-034): the games as big tiles a controller reaches. A opens the game's
@@ -50,7 +55,8 @@ export function ArcadeScreen({ scope }: { scope?: string }) {
     }
     return;
   });
-  const running = status.data?.running != null ? games.data?.find((g) => g.id === status.data!.running) : undefined;
+  const playingGames = (status.data?.playing ?? []).flatMap((id) => games.data?.find((g) => g.id === id) ?? []);
+  const running = playingGames.length ? { title: listTitles(playingGames.map((g) => g.title)) } : undefined;
   return (
     <>
       <div className="bp-tabs" role="tablist">
@@ -136,9 +142,11 @@ export function ArcadeTile({ game, autofocus, onPlay, height = 270 }: { game: Ar
   return (
     <button type="button" className="bp-tile" style={{ width }} data-bp-focus data-bp-autofocus={autofocus || undefined} data-game={game.id} data-favorite={game.isFavorite || undefined} onClick={onPlay}>
       <span className="bp-tile-art arcade-bp-art" style={{ width, height }}>
-        <GameCover game={game} size="cover" />
-        <GameBadge game={game} />
-        <GameMarks game={game} big />
+        <GameArt>
+          <GameCover game={game} size="cover" />
+          <GameBadge game={game} />
+          <GameMarks game={game} big />
+        </GameArt>
       </span>
       <span className="bp-tile-title">
         <Marquee hover text={game.title} />

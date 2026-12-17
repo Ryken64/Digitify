@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.7",
+    date: "2026-12-17",
+    added: [{ icon: "gamepad", title: "Several games at once", text: "Start up to three games at the same time, or as many as you set in Settings › Arcade › Games at once (no limit if you like)." }],
+    fixed: [
+      "Steam's apps that aren't games, such as Wallpaper Engine, no longer show in Arcade or count as a game being played: Steam had changed how it keeps that information.",
+      "Games' badges fill their corner, with no thin line of the cover showing.",
+      "Game of the day on Home shows its console's or launcher's name with the pointer anywhere on its card.",
+    ],
+  },
+  {
     version: "0.16.6",
     date: "2026-12-17",
     added: [

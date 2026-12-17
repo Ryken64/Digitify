@@ -48,8 +48,8 @@ export function useNowDoing(): Doing[] {
   const music = useMusic();
   const video = useVideoNow();
   const out: Doing[] = [];
-  const running = status.data?.running != null ? games.data?.find((g) => g.id === status.data!.running) : undefined;
-  if (running) out.push({ kind: "game", verb: "Playing", title: running.title, sub: consoleOf(running) });
+  const running = [...(status.data?.playing ?? [])].reverse().flatMap((id) => games.data?.find((g) => g.id === id) ?? []);
+  if (running.length) out.push({ kind: "game", verb: "Playing", title: running.map((g) => g.title).join(", "), sub: running.length === 1 ? consoleOf(running[0]) : null });
   else if (video && !video.paused) out.push({ kind: "video", verb: "Watching", title: video.title, sub: video.episode });
   const track = music.current;
   if (track && !music.paused && !music.idle) out.push({ kind: "song", verb: "Listening to", title: track.title, sub: track.artist ? `by ${track.artist}` : null });
@@ -649,8 +649,8 @@ export function BacklogSection() {
                   {consoleOf(game)} · {timeLabel(game.playSeconds)} played
                 </span>
               </span>
-              <button type="button" className="btn btn-sm btn-primary" disabled={status.data?.running === game.id} onClick={() => void launch(game)}>
-                <Gamepad2 size={14} /> {status.data?.running === game.id ? "Playing" : "Play"}
+              <button type="button" className="btn btn-sm btn-primary" disabled={!!status.data?.playing.includes(game.id)} onClick={() => void launch(game)}>
+                <Gamepad2 size={14} /> {status.data?.playing.includes(game.id) ? "Playing" : "Play"}
               </button>
             </li>
           ))}

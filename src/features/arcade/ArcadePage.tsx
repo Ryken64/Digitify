@@ -20,7 +20,7 @@ import { GameList, GameListRail, type ListHeading, type ListTools } from "./Game
 import { motionAllowed } from "../reader/chrome";
 import { BulkBar } from "./BulkBar";
 import { Setup } from "./Setup";
-import { consoleKey, consoleOf, GameBadge, GameMarks, gameAspect, FILTER_LABELS, inFilter, GameCover, playTime, reorderWithin, isMakerView, makerOfView, MAKER_VIEWS, useArcade, useArcadeFilters, useLaunch, useShownGames, addProgramGame, scanSummary, CONSOLE_MAKERS } from "./shared";
+import { consoleKey, consoleOf, GameArt, GameBadge, GameMarks, gameAspect, FILTER_LABELS, inFilter, GameCover, playTime, reorderWithin, isMakerView, makerOfView, MAKER_VIEWS, useArcade, useArcadeFilters, useLaunch, useShownGames, addProgramGame, scanSummary, CONSOLE_MAKERS } from "./shared";
 
 /** What Arcade shows (D-148, D-149): its games, the collections (their own screen, with a Back to
  *  the games), or one collection (Favorites is 0); in the address, so Back goes where it came from. */
@@ -195,7 +195,8 @@ export function ArcadePage() {
       document.removeEventListener("keydown", onKey, true);
     };
   }, [showSetup]);
-  const running = status.data?.running != null ? games.data?.find((g) => g.id === status.data!.running) : undefined;
+  const playingGames = (status.data?.playing ?? []).flatMap((id) => games.data?.find((g) => g.id === id) ?? []);
+  const running = playingGames.length ? playingGames : undefined;
   const game = selected != null ? games.data?.find((g) => g.id === selected) : undefined;
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["arcade-games"] });
@@ -321,7 +322,7 @@ export function ArcadePage() {
           search={search}
           onSearch={setSearch}
           current={game && !selecting ? game.id : null}
-          running={status.data?.running ?? null}
+          playing={status.data?.playing ?? []}
           selecting={selecting}
           picked={picked}
           onOpen={(g) => setSelected(g.id)}
@@ -397,8 +398,17 @@ export function ArcadePage() {
         <div className="arcade-running" role="status">
           <span className="arcade-running-dot" aria-hidden />
           <span>
-            Playing <strong>{running.title}</strong>.{" "}
-            {arcade.whilePlaying === "hide" ? "Digitify waits, hidden, until the game closes; a song you're playing goes on." : "Digitify's menu music is silent until the game closes (the music button on Home or in the title bar brings it back); a song you're playing goes on."}
+            Playing{" "}
+            {running.map((g, i) => (
+              <Fragment key={g.id}>
+                {i > 0 && (i === running.length - 1 ? " and " : ", ")}
+                <strong>{g.title}</strong>
+              </Fragment>
+            ))}
+            .{" "}
+            {arcade.whilePlaying === "hide"
+              ? `Digitify waits, hidden, until ${running.length > 1 ? "they close" : "the game closes"}; a song you're playing goes on.`
+              : `Digitify's menu music is silent until ${running.length > 1 ? "they close" : "the game closes"} (the music button on Home or in the title bar brings it back); a song you're playing goes on.`}
           </span>
         </div>
       )}
@@ -488,7 +498,7 @@ export function ArcadePage() {
                 {!(bySection ? folded(`console:${consoleKey(g)}`) : !collection && folded(`view:${view.current}`)) && <GameTile
                   index={index}
                   game={g}
-                  running={status.data?.running === g.id}
+                  running={!!status.data?.playing.includes(g.id)}
                   selecting={selecting}
                   checked={picked.has(g.id)}
                   onOpen={() => (selecting ? toggle(g.id) : setSelected(g.id))}
@@ -527,7 +537,7 @@ export function ArcadePage() {
       )}
       </div>
       </div>
-      {game && !selecting && <GamePanel game={game} running={status.data?.running ?? null} onClose={() => setSelected(null)} onPlay={() => void launch(game)} />}
+      {game && !selecting && <GamePanel game={game} playing={status.data?.playing ?? []} onClose={() => setSelected(null)} onPlay={() => void launch(game)} />}
     </div>
     </ArcadeSelect.Provider>
   );
@@ -821,10 +831,12 @@ export function GameTile({ game, index, running, selecting, checked, onOpen, onP
           aria-pressed={selecting ? checked : undefined}
           data-blip
         >
-          <GameCover game={game} />
-          {/* Selecting, the check takes the badge's corner (D-339), so nothing moves aside. */}
-          {!selecting && <GameBadge game={game} />}
-          <GameMarks game={game} />
+          <GameArt>
+            <GameCover game={game} />
+            {/* Selecting, the check takes the badge's corner (D-339), so nothing moves aside. */}
+            {!selecting && <GameBadge game={game} />}
+            <GameMarks game={game} />
+          </GameArt>
           {selecting && <span className={`card-check${checked ? " on" : ""}`} aria-hidden>{checked && <Check size={15} strokeWidth={3.2} />}</span>}
         </button>
         {/* Play along the bottom, the quick menu at the top left (D-185). */}

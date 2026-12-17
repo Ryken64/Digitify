@@ -1357,8 +1357,9 @@ export const api = {
   /** Starts the game in its emulator; `n64` picks Project64 or RMG for Nintendo 64 games. */
   /** `mode`: what Digitify does while the game runs (D-041). */
   /** `choices`: the emulator chosen for each console (D-111), by the console's key. */
-  arcadeLaunch: (id: number, mode: "stay" | "hide" | "quit", choices: Partial<Record<ArcadeConsole, ArcadeEmulator>> = {}) =>
-    invoke<void>("arcade_launch", { id, n64: null, ds: null, mode, choices }),
+  /** `max`: how many games may run at once (D-360), 0 for no limit. */
+  arcadeLaunch: (id: number, mode: "stay" | "hide" | "quit", choices: Partial<Record<ArcadeConsole, ArcadeEmulator>> = {}, max = 3) =>
+    invoke<void>("arcade_launch", { id, n64: null, ds: null, mode, choices, max }),
   /** SteamGridDB's box art (D-128): whether a key is set, setting or removing it, its key page. */
   arcadeSteamGridDbStatus: () => invoke<boolean>("arcade_steamgriddb_status"),
   arcadeSteamGridDbSet: (key: string | null) => invoke<void>("arcade_steamgriddb_set", { key }),
@@ -1682,7 +1683,10 @@ export interface ArcadePlaying {
 export interface ArcadeStatus {
   emulators: ArcadeEmulatorStatus[];
   folders: ArcadeFolder[];
+  /** The game started last of those being played. */
   running: number | null;
+  /** Every game being played, oldest first (D-360). */
+  playing: number[];
   games: number;
   /** PC stores read for installed games (D-037). */
   stores: { key: ArcadeStore; name: string; found: string | null; games: number }[];

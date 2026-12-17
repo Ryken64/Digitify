@@ -56,15 +56,15 @@ export function ArcadeSession() {
   }, [queryClient]);
 
   useEffect(() => {
-    const off = listen<{ running?: number | null }>("arcade-session", (event) => {
+    const off = listen<{ running?: number | null; ended?: number }>("arcade-session", (event) => {
       // Only a game that runs (or ended) matters here, not one still being started by its store.
       if (!event.payload || !("running" in event.payload)) return;
       const running = event.payload.running != null;
       setInGame(running);
       // Which game runs, wherever Digitify is: the profile's status shows it (D-358).
       void queryClient.invalidateQueries({ queryKey: ["arcade-status"] });
-      // Time played counts in Home's statistics (D-041).
-      if (!running) {
+      // Time played counts in Home's statistics (D-041), whenever one of the games ends (D-360).
+      if (!running || event.payload.ended != null) {
         void queryClient.invalidateQueries({ queryKey: ["stats"] });
         void queryClient.invalidateQueries({ queryKey: ["week-review"] });
       }

@@ -50,16 +50,17 @@ use games::Platform;
 use stores::Store;
 use crate::db::now;
 
-/// The game being played, if any (one at a time).
 /// A cover found for a game, to choose from (D-118): where it came from, and the picture.
 type FoundCover = (String, Vec<u8>);
 
 #[derive(Default)]
 pub struct ArcadeState {
-    running: Mutex<Option<Running>>,
-    /// A store game Digitify asked its launcher to start and is waiting to see (D-037), so the
-    /// watch for games started elsewhere (D-083) leaves it to that launch.
-    starting: Mutex<Option<i64>>,
+    /// The games being played, oldest first: several at once (D-360), up to the limit chosen in
+    /// Settings › Arcade for those started from Digitify.
+    running: Mutex<Vec<Running>>,
+    /// Store games Digitify asked their launchers to start and is waiting to see (D-037), so the
+    /// watch for games started elsewhere (D-083) leaves them to those launches.
+    starting: Mutex<Vec<i64>>,
     /// The covers found for a game to choose from (D-118), by its id, until one is chosen.
     choices: Mutex<HashMap<i64, Vec<FoundCover>>>,
 }
@@ -111,8 +112,10 @@ pub struct ArcadeStatus {
     pub emulators: Vec<EmulatorStatus>,
     /// Folders added in Digitify, searched for every kind of game.
     pub folders: Vec<FolderStatus>,
-    /// The game being played.
+    /// The game started last of those being played.
     pub running: Option<i64>,
+    /// Every game being played, oldest first (D-360).
+    pub playing: Vec<i64>,
     pub games: i64,
     /// PC stores read for installed games (D-037).
     pub stores: Vec<StoreStatus>,
@@ -314,7 +317,7 @@ pub struct Playing {
 
 #[tauri::command]
 pub async fn arcade_playing(state: State<'_, AppState>, arcade: State<'_, ArcadeState>) -> AppResult<Option<Playing>> {
-    let Some(game) = arcade.running.lock().ok().and_then(|r| r.map(|r| r.game)) else {
+    let Some(game) = arcade.running.lock().ok().and_then(|r| r.last().map(|r| r.game)) else {
         return Ok(None);
     };
     with_library(&state, move |library| {
@@ -331,7 +334,8 @@ pub async fn arcade_playing(state: State<'_, AppState>, arcade: State<'_, Arcade
 
 #[tauri::command]
 pub async fn arcade_status(app: AppHandle, state: State<'_, AppState>, arcade: State<'_, ArcadeState>) -> AppResult<ArcadeStatus> {
-    let running = arcade.running.lock().ok().and_then(|r| r.map(|r| r.game));
+    let playing: Vec<i64> = arcade.running.lock().map(|r| r.iter().map(|r| r.game).collect()).unwrap_or_default();
+    let running = playing.last().copied();
     let cache = crate::config::config_dir(&app)?.join("cache").join("emulator-icons");
     with_library(&state, move |library| {
         let ignored = ignored_emulators(library)?;
@@ -369,7 +373,7 @@ pub async fn arcade_status(app: AppHandle, state: State<'_, AppState>, arcade: S
             .iter()
             .map(|(platform, emulators)| ConsoleStatus { key: platform.key(), players: emulators.iter().filter(|e| e.available_here()).map(|e| e.key()).collect() })
             .collect();
-        Ok(ArcadeStatus { emulators, folders, running, games, stores, hidden, consoles })
+        Ok(ArcadeStatus { emulators, folders, running, playing, games, stores, hidden, consoles })
     })
     .await
 }

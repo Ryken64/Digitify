@@ -197,6 +197,16 @@
 .arcade-tile.running .arcade-tile-art {
   box-shadow: 0 0 0 3px #30a46c, 0 14px 28px rgba(0, 0, 0, 0.3);
 }
+/* A game's cover, badge and marks as one layer (D-361): its mask makes the box's rounded corners trim
+   them together, so no thin line of the cover shows along the badge's curve. */
+.game-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(#000 0 0);
+  mask-image: linear-gradient(#000 0 0);
+}
 .arcade-cover-img {
   display: block;
   width: 100%;
@@ -237,13 +247,14 @@
 }
 /* A game's badge (D-336): a tab in the box's top left corner, as launchers show theirs. The box's
    own curve rounds its outer corner; its inner one is rounded too, and it keeps its store's or
-   console's colour. */
+   console's colour. It reaches a pixel past the box's top and left edges, which the box's curve
+   trims (D-361): at any display scaling, no thin line of the cover shows in the corner. */
 .arcade-badge {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: -1px;
+  left: -1px;
   z-index: 2;
-  padding: 6px 10px 6px 9px;
+  padding: 7px 10px 6px 10px;
   border-radius: 0 0 10px 0;
   background: rgba(10, 14, 20, 0.72);
   color: #fff;
@@ -1465,7 +1476,7 @@
 }
 .arcade-badge.logo-only,
 .arcade-badge.name-on-hover {
-  padding: 6px 8px;
+  padding: 7px 8px 6px 9px;
 }
 .arcade-badge.logo-only .platform-logo,
 .arcade-badge.name-on-hover .platform-logo {
@@ -1483,6 +1494,9 @@
 }
 :hover > .arcade-badge .arcade-badge-name,
 :focus-visible > .arcade-badge .arcade-badge-name,
+:focus-visible > .game-art > .arcade-badge .arcade-badge-name,
+/* Home's Game of the day: anywhere on its card (D-361). */
+.featured-card:is(:hover, :focus-visible) .arcade-badge .arcade-badge-name,
 .bp-selected .arcade-badge .arcade-badge-name {
   max-width: 160px;
   margin-left: 0;

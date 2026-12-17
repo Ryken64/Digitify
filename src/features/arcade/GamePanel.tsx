@@ -105,7 +105,7 @@ function KeywordsEditor({ keywords, onSave }: { keywords: string[]; onSave: (key
   );
 }
 
-export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame; running: number | null; onClose: () => void; onPlay: () => void }) {
+export function GamePanel({ game, playing, onClose, onPlay }: { game: ArcadeGame; playing: number[]; onClose: () => void; onPlay: () => void }) {
   const queryClient = useQueryClient();
   const { preferences } = usePreferences();
   const [error, setError] = useState<string | null>(null);
@@ -191,8 +191,8 @@ export function GamePanel({ game, running, onClose, onPlay }: { game: ArcadeGame
             )}
             <p className="arcade-panel-sub">{pc ? (game.store ? `PC · starts through ${emulator}` : "PC · added by you · starts by itself") : `${PLATFORM_NAMES[game.platform]}${game.gameId ? ` · ${game.gameId}` : ""} · plays in ${emulator}`}</p>
             <div className="arcade-panel-main">
-              <button type="button" className="btn btn-primary arcade-panel-play" disabled={running != null} onClick={onPlay}>
-                <Play size={17} fill="currentColor" /> {running === game.id ? "Playing…" : "Play"}
+              <button type="button" className="btn btn-primary arcade-panel-play" disabled={playing.includes(game.id)} onClick={onPlay}>
+                <Play size={17} fill="currentColor" /> {playing.includes(game.id) ? "Playing…" : "Play"}
               </button>
               <button type="button" className="btn" aria-pressed={game.isFavorite} onClick={() => void run(() => api.arcadeSetFavorite(game.id, !game.isFavorite))}>
                 <Heart size={16} fill={game.isFavorite ? "currentColor" : "none"} /> {game.isFavorite ? "Favorite" : "Add to favorites"}

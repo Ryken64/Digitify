@@ -86,6 +86,30 @@ export function ArcadeSettings() {
           <option value="quit">Close Digitify completely</option>
         </select>
       </Setting>
+      <Setting
+        title="Games at once"
+        text={
+          arcade.maxGames === 0
+            ? "Start as many games as you like at the same time. Games started outside Digitify are counted too, though they're never stopped."
+            : `Up to ${arcade.maxGames === 1 ? "one game" : `${arcade.maxGames} games`} started from Digitify can run at the same time; another waits until one closes. Games started outside Digitify are counted too, though they're never stopped.`
+        }
+      >
+        <select
+          className="select"
+          style={{ width: 260 }}
+          aria-label="Games at once"
+          value={arcade.maxGames}
+          onChange={(event) => update((c) => ({ arcade: { ...c.arcade, maxGames: Number(event.target.value) } }))}
+        >
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? "One at a time" : `Up to ${n}`}
+              {n === 3 ? " (default)" : ""}
+            </option>
+          ))}
+          <option value={0}>No limit</option>
+        </select>
+      </Setting>
       <Setting title="Games' badges" text="What the little tab in the corner of each game's box shows: its console's or store's logo, with its name when you point at the game; the logo and name; the logo alone; or nothing.">
         <div className="segmented" role="group" aria-label="Games' badges">
           {(

@@ -335,7 +335,7 @@ function Row({ title, items, more }: { title: ReactNode; items: ItemCard[]; more
  * "Up next" (D-050): one row of what comes next, mixed — the film or series being watched, the
  * book being read, the next volume of a series just finished, the game played lately.
  */
-function UpNext({ watching, reading, next, games, running }: { watching: ItemCard[]; reading: ItemCard[]; next: ItemCard[]; games: ArcadeGame[]; running: number | null }) {
+function UpNext({ watching, reading, next, games, playing }: { watching: ItemCard[]; reading: ItemCard[]; next: ItemCard[]; games: ArcadeGame[]; playing: number[] }) {
   const shapeOf = useCoverShape();
   const { launch } = useLaunch();
   const lists: ({ kind: "item"; item: ItemCard } | { kind: "game"; game: ArcadeGame })[][] = [
@@ -371,7 +371,7 @@ function UpNext({ watching, reading, next, games, running }: { watching: ItemCar
           entry.kind === "item" ? (
             <MediaCard key={`i${entry.item.id}`} item={entry.item} width={Math.round(ROW_ART_HEIGHT * shapeOf(entry.item).aspect * 0.88)} />
           ) : (
-            <GameCard key={`g${entry.game.id}`} game={entry.game} running={running === entry.game.id} onPlay={() => void launch(entry.game)} />
+            <GameCard key={`g${entry.game.id}`} game={entry.game} running={playing.includes(entry.game.id)} onPlay={() => void launch(entry.game)} />
           ),
         )}
       </RowScroller>
@@ -540,8 +540,8 @@ export function HomePage() {
   // Each section's content, or null when it has nothing to show.
   const content: Record<HomeSection, ReactNode> = {
     tiles: <Tiles shortcuts={shortcuts} />,
-    continuePlaying: games.recent.length > 0 && <GameRow title={<SectionTitle section="continuePlaying" />} games={games.recent} running={games.running} starting={games.starting} />,
-    favoriteGames: games.favorites.length > 0 && <GameRow title={<SectionTitle section="favoriteGames" />} games={games.favorites} running={games.running} starting={games.starting} />,
+    continuePlaying: games.recent.length > 0 && <GameRow title={<SectionTitle section="continuePlaying" />} games={games.recent} playing={games.playing} starting={games.starting} />,
+    favoriteGames: games.favorites.length > 0 && <GameRow title={<SectionTitle section="favoriteGames" />} games={games.favorites} playing={games.playing} starting={games.starting} />,
     // Game of the day lives in the Spotlight (D-184).
     featuredGame: null,
     because: data.because && (
@@ -555,7 +555,7 @@ export function HomePage() {
         items={data.because.items}
       />
     ),
-    upNext: <UpNext watching={data.continueWatching} reading={data.continueItems} next={data.nextVolumes} games={games.recent} running={games.running} />,
+    upNext: <UpNext watching={data.continueWatching} reading={data.continueItems} next={data.nextVolumes} games={games.recent} playing={games.playing} />,
     // The Spotlight (D-184): Featured today and Game of the day, side by side when both are on.
     featured: (() => {
       const item = !preferences.home.hidden.includes("featured") ? data.featured : null;
@@ -564,7 +564,7 @@ export function HomePage() {
       return (
         <section className={`section home-spotlight${item && game ? " both" : ""}`} aria-label="Spotlight">
           {item && <Featured item={item} />}
-          {game && <FeaturedGame game={game} running={games.running === game.id} />}
+          {game && <FeaturedGame game={game} running={games.playing.includes(game.id)} />}
         </section>
       );
     })(),

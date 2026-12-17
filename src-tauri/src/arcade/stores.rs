@@ -266,12 +266,24 @@ fn steam() -> (Option<String>, Vec<StoreGame>) {
         }
     }
     // Steam lists software and tools next to games (Blender, Wallpaper Engine…): its app info
-    // says which is which; only games and demos stay. Without that file, everything stays.
+    // says which is which; only games and demos stay. Without that file, everything stays. Since
+    // late 2026 Steam keeps it in 256 files in `appcache/appinfo` (D-360), read after the old one.
     let wanted: HashSet<String> = games.iter().map(|g| g.key.clone()).collect();
     let mut kinds = std::collections::HashMap::new();
     for root in &roots {
-        if let Ok(bytes) = std::fs::read(root.join("appcache").join("appinfo.vdf")) {
+        let cache = root.join("appcache");
+        if let Ok(bytes) = std::fs::read(cache.join("appinfo.vdf")) {
             kinds.extend(steam_app_types(&bytes, &wanted));
+        }
+        if let Ok(entries) = std::fs::read_dir(cache.join("appinfo")) {
+            for entry in entries.filter_map(Result::ok) {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                if name.starts_with("appinfo_") && name.ends_with(".vdf") {
+                    if let Ok(bytes) = std::fs::read(entry.path()) {
+                        kinds.extend(steam_app_types(&bytes, &wanted));
+                    }
+                }
+            }
         }
     }
     games.retain(|g| kinds.get(&g.key).is_none_or(|kind| matches!(kind.as_str(), "game" | "demo" | "beta" | "mod")));
@@ -284,6 +296,9 @@ pub(crate) fn steam_app_types(bytes: &[u8], wanted: &HashSet<String>) -> std::co
     let mut out = std::collections::HashMap::new();
     let u32_at = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
     let Some(magic) = u32_at(0) else { return out };
+    if magic == 0x0756_442A {
+        return steam_app_types_v30(bytes, wanted);
+    }
     let (header, extra_sha, table) = match magic {
         0x0756_4427 => (8, false, None),
         0x0756_4428 => (8, true, None),
@@ -320,6 +335,45 @@ pub(crate) fn steam_app_types(bytes: &[u8], wanted: &HashSet<String>) -> std::co
             }
         }
         at = end;
+    }
+    out
+}
+
+/// Version 30 (D-360), one of the 256 `appcache/appinfo/appinfo_XX.vdf`: a 44-byte header (magic,
+/// universe, the file's number and how many there are, its apps, the size of their index, the key
+/// names' count and size, …), 80 bytes per app (its id, where its data starts and its size, …), the
+/// key names, then each app's data: a 20-byte hash and its KeyValues.
+fn steam_app_types_v30(bytes: &[u8], wanted: &HashSet<String>) -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    let u32_at = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let (Some(count), Some(index), Some(names), Some(names_size)) = (u32_at(16), u32_at(20), u32_at(24), u32_at(28)) else { return out };
+    const HEADER: usize = 44;
+    const ENTRY: usize = 80;
+    if count.saturating_mul(ENTRY) > index {
+        return out;
+    }
+    let table_at = HEADER + index;
+    let mut strings = Vec::with_capacity(names.min(1 << 16));
+    let mut at = table_at;
+    for _ in 0..names {
+        let Some(rest) = bytes.get(at..) else { return out };
+        let Some(len) = rest.iter().position(|&b| b == 0) else { return out };
+        strings.push(String::from_utf8_lossy(&rest[..len]).into_owned());
+        at += len + 1;
+    }
+    let base = table_at + names_size;
+    for i in 0..count {
+        let entry = HEADER + i * ENTRY;
+        let (Some(app), Some(offset), Some(size)) = (u32_at(entry), u32_at(entry + 4), u32_at(entry + 8)) else { break };
+        let id = app.to_string();
+        if !wanted.contains(&id) || size < 20 {
+            continue;
+        }
+        let Some(data) = bytes.get(base + offset + 20..base + offset + size) else { continue };
+        let mut reader = KvReader { bytes: data, at: 0, table: Some(&strings) };
+        if let Some(kind) = reader.find_type() {
+            out.insert(id, kind.to_lowercase());
+        }
     }
     out
 }
@@ -1251,6 +1305,47 @@ mod tests {
         let wanted: HashSet<String> = ["365670".to_string()].into();
         assert_eq!(steam_app_types(&file, &wanted).get("365670").map(String::as_str), Some("application"));
         assert!(steam_app_types(b"nonsense", &wanted).is_empty());
+    }
+
+    #[test]
+    fn steam_app_info_types_v30() {
+        // One of Steam's appinfo_XX.vdf (version 30, D-360): two apps, a game and an application,
+        // each a 20-byte hash and its KeyValues, after the index and the key names.
+        let kv = |kind: &str| {
+            let mut kv = vec![0u8; 20];
+            kv.push(0x00);
+            kv.extend(0u32.to_le_bytes()); // "appinfo"
+            kv.push(0x00);
+            kv.extend(1u32.to_le_bytes()); // "common"
+            kv.push(0x01);
+            kv.extend(2u32.to_le_bytes()); // "type"
+            kv.extend(kind.as_bytes());
+            kv.push(0);
+            kv.extend([0x08, 0x08, 0x08]);
+            kv
+        };
+        let (wallpaper, portal) = (kv("Application"), kv("game"));
+        let names = b"appinfo\0common\0type\0";
+        let mut file = Vec::new();
+        for n in [0x0756_442Au32, 1, 0x72, 0x100, 2, 160, 3, names.len() as u32, 0, 0, 0] {
+            file.extend(n.to_le_bytes());
+        }
+        for (id, at, data) in [(431960u32, 0usize, &wallpaper), (620, wallpaper.len(), &portal)] {
+            let mut entry = vec![0u8; 80];
+            entry[..4].copy_from_slice(&id.to_le_bytes());
+            entry[4..8].copy_from_slice(&(at as u32).to_le_bytes());
+            entry[8..12].copy_from_slice(&(data.len() as u32).to_le_bytes());
+            file.extend(entry);
+        }
+        file.extend(names);
+        file.extend(&wallpaper);
+        file.extend(&portal);
+        let wanted: HashSet<String> = ["431960".to_string(), "620".to_string()].into();
+        let kinds = steam_app_types(&file, &wanted);
+        assert_eq!(kinds.get("431960").map(String::as_str), Some("application"));
+        assert_eq!(kinds.get("620").map(String::as_str), Some("game"));
+        // Cut short, it reads nothing rather than failing.
+        assert!(steam_app_types(&file[..60], &wanted).is_empty());
     }
 
     #[test]

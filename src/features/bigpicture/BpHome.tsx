@@ -5,7 +5,7 @@ import { Award, ChartColumn, Gamepad2, LibraryBig, Joystick } from "lucide-react
 import { photoContext } from "../../lib/routes";
 import { api, type ArcadeGame, type ItemCard } from "../../lib/api";
 import { ArcadeTile } from "../arcade/ArcadeScreen";
-import { consoleOf, GameBadge, GameCover, GameMarks, gameAspect, playTime } from "../arcade/shared";
+import { consoleOf, GameArt, GameBadge, GameCover, GameMarks, gameAspect, playTime } from "../arcade/shared";
 import { useHomeGames } from "../home/GameSections";
 import { useCoverShape, usePreferences, type HomeSection, homeSectionHidden } from "../../lib/preferences";
 import { StatsPanel } from "../home/Stats";
@@ -103,9 +103,11 @@ function FeaturedGameBP({ game }: { game: ArcadeGame }) {
           </span>
         )}
         <span className="bp-featured-art arcade-bp-art" style={{ ["--a" as string]: gameAspect(game) }}>
-          <GameCover game={game} size="cover" />
-          <GameBadge game={game} />
-          <GameMarks game={game} big />
+          <GameArt>
+            <GameCover game={game} size="cover" />
+            <GameBadge game={game} />
+            <GameMarks game={game} big />
+          </GameArt>
         </span>
         <span className="bp-featured-body">
           <span className="bp-featured-eyebrow">

@@ -306,7 +306,9 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   else if (!engine.unlocked) status = "Starts when you click";
   else if (music.muted || music.volume === 0) status = "Muted";
 
-  const setInGame = useCallback((running: boolean) => setGame(running ? { silenced: true } : null), []);
+  // A game starting while others run keeps the choice made for them (D-360); the last one ending
+  // brings the menu music back.
+  const setInGame = useCallback((running: boolean) => setGame((current) => (running ? (current ?? { silenced: true }) : null)), []);
   const setGameSilenced = useCallback((silenced: boolean) => setGame((current) => (current ? { silenced } : current)), []);
   const musicOn = music.enabled && !game?.silenced;
   const toggleMusic = useCallback(() => {
