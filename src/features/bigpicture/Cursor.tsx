@@ -3,6 +3,49 @@ import { createPortal } from "react-dom";
 import { claimSticksForCursor, usePad, useSticks } from "../../lib/gamepad";
 
 const CLICKABLE = "button, a, input, select, label, [data-bp-focus], [role=button], [role=tab], [role=slider], [role=checkbox]";
+const SELECTABLE = "[data-bp-focus]:not([disabled])";
+/** How far the cursor reaches for something to use when it's just off one (CSS pixels). */
+const REACH = 16;
+
+/** Whether `element` is what's drawn at a point of it nearest (x, y): not covered (by a dialog, the bars). */
+function showsAt(element: HTMLElement, x: number, y: number) {
+  const r = element.getBoundingClientRect();
+  const px = Math.min(Math.max(x, r.left + 2), r.right - 2);
+  const py = Math.min(Math.max(y, r.top + 2), r.bottom - 2);
+  const there = document.elementFromPoint(px, py);
+  return !!there && (there === element || element.contains(there));
+}
+
+/**
+ * What the cursor at (x, y) points at in Big Picture (D-369): the selectable thing under it, or, just
+ * off one (a rounded corner, a lifted cover, the gap between a calendar's days), the nearest within a
+ * few pixels, so what's lit up is what A or a click uses. A part that's only there to be seen (marked
+ * `data-bp-view`, a panel of figures) isn't pointed at: the controller selects it to go through the
+ * page, but there's nothing in it to press.
+ */
+function pointed(x: number, y: number): HTMLElement | null {
+  const under = document.elementFromPoint(x, y);
+  if (!under) return null;
+  const direct = under.closest<HTMLElement>(SELECTABLE);
+  if (direct && !direct.hasAttribute("data-bp-view")) return direct;
+  // Something else that takes clicks is what's there (a field, a reader's control).
+  if (!direct && under.closest(CLICKABLE)) return null;
+  const root = under.closest<HTMLElement>(".bp, [role=dialog]");
+  if (!root) return null;
+  let best: HTMLElement | null = null;
+  let nearest = REACH;
+  for (const element of root.querySelectorAll<HTMLElement>(SELECTABLE)) {
+    if (element.hasAttribute("data-bp-view") || element.querySelector(SELECTABLE)) continue;
+    const r = element.getBoundingClientRect();
+    if (!r.width || r.left - x > nearest || x - r.right > nearest || r.top - y > nearest || y - r.bottom > nearest) continue;
+    const distance = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (distance < nearest && showsAt(element, x, y)) {
+      nearest = distance;
+      best = element;
+    }
+  }
+  return best;
+}
 
 /**
  * The round pointer of Big Picture (D-025): the left stick moves it, the right stick scrolls what's
@@ -24,6 +67,7 @@ export function Cursor({ speed, autoHide = false, mouseOnly = false }: { speed: 
   };
   const position = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
   const lastHover = useRef<Element | null>(null);
+  const lastPointed = useRef<HTMLElement | null>(null);
   // Set while the cursor itself moves the selection, so that isn't taken for the controller's.
   const ownFocus = useRef(false);
 
@@ -36,21 +80,34 @@ export function Cursor({ speed, autoHide = false, mouseOnly = false }: { speed: 
   const hover = (fromStick: boolean) => {
     const { x, y } = position.current;
     const under = document.elementFromPoint(x, y);
-    if (fromStick && under) under.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x, clientY: y }));
-    if (under === lastHover.current) return;
+    if (fromStick && under && under !== lastHover.current) under.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x, clientY: y }));
     lastHover.current = under;
-    const target = under?.closest<HTMLElement>("[data-bp-focus]");
-    if (target && document.activeElement !== target) {
+    // What's lit up is what the cursor points at, and only that (D-369): over nothing to use, nothing is.
+    const target = pointed(x, y);
+    if (target === lastPointed.current && (!target || target.classList.contains("bp-selected"))) return;
+    lastPointed.current = target;
+    if (!target) {
+      document.querySelectorAll(".bp-selected").forEach((e) => e.classList.remove("bp-selected"));
+      return;
+    }
+    if (document.activeElement !== target) {
       ownFocus.current = true;
       target.focus({ preventScroll: true });
       ownFocus.current = false;
     }
+    target.classList.add("bp-selected");
   };
 
   // In selection mode the cursor is shown only while the mouse is in use.
   const show = (on: boolean) => {
     ref.current?.classList.toggle("hidden", !on);
     document.documentElement.classList.toggle("bp-cursor-on", on);
+    // Back to the controller: its selection lights up again, wherever the mouse left it.
+    if (!on) {
+      lastPointed.current = null;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.matches("[data-bp-focus]")) active.classList.add("bp-selected");
+    }
   };
 
   useEffect(() => {
@@ -65,6 +122,20 @@ export function Cursor({ speed, autoHide = false, mouseOnly = false }: { speed: 
       hover(false);
     };
     window.addEventListener("mousemove", onMouse, { passive: true });
+    // A click just off something to use (a rounded corner, the gap between two of a calendar's days)
+    // uses it, as A does with the cursor there (D-369).
+    const onClick = (event: MouseEvent) => {
+      if (!event.isTrusted || event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest(".bp") || target.closest(SELECTABLE + ":not([data-bp-view])") || (target.closest(CLICKABLE) && !target.closest("[data-bp-view]"))) return;
+      const near = pointed(event.clientX, event.clientY);
+      if (!near) return;
+      event.preventDefault();
+      event.stopPropagation();
+      near.focus({ preventScroll: true });
+      near.click();
+    };
+    window.addEventListener("click", onClick, true);
     // In selection mode, the selection moving any other way (the controller, the keyboard) puts the
     // mouse's cursor away.
     const onFocus = () => {
@@ -82,6 +153,7 @@ export function Cursor({ speed, autoHide = false, mouseOnly = false }: { speed: 
       window.clearTimeout(idle.current);
       document.documentElement.classList.remove("bp-cursor-on");
       window.removeEventListener("mousemove", onMouse);
+      window.removeEventListener("click", onClick, true);
       document.removeEventListener("focusin", onFocus);
       delete w.__digitifyCursor;
     };
@@ -126,7 +198,8 @@ export function Cursor({ speed, autoHide = false, mouseOnly = false }: { speed: 
     if (action !== "accept") return;
     const { x, y } = position.current;
     const under = document.elementFromPoint(x, y);
-    const target = under?.closest<HTMLElement>(CLICKABLE);
+    // What's lit up is what's pressed (D-369), just off it too; else what's under the cursor.
+    const target = pointed(x, y) ?? under?.closest<HTMLElement>(CLICKABLE);
     const press = (element: Element) => {
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
         const Event = type.startsWith("pointer") ? PointerEvent : MouseEvent;

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { UserRound } from "lucide-react";
 import { profileBannerVideoUrl, type Profile, type ProfileView } from "../../lib/api";
 import { motionAllowed } from "../reader/chrome";
@@ -67,6 +67,49 @@ export function ProfileBanner({ profile }: { profile: Profile | undefined }) {
   );
 }
 
+/** How wide the profile's banner is on its page (D-366): measured there when the page is open behind
+ *  (Edit profile opens over it), else as wide as the window would make it. Its height is 340. */
+export function bannerWidth(): number {
+  const banner = document.querySelector(".profile-page .profile-banner");
+  const width = banner?.getBoundingClientRect().width ?? 0;
+  return width > 200 ? width : Math.max(900, window.innerWidth - 300);
+}
+
+/**
+ * The top of the profile as its page shows it, made small (D-366): the banner as wide and as tall as
+ * there, fading into the panel, with the picture and the name over its bottom. Edit profile's preview.
+ */
+export function BannerPreview({ profile, style }: { profile: Profile | undefined; style?: CSSProperties }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [scale, setScale] = useState(0);
+  const [wide] = useState(bannerWidth);
+  const tall = 420;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setScale(el.clientWidth / wide));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [wide]);
+  return (
+    <span ref={box} className="profile-banner-preview" style={{ ...style, aspectRatio: `${wide} / ${tall}` }} aria-hidden>
+      {scale > 0 && (
+        <span className="profile-banner-preview-page" style={{ width: wide, height: tall, zoom: scale }}>
+          <span className="profile-banner">
+            <ProfileBanner profile={profile} />
+          </span>
+          <span className="profile-hero-body">
+            <ProfileAvatar profile={profile} size={152} ring />
+            <span className="profile-identity">
+              <span className="display profile-banner-preview-name">{profile?.name || "My Digitify"}</span>
+            </span>
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Moving a picture in its frame (D-150): drag it to put another part in the middle, the slider (or
  * the wheel) to zoom in. Gives the view as it changes.
@@ -128,7 +171,7 @@ export function PictureAdjuster({
         ref={frame}
         className={`picture-adjuster-frame ${kind}${round ? " round" : ""}`}
         data-shape={kind === "avatar" ? shape : undefined}
-        style={kind === "cover" && aspect ? ({ aspectRatio: String(aspect), width: aspect >= 1 ? "min(100%, 560px)" : `${Math.round(400 * aspect)}px` } as CSSProperties) : undefined}
+        style={kind === "cover" && aspect ? ({ aspectRatio: String(aspect), width: aspect >= 1 ? "min(100%, 560px)" : `${Math.round(400 * aspect)}px` } as CSSProperties) : kind === "banner" && aspect ? { aspectRatio: String(aspect) } : undefined}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           setDragging({ x: event.clientX, y: event.clientY, view });

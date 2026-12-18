@@ -94,7 +94,7 @@ Progress, test results and known limits are in [docs/STATUS.md](docs/STATUS.md);
 ## Installing
 
 ### Windows 10 / 11 (64-bit)
-Run `Digitify-Setup-Windows-x64.exe`. It installs for you alone in `%LOCALAPPDATA%\Digitify` without admin rights, and adds Start menu and desktop shortcuts. Uninstall it from Settings › Apps; that removes the program, never your library folder, settings or logs.
+Run `Digitify-Setup-Windows-x64.exe`. It installs for you alone in `%LOCALAPPDATA%\Digitify` without admin rights, and adds Start menu and desktop shortcuts. A newer version's installer goes in over it (Do not uninstall comes chosen), keeping your shortcuts and Start with your computer. Uninstall it from Settings › Apps; that removes the program, never your library folder, settings or logs.
 
 ### Linux (64-bit)
 - **`.deb`** (Ubuntu, Debian, Linux Mint, Pop!_OS…): `sudo apt install ./Digitify-Linux-amd64.deb`. It brings in `mpv`, `ffmpeg`, `udisks2` and GStreamer (the web view's sound, and the decoders YouTube's player needs) from the distribution. Digitify then appears in the applications menu. Uninstall with `sudo apt remove digitify`.

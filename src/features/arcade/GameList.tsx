@@ -6,7 +6,7 @@ import { ArrowDownUp, Check, ChevronDown, ChevronRight, Dices, ListChecks, Panel
 import { api, type ArcadeGame } from "../../lib/api";
 import { ARCADE_LIST_WIDTHS, usePreferences, type ArcadeFilter, type ArcadePreferences } from "../../lib/preferences";
 import { hasPlatformLogo, LogoMark } from "./logos";
-import { badgeOf, consoleKey, consoleOf, FILTER_LABELS, SORTS } from "./shared";
+import { consoleKey, markOf, consoleOf, FILTER_LABELS, SORTS } from "./shared";
 import { GameMenu } from "./GameMenu";
 
 /**
@@ -70,7 +70,7 @@ export function GameIcon({ game, icon }: { game: ArcadeGame; icon: string | unde
   const tint = TINTS[symbol];
   return (
     <span className={`game-icon${tint ? " tinted" : ""}`} style={tint ? { ["--tint" as string]: tint } : undefined} aria-hidden>
-      {hasPlatformLogo(game) ? <LogoMark name={symbol} className="game-icon-mark" /> : <b>{badgeOf(game).slice(0, 4)}</b>}
+      {hasPlatformLogo(game) ? <LogoMark name={symbol} className="game-icon-mark" /> : <b>{markOf(game)}</b>}
     </span>
   );
 }

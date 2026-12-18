@@ -1391,6 +1391,9 @@ export const api = {
   profileSetStatus: (status: string, auto: boolean) => invoke<void>("profile_set_status", { status, auto }),
   profileSetGoals: (year: number, goals: YearGoal[]) => invoke<void>("profile_set_goals", { year, goals }),
   profileSetBannerVideo: (path: string) => trackBusy("profile_set_banner_video", invoke<void>("profile_set_banner_video", { path })),
+  /** D-367: the profile as one file, and one in place of this (the one before kept; its path). */
+  profileExport: (path: string) => trackBusy("profile_export", invoke<void>("profile_export", { path })),
+  profileImport: (path: string) => trackBusy("profile_import", invoke<string>("profile_import", { path })),
   activityDay: (day: string) => invoke<DayDetail>("activity_day", { day }),
   profileInsights: () => invoke<ProfileInsights>("profile_insights"),
   profileBacklog: () => invoke<{ items: Started[]; games: Started[] }>("profile_backlog"),
@@ -1767,7 +1770,7 @@ export interface Profile {
   avatarView: ProfileView;
   bannerView: ProfileView;
   /** The picture's frame (D-150). */
-  shape: "circle" | "rounded" | "hexagon";
+  shape: "circle" | "rounded" | "hexagon" | "triangle";
   ring: "rainbow" | "accent" | "gold" | "none";
   /** D-354: the page's colour ("app", "banner" or a #rrggbb), its sections in order and which show. */
   theme: string;

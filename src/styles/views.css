@@ -25,3 +25,5 @@
 @import "./views/profile.css";
 @import "./views/rewind.css";
 @import "./views/home-shortcuts.css";
+/* Edges that fade instead of cutting (D-364): last, over any scroller's own look. */
+@import "./views/edge-fade.css";

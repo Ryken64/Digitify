@@ -30,7 +30,8 @@ import { SearchScreen } from "./BpSearch";
 /** Your picture in Big Picture's top bar (D-149). */
 function BpAvatar() {
   const profile = useProfile();
-  return <ProfileAvatar profile={profile.data} size={44} />;
+  // In its frame's shape and ring, as in the title bar outside Big Picture (D-366).
+  return <ProfileAvatar profile={profile.data} size={44} ring />;
 }
 
 type BigPictureScreen = "home" | "library" | "item" | "search" | "online" | "arcade" | "music" | "game" | "achievements" | "year" | "profile" | "controller";
@@ -255,6 +256,8 @@ export function BigPicturePage() {
         if (cursor || menu || !shell.current) return;
         const active = document.activeElement;
         if (active && active !== document.body && shell.current.contains(active)) return;
+        // In a dialog of the regular app's, open over Big Picture (D-368): the selection is there.
+        if (active?.closest('[role="dialog"]')) return;
         const last = selected.current;
         if (last?.isConnected && last.getBoundingClientRect().width > 0) last.focus({ preventScroll: true });
         else if (main.current) focusFirst(main.current);
@@ -338,10 +341,19 @@ export function BigPicturePage() {
     }
     return true;
   });
-  // Esc works like B with a keyboard.
+  // Esc works like B with a keyboard. With a dialog of the regular app's open, it closes only that
+  // (D-368): whether one was open is noted before the dialog hears the key and closes.
+  const dialogAtEsc = useRef(false);
+  useEffect(() => {
+    const note = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dialogAtEsc.current = !!document.querySelector('.dialog[role="dialog"][data-state="open"]');
+    };
+    window.addEventListener("keydown", note, true);
+    return () => window.removeEventListener("keydown", note, true);
+  }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !menu) {
+      if (event.key === "Escape" && !menu && !dialogAtEsc.current) {
         event.preventDefault();
         back();
       }

@@ -15,10 +15,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { router } from "./app/router";
 import { FloatingPlayerApp } from "./features/music/FloatingPlayer";
 import { FLOATING_WINDOW } from "./lib/music/floating";
+import { startEdgeFades } from "./lib/edgeFade";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
 });
+
+startEdgeFades();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

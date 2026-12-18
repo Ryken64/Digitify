@@ -13,8 +13,8 @@ import { PROFILE_KEY } from "./data";
  * they share a row while they fit in it, so the page is short and uses its width.
  */
 export const PROFILE_SECTIONS = [
-  ["showcase", "Showcase", Star, 6],
   ["glance", "At a glance", LayoutDashboard, 6],
+  ["showcase", "Showcase", Star, 6],
   ["activity", "Activity calendar", CalendarDays, 4],
   ["streaks", "Streaks", Flame, 2],
   ["year", "This year so far", Clock3, 2],

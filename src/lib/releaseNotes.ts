@@ -12,6 +12,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.8",
+    date: "2026-12-18",
+    added: [
+      { icon: "library", title: "Edges that fade", text: "Rows and lists that scroll fade out at their edges while there's more that way, instead of being cut off; pages simply go on behind the bar at the bottom." },
+      { icon: "image", title: "A triangle, and a taller banner", text: "Frame your profile picture as a sharp triangle, and see more of your banner: it's taller. Edit profile shows the banner as your profile does, fading, with your picture and name." },
+      { icon: "download", title: "Take your profile with you", text: "Edit profile › Export saves your whole profile in one file; Import puts one in place of yours, keeping yours first to go back." },
+      { icon: "monitor", title: "Your whole profile in Big Picture", text: "Big Picture's profile shows your status, showcase, days, streaks, goals, timeline and the rest of your profile but the Rewind, in the order and colour you chose, and the controller opens what's in it." },
+    ],
+    fixed: [
+      "Installing a new version goes in over the old one instead of uninstalling it first, so your desktop shortcut and Start with your computer stay.",
+      "At a glance comes first on your profile, its figures in one low strip.",
+      "The Minimal look's panels let your wallpaper and backgrounds through a little, as the other looks' do.",
+      "Big Picture's cursor lights up only what a click or A uses, and reaches a button from just beside it.",
+      "Games' badges use short names, such as Epic, GCN, PS2 or MD / GEN.",
+      "Your picture in the title bar lights up in its frame's shape, not in a square, and Big Picture's shows its frame and ring.",
+    ],
+  },
+  {
     version: "0.16.7",
     date: "2026-12-17",
     added: [{ icon: "gamepad", title: "Several games at once", text: "Start up to three games at the same time, or as many as you set in Settings › Arcade › Games at once (no limit if you like)." }],

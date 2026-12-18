@@ -44,6 +44,42 @@ export const PLATFORM_NAMES: Record<ArcadePlatform, string> = {
   other: "Other consoles",
   pc: "PC",
 };
+/** The console's name on a game's badge (D-362): the owner's own short names. */
+const PLATFORM_BADGE: Record<ArcadePlatform, string> = {
+  gamecube: "GCN",
+  wii: "Wii",
+  n64: "N64",
+  ps1: "PS",
+  ps2: "PS2",
+  ps3: "PS3",
+  ds: "DS",
+  nes: "NES",
+  snes: "SNES",
+  gb: "GB",
+  gbc: "GBC",
+  gba: "GBA",
+  "3ds": "3DS",
+  sms: "SMS",
+  genesis: "MD / GEN",
+  segacd: "SCD",
+  gamegear: "GG",
+  sg1000: "SG / SC",
+  pico: "PICO",
+  copera: "Copera",
+  saturn: "SAT",
+  dreamcast: "DC",
+  psp: "PSP",
+  pce: "PC Engine",
+  wiiu: "Wii U",
+  switch: "Switch",
+  ogxbox: "Xbox (OG)",
+  x360: "Xbox 360",
+  arcade: "Arcade",
+  atari2600: "Atari 2600",
+  other: "Other",
+  pc: "PC",
+};
+/** The few letters standing for a console without a logo in Arcade's list. */
 const PLATFORM_SHORT: Record<ArcadePlatform, string> = {
   gamecube: "GC",
   wii: "Wii",
@@ -159,12 +195,17 @@ export function consoleOf(game: ArcadeGame): string {
   return game.platform === "pc" && game.store ? STORE_NAMES[shownStore(game.store)] : PLATFORM_NAMES[game.platform];
 }
 
-/** The short badge on a game's box. */
+/** The short badge on a game's box: the store's or console's name, shortened as the owner chose (D-362).
+ *  Only the badge: everywhere else they keep their whole names. */
 export function badgeOf(game: ArcadeGame): string {
-  // Epic Games by its full name (D-122); the longer names shortened.
-  const short: Partial<Record<ArcadeStore, string>> = { ubisoft: "Ubisoft", ea: "EA", amazon: "Amazon", rockstar: "Rockstar", riot: "Riot" };
+  const short: Partial<Record<ArcadeStore, string>> = { epic: "Epic", ubisoft: "Ubisoft", ea: "EA", amazon: "Amazon", rockstar: "Rockstar", riot: "Riot" };
   const store = game.store && shownStore(game.store);
-  return game.platform === "pc" && store ? (short[store] ?? STORE_NAMES[store]) : PLATFORM_SHORT[game.platform];
+  return game.platform === "pc" && store ? (short[store] ?? STORE_NAMES[store]) : PLATFORM_BADGE[game.platform];
+}
+
+/** The few letters standing for a game's console or store where it has no logo, in Arcade's list. */
+export function markOf(game: ArcadeGame): string {
+  return game.platform === "pc" && game.store ? badgeOf(game).slice(0, 4) : PLATFORM_SHORT[game.platform].slice(0, 4);
 }
 
 /** A game's cover with its badge and marks, as one layer its box's rounded corners trim at once:

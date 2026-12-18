@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { Award, BadgeCheck, BookOpen, Camera, ChevronDown, Clapperboard, Copy, Download, Film, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LayoutDashboard, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
+import { Award, BadgeCheck, BookOpen, Camera, ChevronDown, Clapperboard, Copy, Download, FileDown, FileUp, Film, Flame, Gamepad2, Headphones, Image, ImagePlay, ImagePlus, Images, Layers, LayoutDashboard, LibraryBig, Search, Pencil, Share2, Star, Trash, Trophy, Move, RotateCcw } from "lucide-react";
 import { api, artworkUrl, errorText, type ArcadeGame, type Profile, type ProfileLevel, type ProfileView } from "../../lib/api";
 import { useCoverShape, usePreferences } from "../../lib/preferences";
 import { CategoryIcon, Cover, Dialog, Field } from "../../components/common";
@@ -13,7 +13,7 @@ import { FILTER_LABELS, GameCover, gameAspect } from "../arcade/shared";
 import { LogoMark } from "../arcade/logos";
 import { hours, PROFILE_KEY, sinceLabel, useProfile, useProfileExtras, useProfileSummary, type ProfileSummary } from "./data";
 import { drawShareCard } from "./shareCard";
-import { DEFAULT_VIEW, PictureAdjuster, ProfileAvatar, ProfileBanner } from "./Picture";
+import { bannerWidth, BannerPreview, DEFAULT_VIEW, PictureAdjuster, ProfileAvatar, ProfileBanner } from "./Picture";
 import { PICTURE_FILES } from "../../lib/format";
 import { arranged, ProfileArrange, rows, sectionWidth, type ProfileSectionKey, useProfileTheme } from "./sections";
 import { useCards, useGames, ActivitySection, BacklogSection, BadgesDialog, BadgesRow, GoalsSection, InsightsSection, ShowcaseSection, StatusLine, StreaksSection, TimelineSection } from "./ProfileMore";
@@ -305,6 +305,7 @@ function GameShelf({ title, empty, games, detail }: { title: string; empty: stri
 function ProfileEditor({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const profile = useProfile();
+  const theme = useProfileTheme(profile.data);
   const [name, setName] = useState(profile.data?.name ?? "");
   const [motto, setMotto] = useState(profile.data?.motto ?? "");
   const [status, setStatus] = useState(profile.data?.status ?? "");
@@ -312,6 +313,8 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
   const [choosing, setChoosing] = useState<"avatar" | "banner" | null>(null);
   const [picking, setPicking] = useState<"avatar" | "banner" | null>(null);
   const [adjusting, setAdjusting] = useState<"avatar" | "banner" | null>(null);
+  const [importing, setImporting] = useState<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
   const run = async (action: () => Promise<unknown>) => {
@@ -338,6 +341,37 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
     run(async () => {
       const path = await openDialog({ multiple: false, title: "Choose a video for your banner", filters: [{ name: "Videos (MP4, WebM)", extensions: ["mp4", "webm", "m4v"] }] });
       if (typeof path === "string") await api.profileSetBannerVideo(path);
+    });
+  // The profile as one file, and one in place of it (D-367).
+  const exportProfile = () =>
+    run(async () => {
+      setMoved(null);
+      const path = await saveDialog({
+        title: "Export your profile",
+        defaultPath: `${(name || "My Digitify").replace(/[\\/:*?"<>|]/g, "")} · Digitify.digitify-profile`,
+        filters: [{ name: "Digitify profile", extensions: ["digitify-profile"] }],
+      });
+      if (!path) return;
+      await api.profileExport(path);
+      setMoved(`Exported to ${path}.`);
+    });
+  const chooseImport = () =>
+    run(async () => {
+      setMoved(null);
+      const path = await openDialog({ multiple: false, title: "Import a profile", filters: [{ name: "Digitify profile", extensions: ["digitify-profile"] }] });
+      if (typeof path === "string") setImporting(path);
+    });
+  const importProfile = (path: string) =>
+    run(async () => {
+      setImporting(null);
+      const kept = await api.profileImport(path);
+      // What's being edited becomes the imported profile's, so Save doesn't put the old back.
+      const now = await api.profile();
+      setName(now.name);
+      setMotto(now.motto);
+      setStatus(now.status);
+      setStatusAuto(now.statusAuto);
+      setMoved(`Imported. The profile you had is kept in ${kept}; import it to go back.`);
     });
   // A picture's choices in one menu (D-344): Adjust, where it comes from, and Remove.
   const change = (kind: "avatar" | "banner") => {
@@ -443,6 +477,7 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
                       ["circle", "Circle"],
                       ["rounded", "Rounded"],
                       ["hexagon", "Hexagon"],
+                      ["triangle", "Triangle"],
                     ] as const
                   ).map(([value, label]) => (
                     <button key={value} type="button" aria-pressed={(profile.data?.shape ?? "circle") === value} onClick={() => void run(() => api.profileSetFrame(value, profile.data?.ring ?? "rainbow"))}>
@@ -475,12 +510,28 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
         <section className="profile-edit-section" aria-label="Banner">
           <h3>Banner</h3>
           <div className="profile-edit-row">
-            <span className="profile-edit-banner">
-              <ProfileBanner profile={profile.data} />
-            </span>
+            {/* As the page shows it, made small (D-366). */}
+            <BannerPreview profile={profile.data && { ...profile.data, name: name || "My Digitify" }} style={theme} />
             <div className="profile-edit-side">{change("banner")}</div>
           </div>
           <small className="hint">Shown across the top of your profile, wide: a picture, a GIF or a video. Adjust, in Change banner, chooses which part and how close.</small>
+        </section>
+        <section className="profile-edit-section" aria-label="Export and import">
+          <h3>Export &amp; import</h3>
+          <div className="profile-edit-buttons">
+            <button type="button" className="btn btn-sm" onClick={() => void exportProfile()}>
+              <FileDown size={15} /> Export…
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => void chooseImport()}>
+              <FileUp size={15} /> Import…
+            </button>
+          </div>
+          {moved && (
+            <p className="profile-edit-moved" role="status">
+              {moved}
+            </p>
+          )}
+          <small className="hint">One file with your name, line, status, picture, banner and its video, frame, the page&apos;s colour and parts, showcase, achievements by your name and goals: to keep, or to use on another computer. Importing one puts it in place of this profile, which is kept first.</small>
         </section>
         {error && <div className="dialog-error">{error}</div>}
       </form>
@@ -495,6 +546,26 @@ function ProfileEditor({ onClose }: { onClose: () => void }) {
             })
           }
         />
+      )}
+      {importing && (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && setImporting(null)}
+          title="Use this profile?"
+          description="It takes the place of your profile on this computer: its name, pictures, frame, page and goals. Yours is kept first, as a file you can import to go back."
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setImporting(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => void importProfile(importing)}>
+                Use this profile
+              </button>
+            </>
+          }
+        >
+          <p className="profile-edit-moved">{importing}</p>
+        </Dialog>
       )}
       {picking && (
         <PicturesChooser
@@ -697,7 +768,8 @@ function AdjustDialog({ kind, onClose, onSave }: { kind: "avatar" | "banner"; on
         </>
       }
     >
-      <PictureAdjuster picture={picture} view={view} onChange={setView} kind={kind} shape={profile.data?.shape} />
+      {/* The banner in the shape the page gives it, fading as there (D-366). */}
+      <PictureAdjuster picture={picture} view={view} onChange={setView} kind={kind} shape={profile.data?.shape} aspect={kind === "banner" ? bannerWidth() / 340 : undefined} />
     </Dialog>
   );
 }

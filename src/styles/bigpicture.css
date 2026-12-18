@@ -1637,14 +1637,32 @@ html.bp-mode .pv-side {
 }
 
 /* D-149: your profile in Big Picture, and your picture in its top bar. */
+/* The button is the picture in its frame's shape and ring (D-366); chosen, it glows in that shape. */
 .bp-profile-button {
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
 }
 .bp-profile-button .profile-avatar {
   width: 100% !important;
   height: 100% !important;
   font-size: 17px !important;
+}
+.bp-profile-button .profile-avatar.ring {
+  --ring-out: 4px;
+  --ring-gap: 1.5px;
+  width: calc(100% - 8px) !important;
+  height: calc(100% - 8px) !important;
+  filter: none;
+}
+.bp [data-bp-focus].bp-profile-button.bp-selected {
+  box-shadow: none;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 2px var(--bp-ring)) drop-shadow(0 0 2px var(--bp-ring)) drop-shadow(0 0 14px color-mix(in srgb, var(--bp-ring) 70%, transparent));
+}
+.bp-profile-button:hover {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--bp-ring) 60%, transparent));
 }
 .bp-profile {
   display: flex;
@@ -1652,7 +1670,8 @@ html.bp-mode .pv-side {
   gap: 26px;
 }
 .bp-profile-banner {
-  height: 260px;
+  /* As tall as the regular profile's (D-363). */
+  height: 340px;
   margin: 0 6px;
   overflow: hidden;
   border-radius: 26px 26px 0 0;
@@ -1695,6 +1714,57 @@ html.bp-mode .pv-side {
   color: var(--accent-bright);
   font-size: 16px;
   font-weight: 800;
+}
+/* The page's parts in rows, as the regular profile arranges them (D-365). */
+.bp-profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.bp-profile-row.shared {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: stretch;
+  gap: 22px;
+}
+.bp-profile-row > * {
+  min-width: 0;
+}
+/* A part as it is outside Big Picture, larger for the screen. */
+.bp-profile-part {
+  margin: 0 6px;
+  border-radius: 22px;
+  outline: none;
+}
+.bp-profile-reused {
+  /* The regular app's text size, then all of it larger. */
+  font-size: 14px;
+  zoom: 1.3;
+  height: 100%;
+}
+/* Its buttons for changing it are for the regular app. */
+.bp-profile-reused .profile-section-head .btn {
+  display: none;
+}
+.bp-profile-reused > * {
+  height: 100%;
+  margin: 0;
+}
+/* The timeline whole on the page, not in a box of its own that scrolls (D-368): the controller goes
+   down its entries and the page follows, none hidden inside it. */
+.bp-profile-reused .profile-timeline-scroll {
+  max-height: none;
+  margin-right: 0;
+  padding-right: 0;
+  overflow: visible;
+}
+.bp-profile-head .profile-status {
+  margin-top: 8px;
+  font-size: 17px;
+}
+.bp-profile-head .profile-badges {
+  margin-top: 10px;
+  font-size: 15px;
 }
 .bp-profile-figures {
   display: grid;
@@ -2141,4 +2211,18 @@ html.bp-mode .pv-side {
 }
 .bp-controller-listen {
   margin: 14px 0;
+}
+
+/* Inside the regular profile's parts (D-368), a selected link or button shows its ring rounded. */
+.bp-profile-reused [data-bp-focus].bp-selected {
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px var(--bp-ring), 0 0 22px color-mix(in srgb, var(--bp-ring) 55%, transparent);
+}
+.bp-profile-reused .profile-event[data-bp-focus] {
+  outline: none;
+}
+/* A dialog of the regular app's over Big Picture (D-368): what the controller selected in it glows. */
+html.bp-mode .dialog :is(a[href], button):focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-bright), 0 0 18px color-mix(in srgb, var(--accent-bright) 55%, transparent);
 }

@@ -1,0 +1,38 @@
+/* Edges that fade instead of cutting (D-364): src/lib/edgeFade.ts marks a scroller's sides that have
+   more beyond them, and its content fades out there. */
+[data-fade-x],
+[data-fade-y] {
+  --fade-x: 56px;
+  --fade-y: 40px;
+}
+[data-fade-x="start"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-x));
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-x));
+}
+[data-fade-x="end"] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade-x)), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade-x)), transparent 100%);
+}
+[data-fade-x="both"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent 100%);
+}
+[data-fade-y="start"] {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-y));
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-y));
+}
+[data-fade-y="end"] {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--fade-y)), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--fade-y)), transparent 100%);
+}
+[data-fade-y="both"] {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-y), #000 calc(100% - var(--fade-y)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-y), #000 calc(100% - var(--fade-y)), transparent 100%);
+}
+/* Small lists and menus fade over less. */
+:is(.dialog-body, .palette-list, .collection-menu, .maker-menu, .watch-menu, .recent-games-list, .check-scroll, .steam-hours, .bulk-keywords-list, .url-entries, .paste-list)[data-fade-y] {
+  --fade-y: 24px;
+}
+:is(.category-strip, .settings-tabs, .arcade-setup-tabs)[data-fade-x] {
+  --fade-x: 32px;
+}

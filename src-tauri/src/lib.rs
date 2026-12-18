@@ -373,6 +373,8 @@ pub fn run() {
             profile::profile_set_status,
             profile::profile_set_goals,
             profile::profile_set_banner_video,
+            profile::profile_export,
+            profile::profile_import,
             insights::activity_day,
             insights::profile_insights,
             insights::profile_backlog,

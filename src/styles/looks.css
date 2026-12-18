@@ -524,7 +524,9 @@
   --stripe: transparent;
   --panel: #1c2027;
   --raised: #22272f;
-  --surface: #1c2027;
+  /* Panels let a little of what's behind them through (a wallpaper, your profile's colour, a page's
+     backdrop), as Breeze's do (D-370); the title bar stays solid. */
+  --surface: rgba(28, 32, 39, 0.86);
   --surface-hover: #262c35;
   --field: #13161b;
   --frame: linear-gradient(#22272f, #22272f);
@@ -563,7 +565,7 @@
   --stripe: transparent;
   --panel: #ffffff;
   --raised: #f6f7f9;
-  --surface: #ffffff;
+  --surface: rgba(255, 255, 255, 0.82);
   --surface-hover: #f0f2f5;
   --field: #f2f3f5;
   --frame: linear-gradient(#ffffff, #ffffff);

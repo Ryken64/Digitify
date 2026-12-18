@@ -95,8 +95,13 @@ function shapePath(ctx: CanvasRenderingContext2D, shape: Profile["shape"], x: nu
   ctx.beginPath();
   if (shape === "rounded") ctx.roundRect(left, top, s, s, s * 0.26);
   else if (shape === "hexagon") {
-    const pts = [[0.25, 0.03], [0.75, 0.03], [0.99, 0.5], [0.75, 0.97], [0.25, 0.97], [0.01, 0.5]];
-    pts.forEach(([px, py], i) => (i ? ctx.lineTo(left + px * s, top + py * s) : ctx.moveTo(left + px * s, top + py * s)));
+    [[0.25, 0.03], [0.75, 0.03], [0.99, 0.5], [0.75, 0.97], [0.25, 0.97], [0.01, 0.5]].forEach(([px, py], i) => (i ? ctx.lineTo(left + px * s, top + py * s) : ctx.moveTo(left + px * s, top + py * s)));
+    ctx.closePath();
+  } else if (shape === "triangle") {
+    // Sharp corners (D-366), grown evenly: each corner reaches out twice as far as the sides.
+    ctx.moveTo(x + 0.5 * size, y + 0.093 * size - 2 * grow);
+    ctx.lineTo(x + 0.97 * size + Math.sqrt(3) * grow, y + 0.907 * size + grow);
+    ctx.lineTo(x + 0.03 * size - Math.sqrt(3) * grow, y + 0.907 * size + grow);
     ctx.closePath();
   } else ctx.arc(left + s / 2, top + s / 2, s / 2, 0, Math.PI * 2);
 }

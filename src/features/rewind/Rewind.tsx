@@ -7,6 +7,7 @@ import { api, errorText, rewindCoverUrl, type Rewind, type RewindEntry } from ".
 import { plural } from "../../lib/format";
 import { Marquee } from "../../components/Marquee";
 import { motionAllowed } from "../reader/chrome";
+import { usePad } from "../../lib/gamepad";
 import { FILTER_LABELS, gameAspect } from "../arcade/shared";
 import { framedStyle } from "../../components/common";
 import { useCoverShape } from "../../lib/preferences";
@@ -988,6 +989,18 @@ export function RewindStories({ year, onClose }: { year: number; onClose: () => 
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [next, previous, onClose]);
+  // With a controller (Big Picture, D-368): left and right go back and on, A pauses (and on the last
+  // card watches it again), B closes; nothing reaches the page underneath while it's open.
+  usePad((action) => {
+    if (action === "left") previous();
+    else if (action === "right") next();
+    else if (action === "back") onClose();
+    else if (action === "accept") {
+      if (index === last) go(0);
+      else setPaused((p) => !p);
+    }
+    return true;
+  });
   const holdTimer = useRef(0);
   const savePicture = async () => {
     if (!rewind.data) return;

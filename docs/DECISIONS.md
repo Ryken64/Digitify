@@ -105,6 +105,68 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-371 · No fade where a list meets the bottom bar
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for no fade at the bottom of a view whose edge is on the thin bar at the bottom of the window)
+- **Decision:** a list or view that scrolls up and down and ends on the window's bottom bar (Library's view, Arcade's games and their list beside them) is cut sharp there, as if it went on behind the bar; its top edge still fades (D-364). Lists that end anywhere else (in a dialog, a panel, Big Picture) fade at their bottom as before.
+- **Why:** a fade against the bar looked like a gap; the bar itself already marks where the view ends.
+
+### D-370 · Minimal's panels see-through as Breeze's
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for Minimal's areas that are see-through in the other looks to be so in Minimal too; chose Breeze's amount, and the title bar left solid)
+- **Decision:** Minimal's surface (panels, and the cards, notices and rows that use it) lets what's behind through as Breeze's does: 86% solid in dark, 82% in light, with no blur. What's behind shows only where there's something: a wallpaper, your profile's colour, a page's backdrop. Minimal's title bar, menus, fields and buttons stay as they were. At a glance's strip (D-369) uses that surface too, like the panels around it, in every look.
+- **Why:** with everything solid, Minimal hid the wallpaper and backdrops that the other looks show through their panels.
+
+### D-369 · Installing over the old version; At a glance in a strip; a cursor that uses what it lights up; Rewind only in the regular app
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for installing a new version not to uninstall the old one and lose "Start with your computer" and the desktop shortcut, for At a glance to take less room and look organised, for Big Picture's cursor to be reliable, above all on the profile, and for the Rewind to be only in the regular app's profile)
+- **Decision:**
+  - Windows installer: on its "Already Installed" page, another version comes with **Do not uninstall** chosen (the same version keeps its usual choice), so it goes in over the old one as an update from the app does, keeping the desktop shortcut, pins and the "Start with your computer" entry; the page's text says so. **Uninstall before installing** is still there; if it's picked, the "Start with your computer" entry and the desktop shortcut that were there are put back after the install (noted as the installer opens). Tauri's English texts are kept in `installer/English.nsh`, which Tauri reads after its variables are declared (the only place a hook of ours can set its page's choice), with that one text changed.
+  - At a glance: one low panel, each figure its icon beside its number and what it counts; six side by side, or even rows of three (or two) in a narrower window.
+  - Big Picture's cursor (the mouse's, or the stick's): what it lights up is what A or a click uses. Just off something (a rounded corner, a lifted cover, the gap between a calendar's days) it reaches the nearest within 16 px; over nothing to use (the empty part of a panel of figures, which the controller still selects to go down the page) nothing is lit; a button that can't be used (next year's arrow) isn't selected. A controller's button lights its selection up again.
+  - Big Picture's profile leaves out the Rewind: its years, stories and card stay in the regular app's profile.
+- **Why:** the owner's requests: updates lost settings and the shortcut; the selection stayed on what the pointer had left, so a click in the gaps did nothing, and the reach covers the few pixels around small or rounded targets.
+
+### D-368 · Big Picture's profile used, not only seen; a banner fading to its edge; At a glance first
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for the parts of Big Picture's profile to be usable as in the regular app, for Adjust your banner's fade to reach its bottom with no band, for the title bar's picture to stop lighting up as a square, and for At a glance to come before Showcase)
+- **Decision:**
+  - Big Picture's profile: the regular parts it shows (D-365) are used as there. The controller selects each favourite of the showcase, each entry of Pick up where you left off and its Continue or Play, each entry of the timeline (one after another, whole on the page instead of in a box of its own that scrolls), the calendar's days that had time and its year arrows, and Rewind's years; A uses them. An item or a game opens Big Picture's page of it. A day's dialog is used with the controller too (B, or Esc, closes only it), and Rewind's story too (left and right, A pauses, B closes). Their buttons for changing them (Edit and the like) stay in the regular app.
+  - Adjust your banner: the banner itself fades, all the way to its bottom edge, into what's behind it, with no frame colour or ring under it.
+  - The title bar's picture never has a button's box behind it, in any look (the minimal look gave buttons a square background when pointed at, which the glow followed).
+  - The profile's parts start with At a glance, then Showcase (a page arranged in Customize page keeps its order).
+- **Why:** the owner's requests; Big Picture's profile looked complete but couldn't be used.
+
+### D-367 · Export and import the profile
+- **Date:** 2026-12-18 · **Approved by:** project owner (chose this from the ideas offered: the profile in a file, to take to another computer)
+- **Decision:** Edit profile gains Export & import. Export saves the profile as one `.digitify-profile` file where you choose: the name, line and status, the picture and the banner (its video too, only the one in use), their framing, the frame's shape and ring, the page's colour and parts, the showcase (with its favourites' titles), the achievements by the name and the year's goals. Import reads one, checks it is one (any other file is refused) and keeps everything within the bounds the profile's own choices keep; the pictures are read and kept as a chosen one is, made ready beside the profile first, so one that can't be read changes nothing. It asks first, then takes the place of the profile here; the profile there was is kept before, as `before-import.digitify-profile` beside it, named in Edit profile, to import again to go back. The showcase's favourites are found in this library by their titles when their ids here are other ones, and left out when not found. Rewind's pictures stay (they're made again from the library).
+- **Why:** the owner's choice; a profile is made with care and shouldn't be lost with a computer.
+
+### D-366 · A sharp triangle, a banner preview as the page shows it, and buttons in the frame's shape
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for the triangle and its ring with sharp corners, almost a triforce; for Edit profile's banner to look as it does on the profile, fade and all; for the title bar's picture to light up in its frame's shape, not a square; and for Big Picture's profile button to show the frame and ring)
+- **Decision:**
+  - The triangle is equilateral with sharp corners, as wide as the frame allows; its ring is the same triangle grown by the same width on every side, so its corners stay sharp (the page, the top bar, Big Picture, Share as image).
+  - Edit profile's banner is the top of the profile made small: the banner as wide (measured on the page behind) and as tall as there, fading into the panel, the picture and the name over its bottom, in the page's colour. Adjust your banner has the banner's real proportions and its fade.
+  - The title bar's picture, reached with the keyboard, glows in its frame's shape instead of the square outline every button has.
+  - Big Picture's top bar shows the picture in its frame's shape and ring, and chosen with the controller it glows and grows in that shape, not in a circle.
+- **Why:** the owner's requests; the softened triangle didn't read as one, and the preview showed the banner in another shape than the page.
+
+### D-365 · Big Picture's profile shows the whole profile
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked that Big Picture's profile show all the regular profile shows, and that changes made in the regular profile reach it)
+- **Decision:** Big Picture's profile takes the regular profile's parts in the order, and only those, its Customize page shows, in its colour (the app's, the banner's or one of yours), in rows as wide as theirs. Its own parts keep Big Picture's look (the big figures, the year so far, your library, most played, completed, consoles and launchers, most listened, ratings, achievements); the others (showcase, activity calendar, streaks, goals, pick up where you left off, where your time goes, timeline, Rewind) show as they are in the regular app, larger, each selected as a whole by the controller and only to look at until D-368, which makes them usable (their buttons for changing them stay in the regular app). Its head gains the status, achievements by your name and the achievements chip; its banner is as tall as the regular one.
+- **Why:** it had fallen behind the regular profile (D-354); sharing its parts and arrangement keeps the two in step.
+
+### D-364 · Edges that fade instead of cutting
+- **Date:** 2026-12-18 · **Approved by:** project owner (showed rows and lists cut sharply at their edges: Home's rows, Library's and Arcade's views under their bars)
+- **Decision:** one watcher for the whole app (edgeFade.ts) marks each row or list that scrolls with the sides that have more beyond them, and its content fades out there (56 px across, 40 px up and down; less on small lists, menus and tabs), sharp again once you reach that end. Home's rows and the other sideways rows (collections, categories, series, profile shelves, Big Picture's rows, Settings' tabs, the calendar); Library's views, Arcade's games and list, Big Picture's screens, Now playing's list, dialogs, menus, pickers and the other lists that scroll. The pages themselves don't fade at their top: they scroll on behind the top bar (D-356).
+- **Why:** content cut off in a straight line looked abrupt; a fade says there's more, cleanly.
+
+### D-363 · A triangle frame, and a taller banner
+- **Date:** 2026-12-18 · **Approved by:** project owner (asked for a triangle among the profile picture's shapes, and a banner taller, not wider, so more of it shows)
+- **Decision:** the picture's frames are a circle, a rounded square, a hexagon or a triangle (its initials low in its wide part; sharp-cornered since D-366), wherever the picture shows (the page, the top bar, Big Picture, Share as image). The banner is 340 px tall (250 before), fading into the panel a little lower, and its Adjust frame has its new shape.
+- **Why:** the owner's choices; the thin banner showed little of the picture.
+
+### D-362 · Badges with short names
+- **Date:** 2026-12-18 · **Approved by:** project owner (gave each store's and console's short name for the badges on the boxes)
+- **Decision:** a box's badge names its store or console shortly, as the owner listed: Steam, Epic, Xbox, GOG, Ubisoft, EA, Battle.net, Rockstar, Riot, Amazon, itch.io, PC (other PC games), Switch, Wii U, 3DS, Wii, DS, GCN, GBA, GBC, N64, SNES, GB, NES, PS3, PSP, PS2, PS, DC, SAT, SCD, PICO, GG, MD / GEN, SMS, SG / SC, Xbox 360, Xbox (OG), PC Engine, Copera, Arcade, Atari 2600, Other. Everywhere else their whole names stay. Epic's badge, by its whole name since D-122, now says Epic. Arcade's list keeps its few letters for a console without a logo.
+- **Why:** long names made the badges long over the covers.
+
 ### D-361 · Badges that fill their corner, and Game of the day's name on its whole card
 - **Date:** 2026-12-17 · **Approved by:** project owner (showed a small gap at the corner of Arcade's badges, and asked that Home's Game of the day show the launcher's or console's name with the pointer anywhere on its card, not only on the cover)
 - **Decision:** a game's cover, badge and marks sit in one layer (GameArt, masked so it's drawn as one) that the box's rounded corners trim at once. Trimmed one by one, as before, each was half drawn along the curve's edge pixels, so the cover showed through the badge there as a thin line (measured with a red cover under an opaque badge: up to 53 levels of red along the curve, at every scaling; none with the one layer). The badge also reaches one pixel past the box's top and left edges, its padding one pixel larger so the logo stays where it was. In Arcade, Home and Big Picture alike; a game reached with the keyboard still unfolds its badge's name. Game of the day's badge unfolds its name (D-336) while the pointer is anywhere on its card, or the card is reached with the keyboard.

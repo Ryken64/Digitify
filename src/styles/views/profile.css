@@ -47,7 +47,8 @@
 }
 .profile-banner {
   position: relative;
-  height: 250px;
+  /* Taller since D-363 (250 before), so more of the picture shows. */
+  height: 340px;
   overflow: hidden;
   background: var(--panel);
 }
@@ -72,7 +73,7 @@
   position: absolute;
   inset: -1px;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 38%, var(--panel) 88%, var(--panel) 100%);
+  background: linear-gradient(180deg, transparent 48%, var(--panel) 90%, var(--panel) 100%);
   transform: translateZ(0);
 }
 .profile-banner-default {
@@ -103,6 +104,8 @@
 }
 .profile-avatar {
   --hex: polygon(25% 3%, 75% 3%, 99% 50%, 75% 97%, 25% 97%, 1% 50%);
+  /* An equilateral triangle with sharp corners, as wide as the frame allows (D-363, D-366). */
+  --tri: polygon(50% 9.3%, 97% 90.7%, 3% 90.7%);
   position: relative;
   display: grid;
   flex: none;
@@ -139,6 +142,17 @@
 .profile-avatar[data-shape="hexagon"] .profile-avatar-face {
   clip-path: var(--hex);
 }
+.profile-avatar[data-shape="triangle"] {
+  border-radius: 0;
+}
+.profile-avatar[data-shape="triangle"] .profile-avatar-face {
+  clip-path: var(--tri);
+}
+/* Initials sit low, in the triangle's wide part. */
+.profile-avatar[data-shape="triangle"] .profile-avatar-initials {
+  padding-top: 27%;
+  font-size: 0.8em;
+}
 /* Its ring: turning colours, the accent, gold, or none. */
 .profile-avatar.ring {
   filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.32));
@@ -146,7 +160,8 @@
 .profile-avatar.ring::before {
   content: "";
   position: absolute;
-  inset: -7px;
+  /* The ring's outer edge and the gap inside it, from the picture's edge (thinner in the bars). */
+  inset: calc(-1 * var(--ring-out, 7px));
   z-index: -1;
   border-radius: 50%;
   background: conic-gradient(from 0deg, var(--accent-bright), #8b5cf6, #e0478a, #f2b33d, var(--accent-bright));
@@ -155,7 +170,7 @@
 .profile-avatar.ring::after {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: calc(-1 * var(--ring-gap, 2px));
   z-index: -1;
   border-radius: 50%;
   background: var(--panel);
@@ -169,11 +184,11 @@
   animation: none;
 }
 .profile-avatar.ring[data-shape="rounded"]::before {
-  border-radius: calc(26% + 7px);
+  border-radius: calc(26% + var(--ring-out, 7px));
   animation: none;
 }
 .profile-avatar.ring[data-shape="rounded"]::after {
-  border-radius: calc(26% + 2px);
+  border-radius: calc(26% + var(--ring-gap, 2px));
 }
 .profile-avatar.ring[data-shape="hexagon"]::before,
 .profile-avatar.ring[data-shape="hexagon"]::after {
@@ -181,8 +196,24 @@
   clip-path: var(--hex);
   animation: none;
 }
+/* The triangle's ring (D-366): the picture's triangle grown by the same width on every side, so its
+   corners stay sharp, as a triforce's. Each layer's box is grown by twice its width (room for the
+   corners, which reach out twice as far as the sides), and the triangle drawn in it from --t. */
+.profile-avatar.ring[data-shape="triangle"]::before,
+.profile-avatar.ring[data-shape="triangle"]::after {
+  inset: calc(-2 * var(--t));
+  border-radius: 0;
+  clip-path: polygon(50% calc(9.3% - 0.372 * var(--t)), calc(97% - 0.148 * var(--t)) calc(90.7% - 0.628 * var(--t)), calc(3% + 0.148 * var(--t)) calc(90.7% - 0.628 * var(--t)));
+  animation: none;
+}
+.profile-avatar.ring[data-shape="triangle"]::before {
+  --t: var(--ring-out, 7px);
+}
+.profile-avatar.ring[data-shape="triangle"]::after {
+  --t: var(--ring-gap, 2px);
+}
 /* Rounded and hexagon rings can't turn (they'd spin their corners): their colours flow instead. */
-.profile-avatar.ring[data-ring="rainbow"]:is([data-shape="rounded"], [data-shape="hexagon"])::before {
+.profile-avatar.ring[data-ring="rainbow"]:is([data-shape="rounded"], [data-shape="hexagon"], [data-shape="triangle"])::before {
   background: linear-gradient(120deg, var(--accent-bright), #8b5cf6, #e0478a, #f2b33d, var(--accent-bright));
   background-size: 300% 300%;
   animation: profile-sky 6s ease-in-out infinite alternate;
@@ -240,51 +271,77 @@
 .profile-body .panel + .panel {
   margin-top: 0;
 }
+/* At a glance (D-369): one low panel, its figures side by side, each its icon beside its number and
+   what it counts, so it takes a strip of the page rather than a row of tall cards. */
 .profile-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 16px;
-}
-.profile-figure {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 18px 16px;
+  /* Six side by side, or two even rows of three (or three of two), never one left alone. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: var(--panel);
+  background: var(--surface);
   box-shadow: var(--raise-sm);
   animation: profile-rise 0.55s var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+  animation-delay: 120ms;
+}
+@media (max-width: 1279px) {
+  .profile-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .profile-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.profile-figure {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent-bright) 5%, transparent);
+  animation: profile-rise 0.55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 160ms);
 }
 .profile-figure-icon {
   display: grid;
+  grid-row: span 2;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 6px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   background: color-mix(in srgb, var(--accent-bright) 16%, transparent);
   color: var(--accent-text);
 }
 .profile-figure strong {
-  font-size: 32px;
+  overflow: hidden;
+  font-size: 24px;
   font-weight: 900;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .profile-figure strong small {
-  margin-left: 4px;
+  margin-left: 3px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 800;
 }
 .profile-figure > span:last-child {
+  overflow: hidden;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .profile-columns {
   display: grid;
@@ -509,6 +566,21 @@
 .profile-edit-section .hint {
   margin: 0;
 }
+/* Export and import (D-367). */
+.profile-edit-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.profile-edit-buttons .btn {
+  gap: 6px;
+}
+.profile-edit-moved {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-weight: 700;
+}
 .profile-edit-row {
   display: flex;
   align-items: center;
@@ -537,18 +609,42 @@
   font-size: 13px;
   font-weight: 700;
 }
-.profile-edit-banner {
+/* Edit profile's banner (D-366): the top of the profile as its page shows it, made small. */
+.profile-banner-preview {
   display: block;
-  width: 220px;
-  height: 68px;
+  flex: 1 1 380px;
+  min-width: 0;
+  max-width: 560px;
   overflow: hidden;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--raised);
+  background: var(--panel);
 }
-.profile-edit-banner img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.profile-banner-preview-page {
+  display: block;
+  pointer-events: none;
+}
+.profile-banner-preview-page .profile-banner {
+  display: block;
+}
+.profile-banner-preview-name {
+  display: block;
+  overflow: hidden;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Adjusting the banner: it fades as on the page, all the way to its bottom edge, into what's behind
+   it, with no frame's colour or ring under the fade (D-366, D-368). */
+.picture-adjuster-frame.banner {
+  background: transparent;
+  box-shadow: none;
+}
+.picture-adjuster-frame.banner img {
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
 }
 .profile-cover-grid {
   display: flex;
@@ -631,20 +727,25 @@
   height: calc(100% - 6px) !important;
   filter: none;
 }
-.profile-button .profile-avatar.ring::before {
-  inset: -3px;
-}
-.profile-button .profile-avatar.ring::after {
-  inset: -1px;
-}
-.profile-button .profile-avatar.ring[data-shape="rounded"]::before {
-  border-radius: calc(26% + 3px);
-}
-.profile-button .profile-avatar.ring[data-shape="rounded"]::after {
-  border-radius: calc(26% + 1px);
+.profile-button .profile-avatar.ring {
+  --ring-out: 3px;
+  --ring-gap: 1px;
 }
 .profile-button[aria-current="page"] {
   filter: drop-shadow(0 0 4px var(--accent-bright));
+}
+/* Never a button's box behind it, in any look (the minimal look gives buttons a square background
+   when pointed at, which the glow then followed, D-368): only the picture in its frame glows. */
+:root:root .round-btn.profile-button,
+:root:root .round-btn.profile-button:is(:hover, :active, :focus, [data-status="active"], [aria-current="page"]) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+/* Reached with the keyboard (D-366): an outline of the frame's own shape, not the box's square. */
+.profile-button:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 1px var(--accent-bright)) drop-shadow(0 0 1px var(--accent-bright)) drop-shadow(0 0 5px var(--accent-bright));
 }
 
 /* D-150: moving a picture in its frame. */
@@ -691,9 +792,13 @@
   border-radius: 0;
   clip-path: polygon(25% 3%, 75% 3%, 99% 50%, 75% 97%, 25% 97%, 1% 50%);
 }
+.picture-adjuster-frame.avatar[data-shape="triangle"] {
+  border-radius: 0;
+  clip-path: polygon(50% 9.3%, 97% 90.7%, 3% 90.7%);
+}
 .picture-adjuster-frame.banner {
   width: min(100%, 720px);
-  aspect-ratio: 1800 / 250;
+  aspect-ratio: 1800 / 340;
   border-radius: 16px;
 }
 .picture-adjuster-zoom {
