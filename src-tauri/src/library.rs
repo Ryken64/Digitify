@@ -981,13 +981,16 @@ fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> 
     let mut order: Vec<String> = Vec::new();
     let mut stmt = conn.prepare(
         concat!(
+            // Each picture once, its newest item standing for it (D-373): an album's songs share one
+            // cover, so the newest fifteen songs of one album would leave a tile two pictures to show.
             "SELECT c.key, r.cover_key, r.cover_color, c.handler, r.n, r.shape, r.aspect, r.gif, r.view FROM \
-               (SELECT i.category_id, i.cover_key, i.cover_color, i.added_at, i.id, json_extract(i.metadata, '$.coverShape') AS shape, \
-                json_extract(i.metadata, '$.coverView') AS view, \
-                CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END AS gif, ",
+               (SELECT d.*, row_number() OVER (PARTITION BY d.category_id ORDER BY d.added_at DESC, d.id DESC) AS n FROM \
+                 (SELECT i.category_id, i.cover_key, i.cover_color, i.added_at, i.id, json_extract(i.metadata, '$.coverShape') AS shape, \
+                  json_extract(i.metadata, '$.coverView') AS view, \
+                  CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END AS gif, ",
             photo_aspect!(),
-            " AS aspect, row_number() OVER (PARTITION BY i.category_id ORDER BY i.added_at DESC, i.id DESC) AS n \
-                FROM items i WHERE i.cover_key IS NOT NULL) r \
+            " AS aspect, row_number() OVER (PARTITION BY i.category_id, i.cover_key ORDER BY i.added_at DESC, i.id DESC) AS once \
+                  FROM items i WHERE i.cover_key IS NOT NULL) d WHERE d.once = 1) r \
              JOIN categories c ON c.id = r.category_id WHERE r.n <= ?1 ORDER BY r.added_at DESC, r.id DESC"
         ),
     )?;
@@ -1020,7 +1023,9 @@ fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> 
             ", CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END, \
              json_extract(i.metadata, '$.coverView') \
              FROM items i JOIN categories c ON c.id = i.category_id \
-             WHERE i.is_favorite = 1 AND i.cover_key IS NOT NULL ORDER BY i.updated_at DESC, i.id DESC LIMIT ?1"
+             WHERE i.is_favorite = 1 AND i.cover_key IS NOT NULL \
+               AND i.id = (SELECT o.id FROM items o WHERE o.is_favorite = 1 AND o.cover_key = i.cover_key ORDER BY o.updated_at DESC, o.id DESC LIMIT 1) \
+             ORDER BY i.updated_at DESC, i.id DESC LIMIT ?1"
         ))?
         .query_map([TILE_POOL], cover)?
         .map(|row| row.map(|(_, tile)| tile))
@@ -1760,6 +1765,32 @@ mod dashboard_tests {
         let all: Vec<&str> = tiles["all"].iter().map(|t| t.key.as_str()).collect();
         assert_eq!(&all[..3], ["m0", "b19", "b18"], "the newest of each category first, then the rest");
         assert_eq!(all.len(), 15);
+    }
+
+    /// D-373: an album's songs share one cover, so a tile counts pictures, not items: twenty songs
+    /// of one album added last leave room for the older albums' covers.
+    #[test]
+    fn tiles_count_each_picture_once() {
+        let conn = crate::db::memory();
+        let music: i64 = conn.query_row("SELECT id FROM categories WHERE key = 'music'", [], |row| row.get(0)).unwrap();
+        let song = |n: i64, cover: &str, favorite: bool| {
+            conn.execute(
+                "INSERT INTO items (category_id, title, sort_title, cover_key, added_at, updated_at, is_favorite) VALUES (?1, ?2, ?2, ?3, ?4, ?4, ?5)",
+                params![music, format!("Song {n}"), cover, format!("2026-01-01T00:{:02}:00Z", n), favorite],
+            )
+            .unwrap();
+        };
+        for n in 0..10 {
+            song(n, &format!("old{n}"), false);
+        }
+        for n in 10..30 {
+            song(n, if n % 2 == 0 { "album-a" } else { "album-b" }, true);
+        }
+        let tiles = super::tile_covers(&conn).unwrap();
+        let keys: Vec<&str> = tiles["music"].iter().map(|t| t.key.as_str()).collect();
+        assert_eq!(keys.len(), 12, "two albums and the ten older covers");
+        assert_eq!(&keys[..3], ["album-b", "album-a", "old9"]);
+        assert_eq!(tiles["favorites"].len(), 2, "favourites too");
     }
 }
 

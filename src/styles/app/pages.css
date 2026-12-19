@@ -1177,6 +1177,13 @@
   --p-accent: linear-gradient(180deg, #b8e7ff 0%, #0a9fe0 52%, #00c2b0 100%);
   --p-radius: 6px;
 }
+.preview-y2k {
+  --p-bg: radial-gradient(ellipse at 15% 0%, #ffffff, transparent 60%), linear-gradient(160deg, #dfe6f1 0%, #c9d2e0 55%, #e8ecf3 100%);
+  --p-bar: linear-gradient(180deg, #ffffff 0%, #e6eaf0 45%, #b6bfcc 52%, #e2e6ec 100%);
+  --p-card: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.4) 100%);
+  --p-accent: linear-gradient(180deg, #d9f3ff 0%, #8ad6f7 48%, #2a9fd8 52%, #7fd0f5 100%);
+  --p-radius: 6px;
+}
 .preview-minimal {
   --p-bg: #15181d;
   --p-bar: #22272f;

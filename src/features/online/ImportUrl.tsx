@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleCheck, Cloud, Download, Link2, ListFilter, LoaderCircle, RotateCcw, Search, TriangleAlert, X } from "lucide-react";
+import { Check, CircleCheck, Cloud, Download, Link2, ListFilter, LoaderCircle, Plus, RotateCcw, Search, TriangleAlert, X } from "lucide-react";
 import { api, errorText, type DownloadQuality, type OnlineEntry, type OnlineJob, type OnlinePreview } from "../../lib/api";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { useOnlineQueue } from "../../lib/transfers";
@@ -56,6 +56,9 @@ function rate(quality: DownloadQuality, audio: boolean): number {
 /** The links in what was pasted or typed: one, or several separated by spaces or lines (D-372). */
 const linksIn = (text: string) => [...new Set(text.split(/\s+/).map((part) => part.trim()).filter((part) => /^(https?:\/\/|www\.)|\.[a-z]{2,}\//i.test(part)))];
 
+/** One link asked for (D-373): being looked up, found, or not. */
+type Looked = { id: number; url: string; busy: boolean; preview?: OnlinePreview; error?: string };
+
 /** Several links' lists as one (D-372): their entries one after another, each thing once. */
 function merged(found: OnlinePreview[], failed: string[]): OnlinePreview {
   const seen = new Set<string>();
@@ -69,7 +72,7 @@ function merged(found: OnlinePreview[], failed: string[]): OnlinePreview {
     ...found[0],
     kind: "playlist",
     collection: true,
-    title: `${found.length + failed.length} links`,
+    title: plural(found.length + failed.length, "link"),
     creator: found.map((preview) => preview.title).join(" · "),
     entries,
     notes: [...found.flatMap((preview) => preview.notes), ...failed],
@@ -121,7 +124,9 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<OnlinePreview | null>(null);
+  // The links asked for (D-373), each looked up on its own: one more is added to them, never in place.
+  const [links, setLinks] = useState<Looked[]>([]);
+  const nextLink = useRef(0);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [download, setDownload] = useState(true);
   // A playlist's songs go into a Digitify playlist and its videos into a collection (D-146), on by
@@ -139,47 +144,65 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
   useEffect(() => {
     if (!open) return;
     setUrl("");
-    setPreview(null);
+    setLinks([]);
     setError(null);
     setBusy(false);
   }, [open]);
 
-  const look = async (text = url) => {
-    const links = linksIn(text);
-    const asked = links.length ? links : [text.trim()].filter(Boolean);
+  // Several links (D-372, D-373): each looked up as it's added, one list of them all.
+  const found = links.flatMap((link) => (link.preview ? [link.preview] : []));
+  const failed = links.flatMap((link) => (link.error ? [`Couldn't look up ${link.url}: ${link.error}`] : []));
+  const looking = links.some((link) => link.busy);
+  const preview = useMemo<OnlinePreview | null>(
+    () => (found.length === 0 ? null : found.length === 1 && links.length === 1 ? found[0] : merged(found, failed)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [links],
+  );
+  const lookError = !found.length && !looking && failed.length ? (links.length === 1 ? (links[0].error ?? null) : failed.join(" ")) : null;
+
+  const look = (text = url) => {
+    const given = linksIn(text);
+    const asked = (given.length ? given : [text.trim()].filter(Boolean)).filter((link) => !links.some((had) => had.url === link));
+    setUrl("");
     if (!asked.length) return;
-    setBusy(true);
     setError(null);
-    setPreview(null);
-    try {
-      let found: OnlinePreview;
-      if (asked.length === 1) {
-        found = await api.onlineInspect(asked[0], mode === "music");
-      } else {
-        // Several links (D-372): each looked up, one list of them all.
-        const results = await Promise.allSettled(asked.map((link) => api.onlineInspect(link, mode === "music")));
-        const ok = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
-        const failed = results.flatMap((result, index) => (result.status === "rejected" ? [`Couldn't look up ${asked[index]}: ${errorText(result.reason)}`] : []));
-        if (!ok.length) throw new Error(failed.join(" "));
-        found = ok.length === 1 && !failed.length ? ok[0] : merged(ok, failed);
-      }
-      setPreview(found);
-      const fitted = found.entries.map((entry) => fitFor(entry, mode));
-      setChosen(new Set(fresh(fitted)));
-      setGroupName(asked.length > 1 ? "" : found.title);
-      setGroup(found.collection && asked.length === 1);
-      setInto("new");
-      setFind("");
-      setOnlyNew(false);
-      lastClicked.current = null;
-    } catch (reason) {
-      setError(errorText(reason));
-    } finally {
-      setBusy(false);
+    const added = asked.map((link) => ({ id: nextLink.current++, url: link, busy: true }));
+    setLinks((current) => [...current, ...added]);
+    for (const link of added) {
+      api.onlineInspect(link.url, mode === "music").then(
+        (preview) => setLinks((current) => current.map((had) => (had.id === link.id ? { ...had, busy: false, preview } : had))),
+        (reason) => setLinks((current) => current.map((had) => (had.id === link.id ? { ...had, busy: false, error: errorText(reason) } : had))),
+      );
     }
   };
 
-  const entries = (preview?.entries ?? []).map((entry) => fitFor(entry, mode));
+  const entries = useMemo(() => (preview?.entries ?? []).map((entry) => fitFor(entry, mode)), [preview, mode]);
+
+  // As links come and go the list changes: what was ticked stays ticked, what's new comes in as a
+  // first look would tick it (D-373). One link that's a playlist goes into a playlist of its name.
+  const before = useRef<{ entries: OnlineEntry[]; count: number }>({ entries: [], count: 0 });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { entries, count: found.length };
+    const keyOf = (entry: OnlineEntry) => `${entry.provider}:${entry.externalId}`;
+    setChosen((current) => {
+      const ticked = new Map(was.entries.map((entry, index) => [keyOf(entry), current.has(index)]));
+      const tickedNow = fresh(entries);
+      return new Set(entries.map((entry, index) => ((ticked.get(keyOf(entry)) ?? tickedNow.includes(index)) ? index : -1)).filter((i) => i >= 0));
+    });
+    if (was.count !== found.length) {
+      const one = found.length === 1 && links.length === 1 ? found[0] : null;
+      setGroup(one?.collection ?? false);
+      setGroupName(one?.title ?? "");
+      setInto("new");
+      lastClicked.current = null;
+    }
+    if (!entries.length) {
+      setFind("");
+      setOnlyNew(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries]);
   // The menu decides: sound in the music one, video in the videos one (D-134).
   const picked = entries.filter((_, index) => chosen.has(index)).map((entry) => ({ ...entry, audio: mode === "music" }));
   const anyDownloadable = entries.some((entry) => entry.downloadable);
@@ -266,7 +289,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn btn-primary" disabled={!preview || picked.length === 0 || busy} onClick={() => void start()}>
+          <button type="button" className="btn btn-primary" disabled={!preview || picked.length === 0 || busy || looking} onClick={() => void start()}>
             {picked.length > 1 ? `Import ${picked.length.toLocaleString()} items` : "Import"}
           </button>
         </>
@@ -285,7 +308,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
           </div>
           <p className="hint">{sites.online}</p>
           <p className="hint">{sites.files}</p>
-          <p className="hint">Several links at once, separated by spaces or one per line, come in as one list.</p>
+          <p className="hint">Several links come in as one list: paste them together, or one after another, each added to the ones before.</p>
           {mode === "video" && <p className="hint">To make one a movie or a series' episode: Movies & Series › Add › From Videos.</p>}
         </div>
       )}
@@ -301,27 +324,44 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
           <input
             type="text"
             autoFocus
-            placeholder={mode === "music" ? "Paste a link to a song, album or playlist (or several)" : "Paste a link to a video, playlist or channel (or several)"}
+            placeholder={
+              links.length
+                ? "Paste another link to add it"
+                : mode === "music"
+                  ? "Paste a link to a song, album or playlist (or several)"
+                  : "Paste a link to a video, playlist or channel (or several)"
+            }
             aria-label="Link"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             onPaste={(event) => {
               const pasted = event.clipboardData.getData("text").trim();
-              if (pasted) {
+              // A link pasted is added to the ones already there (D-373); several lines, several links.
+              if (pasted && linksIn(pasted).length) {
                 event.preventDefault();
-                // Several lines become one line of links (D-372).
-                const text = pasted.split(/\s+/).join(" ");
-                setUrl(text);
-                void look(text);
+                look(`${url} ${pasted}`);
               }
             }}
           />
         </label>
         <button type="submit" className="btn" disabled={busy || !url.trim()}>
-          {busy && !preview ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />} Look up
+          {links.length ? <Plus size={15} /> : <Search size={15} />} {links.length ? "Add" : "Look up"}
         </button>
       </form>
-      {error && <div className="dialog-error">{error}</div>}
+      {links.length > 0 && (
+        <ul className="url-links" aria-label="Links">
+          {links.map((link) => (
+            <li key={link.id} className={`chip url-link${link.error ? " warning" : ""}`} title={link.error ? `Couldn't look it up: ${link.error}` : link.url}>
+              {link.busy ? <LoaderCircle size={12} className="spin" aria-label="Looking it up" /> : link.error ? <TriangleAlert size={12} aria-hidden /> : <Link2 size={12} aria-hidden />}
+              <span className="url-link-text">{link.preview ? `${link.preview.title} · ${plural(link.preview.entries.length, "item")}` : link.url}</span>
+              <button type="button" className="url-link-remove" aria-label={`Remove ${link.url}`} onClick={() => setLinks((current) => current.filter((had) => had.id !== link.id))}>
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(error ?? lookError) && <div className="dialog-error">{error ?? lookError}</div>}
 
       {preview && (
         <div className="url-columns">

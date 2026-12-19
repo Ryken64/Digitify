@@ -105,6 +105,22 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-374 · Y2K Chrome, a fifth style
+- **Date:** 2026-12-19 · **Approved by:** project owner (asked for a Y2K chrome / semi-crystal style; chose, of the options proposed, ice blue, chrome on the bar and buttons with glass panels, Digitify's own fonts, and a glint on hover)
+- **Decision:** a fifth look beside Breeze, Cinematic, Frutiger Aero and Minimal (D-149), in light and dark:
+  - **Chrome:** the title bar and the buttons in polished silver (a lit top half, a darker band in the middle, a bright rim); in dark, gunmetal. The chosen button, Home's Add, a selected segment and the sliders' fill in ice-blue gloss (its own default accent, #2a9fd8; a colour of your own still applies).
+  - **Glass:** panels, menus and cards are frosted and semi-clear with a bright rim, over brushed silver with a soft glare (light) or deep gunmetal with an ice-blue glow (dark). Home's cards get a brighter rim and a lit top half.
+  - **Type:** Digitify's own fonts; headings a little wider, and pages' big titles shaded like polished metal.
+  - **Motion:** a glint of light crosses a button or a Home card when it's pointed at; none with motion reduced or off, nor in performance mode, where the glass also turns solid.
+- **Why:** asked for; it sits between Frutiger Aero's sky and water and Minimal's flat calm.
+
+### D-373 · Home's covers counted by picture; links added one after another
+- **Date:** 2026-12-19 · **Approved by:** project owner (reported Music's Home card stuck on two covers, and that Add from a link took one link at a time)
+- **Decision:**
+  - **Home's covers:** a shortcut's pool (D-177) is its fifteen newest *pictures*, each standing for its newest item, instead of its fifteen newest items. An album's songs share one cover, so after an album or playlist came in the Music card had only two or three pictures to move through and stood still. Favourites likewise.
+  - **Links one after another:** in Add from a link, a link pasted or typed is added to the ones already asked for instead of replacing them. Each shows under the field as a chip, its name and how many items once it's looked up (a spinner while it is, a warning if it couldn't be), with a cross to take it away and its items with it. The list grows as each one comes in; what you ticked or unticked stays so, and a new link's items come in ticked as a first look would tick them. The same link twice is added once. With links there, Look up becomes Add and the field says "Paste another link to add it"; Import waits until every link has been looked up. Several pasted together still come at once (D-372).
+- **Why:** the newest fifteen songs of one album left the card two pictures; and pasting a second link replaced the first, so a list of links could only be made by pasting them all at once.
+
 ### D-372 · A link's whole playlist at once; songs you have found; a playlist or collection of yours; several links; an import's summary
 - **Date:** 2026-12-19 · **Approved by:** project owner (asked for no 25 limit, for songs to go into a playlist of theirs, and for Music to say what's in the library; chose, of the ideas proposed, songs found by name, Find and Only new with Shift+click, the length and size selected, several links at once, a collection of yours in Videos, and a summary when an import ends)
 - **Decision:**

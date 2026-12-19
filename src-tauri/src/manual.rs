@@ -1,8 +1,8 @@
-//! The manual that comes with Digitify (D-149): a PDF, "Digitify Manual", that the app puts in
+﻿//! The manual that comes with Digitify (D-149): a PDF, "Digitify Manual", that the app puts in
 //! Books the first time a library opens. It's an item like any other: it can be read, marked,
 //! moved into a collection, or deleted. When a newer Digitify brings a newer manual, the library's
-//! copy is replaced in place (the item keeps its marks). Once deleted it stays gone, until Books ›
-//! Add › Digitify Manual brings it back. What became of it is kept in the library's settings.
+//! copy is replaced in place (the item keeps its marks). Once deleted it stays gone, until Books â€º
+//! Add â€º Digitify Manual brings it back. What became of it is kept in the library's settings.
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ use crate::{AppState, Library};
 /// The manual's edition: one more with each public release of Digitify (0.12.0 was the 7th, 0.12.2
 /// the 9th, 0.13.0 the 10th), shown on its cover. A library whose copy is of another edition takes
 /// this one.
-pub const VERSION: i64 = 22;
+pub const VERSION: i64 = 23;
 const TITLE: &str = "Digitify Manual";
 const FILE: &str = "Digitify-Manual.pdf";
 /// Its own book-shaped cover (D-150), so Books shows it whole.
@@ -130,7 +130,7 @@ pub async fn manual_sync(app: AppHandle, state: State<'_, AppState>) -> AppResul
     Ok(())
 }
 
-/// Books › Add › Digitify Manual: the manual back in Books (or the one there). Gives its item.
+/// Books â€º Add â€º Digitify Manual: the manual back in Books (or the one there). Gives its item.
 #[tauri::command]
 pub async fn manual_add(app: AppHandle, state: State<'_, AppState>) -> AppResult<i64> {
     let library = state.library()?;

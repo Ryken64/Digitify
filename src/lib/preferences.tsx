@@ -10,8 +10,8 @@ export type ThemeChoice = "dark" | "light" | "system";
 export type MotionChoice = "system" | "full" | "reduced" | "off";
 export type Layout = "grid" | "list" | "shelf" | "detailed" | "carousel";
 /** The overall style (D-016, D-023): Breeze, or Cinematic as an option. */
-/** The styles (D-016, D-015, D-149): Breeze, Cinematic, Frutiger Aero and Minimal. */
-export type Look = "breeze" | "cinematic" | "aero" | "minimal";
+/** The styles (D-016, D-015, D-149, D-374): Breeze, Cinematic, Frutiger Aero, Minimal and Y2K Chrome. */
+export type Look = "breeze" | "cinematic" | "aero" | "minimal" | "y2k";
 /** Breeze's color variants (D-023). Midnight is always dark. */
 export type Palette = "breeze" | "sunset" | "midnight" | "contrast";
 /** What the shelves in the shelf view are made of (D-023). */
@@ -369,10 +369,11 @@ const PAGE_BACKGROUNDS: Record<Palette | Exclude<Look, "breeze">, { light: strin
   cinematic: { light: "#f3f1ed", dark: "#0c0d10" },
   aero: { light: "#e6f7ff", dark: "#032336" },
   minimal: { light: "#f2f3f5", dark: "#15181d" },
+  y2k: { light: "#e6eaf1", dark: "#0d1119" },
 };
 
-/** Each look's own default accent: Breeze's sky blue, Cinematic's amber (D-015), Aero's aqua and Minimal's blue (D-149). */
-export const LOOK_ACCENTS: Record<Look, string> = { breeze: "#1592d0", cinematic: "#e0a43a", aero: "#0a9fe0", minimal: "#2f8fe8" };
+/** Each look's own default accent: Breeze's sky blue, Cinematic's amber (D-015), Aero's aqua, Minimal's blue (D-149) and Y2K Chrome's ice blue (D-374). */
+export const LOOK_ACCENTS: Record<Look, string> = { breeze: "#1592d0", cinematic: "#e0a43a", aero: "#0a9fe0", minimal: "#2f8fe8", y2k: "#2a9fd8" };
 /** Breeze palettes' own accents: Sunset is coral, the others keep sky blue. */
 export const PALETTE_ACCENTS: Record<Palette, string> = { breeze: "#1592d0", sunset: "#ef5f4f", midnight: "#1592d0", contrast: "#1592d0" };
 
@@ -874,7 +875,7 @@ function sanitize(raw: unknown): Preferences {
   const breeze = (raw as Raw<Preferences> | null)?.style === "breeze";
   return {
     style: "breeze",
-    look: pick("look", (v) => v === "breeze" || v === "cinematic" || v === "aero" || v === "minimal"),
+    look: pick("look", (v) => v === "breeze" || v === "cinematic" || v === "aero" || v === "minimal" || v === "y2k"),
     palette: pick("palette", (v) => ["breeze", "sunset", "midnight", "contrast"].includes(v as string)),
     theme: breeze ? pick("theme", (v) => v === "dark" || v === "light" || v === "system") : DEFAULT_PREFERENCES.theme,
     accent: breeze ? pick("accent", (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) : DEFAULT_PREFERENCES.accent,

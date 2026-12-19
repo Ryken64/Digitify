@@ -780,3 +780,236 @@
 :root[data-look="aero"][data-theme="dark"] .switch span {
   background: linear-gradient(180deg, #6fb8dc 0%, #3d8db6 48%, #1f6f99 52%, #2f80aa 100%);
 }
+
+/* ---------------------------------------------------------------- Y2K Chrome (D-374) */
+
+/* The early 2000s' chrome: polished silver on the title bar and the buttons, ice-blue gloss on what's
+   chosen, frosted semi-clear glass for panels and cards with a bright rim, a lit top half on covers'
+   screens, and a glint of light sweeping across a button or a card when it's pointed at (not with
+   motion off or in performance mode). Digitify's own fonts, headings a little wider. */
+:root[data-look="y2k"] {
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --accent-hi: color-mix(in srgb, var(--accent) 22%, white);
+  --gel:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.22) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, var(--accent-hi) 0%, color-mix(in srgb, var(--accent) 70%, white) 48%, var(--accent) 52%, color-mix(in srgb, var(--accent) 72%, white) 100%);
+  --bar: linear-gradient(180deg, color-mix(in srgb, var(--accent-bright) 30%, white) 0%, var(--accent-bright) 52%, color-mix(in srgb, var(--accent-bright) 70%, white) 100%);
+  --glow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 60%, white), 0 10px 26px var(--accent-glow);
+  --glow-sm: 0 0 0 2px color-mix(in srgb, var(--accent-bright) 60%, white), 0 6px 14px var(--accent-glow);
+  /* The glint: a band of light, moved across on hover. */
+  --sweep: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.7) 50%, transparent 62%);
+  --rim: rgba(255, 255, 255, 0.95);
+}
+:root[data-look="y2k"][data-theme="light"] {
+  --bg: #e6eaf1;
+  --stripe: transparent;
+  --panel: rgba(255, 255, 255, 0.66);
+  --raised: rgba(255, 255, 255, 0.58);
+  --surface: rgba(255, 255, 255, 0.55);
+  --surface-hover: rgba(255, 255, 255, 0.8);
+  --field: rgba(255, 255, 255, 0.78);
+  --frame: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(226, 232, 241, 0.85) 100%);
+  --gloss: linear-gradient(180deg, #ffffff 0%, #eef1f6 44%, #cfd6e0 50%, #dfe4eb 78%, #f1f3f7 100%);
+  --line: rgba(122, 136, 160, 0.42);
+  --line-strong: rgba(96, 110, 136, 0.58);
+  --track: rgba(196, 206, 222, 0.7);
+  --text: #141b2a;
+  --muted: #485470;
+  --faint: #56627c;
+  --raise: 0 6px 18px rgba(40, 52, 80, 0.16), inset 0 1px 0 var(--rim), inset 0 -1px 0 rgba(120, 134, 160, 0.3);
+  --raise-sm: 0 3px 8px rgba(40, 52, 80, 0.16), inset 0 1px 0 var(--rim), inset 0 -1px 0 rgba(120, 134, 160, 0.3);
+  --raise-lg: 0 18px 44px rgba(40, 52, 80, 0.24), inset 0 1px 0 var(--rim);
+  --inset-shadow: inset 0 2px 5px rgba(40, 52, 80, 0.16);
+  --pop-shadow: 0 24px 60px rgba(30, 40, 66, 0.28);
+  --cover-shadow: 0 8px 18px rgba(30, 40, 66, 0.28);
+  --scrim: rgba(30, 40, 66, 0.3);
+  --screen-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.1));
+  --screen-0: #dfe6f2;
+  --screen-1: #e4e8f0;
+  --screen-2: #e3e2f2;
+  --screen-3: #d8e6f2;
+  --screen-4: #dde9ec;
+  --screen-5: #e6eaf1;
+  --screen-6: #ebeadf;
+  --screen-7: #d9e9f0;
+  --shelf-wall: rgba(255, 255, 255, 0.35);
+  --plank: linear-gradient(180deg, #ffffff 0%, #e3e8ef 45%, #c3cbd7 52%, #dde2ea 100%);
+  --plank-top: #ffffff;
+  --plank-shadow: 0 10px 20px rgba(40, 52, 80, 0.2);
+  --hero-wash: linear-gradient(90deg, rgba(236, 240, 246, 0.94) 0%, rgba(236, 240, 246, 0.8) 60%, rgba(236, 240, 246, 0.62) 100%);
+  --hero-backdrop-opacity: 0.5;
+}
+:root[data-look="y2k"][data-theme="dark"] {
+  --bg: #0d1119;
+  --stripe: transparent;
+  --panel: rgba(30, 37, 52, 0.78);
+  --raised: rgba(44, 52, 70, 0.62);
+  --surface: rgba(28, 35, 50, 0.62);
+  --surface-hover: rgba(48, 58, 80, 0.8);
+  --field: rgba(10, 14, 22, 0.78);
+  --frame: linear-gradient(180deg, rgba(70, 80, 100, 0.85) 0%, rgba(30, 36, 50, 0.85) 100%);
+  --gloss: linear-gradient(180deg, #5d6577 0%, #3a4152 44%, #1c212c 52%, #2a303d 80%, #3d4456 100%);
+  --line: rgba(170, 186, 214, 0.22);
+  --line-strong: rgba(180, 196, 224, 0.36);
+  --track: rgba(40, 48, 66, 0.85);
+  --text: #eef2f8;
+  --muted: #b0bacb;
+  --faint: #9aa5b8;
+  --rim: rgba(220, 230, 250, 0.34);
+  --raise: 0 8px 22px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--rim);
+  --raise-sm: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--rim);
+  --raise-lg: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--rim);
+  --inset-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+  --pop-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  --cover-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+  --scrim: rgba(4, 6, 12, 0.62);
+  --screen-gloss: linear-gradient(180deg, rgba(220, 232, 255, 0.2), rgba(255, 255, 255, 0));
+  --screen-0: #1f2738;
+  --screen-1: #232a36;
+  --screen-2: #252540;
+  --screen-3: #1c2a3c;
+  --screen-4: #1d2e34;
+  --screen-5: #222836;
+  --screen-6: #2c2c26;
+  --screen-7: #1c2d36;
+  --shelf-wall: rgba(170, 186, 214, 0.04);
+  --plank: linear-gradient(180deg, #5d6577 0%, #353c4c 48%, #1c212c 54%, #2c3240 100%);
+  --plank-top: #7a8396;
+  --plank-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+  --hero-wash: linear-gradient(90deg, rgba(13, 17, 25, 0.93) 0%, rgba(13, 17, 25, 0.78) 60%, rgba(13, 17, 25, 0.6) 100%);
+  --hero-backdrop-opacity: 0.55;
+  --sweep: linear-gradient(105deg, transparent 38%, rgba(210, 236, 255, 0.4) 50%, transparent 62%);
+}
+/* Behind everything: brushed silver with a soft glare in light; deep gunmetal with an ice-blue glow
+   in dark. */
+:root[data-look="y2k"][data-theme="light"] .app {
+  background-image:
+    radial-gradient(ellipse 55% 40% at 10% 0%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 60% 45% at 100% 100%, rgba(150, 205, 240, 0.4), rgba(150, 205, 240, 0) 70%),
+    linear-gradient(165deg, #edf1f7 0%, #d9e0ea 42%, #c9d1de 70%, #e4e8f0 100%);
+}
+:root[data-look="y2k"][data-theme="dark"] .app {
+  background-image:
+    radial-gradient(ellipse 55% 40% at 8% 0%, rgba(90, 170, 230, 0.26), rgba(90, 170, 230, 0) 70%),
+    radial-gradient(ellipse 60% 45% at 100% 100%, rgba(120, 150, 200, 0.16), rgba(120, 150, 200, 0) 70%),
+    linear-gradient(165deg, #121826 0%, #0b0f17 55%, #161c28 100%);
+}
+/* Frosted semi-clear glass, with a bright rim. */
+:root[data-look="y2k"] .panel,
+:root[data-look="y2k"] .appbar-pill,
+:root[data-look="y2k"] .menu,
+:root[data-look="y2k"] .bulk-bar,
+:root[data-look="y2k"] .segmented {
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+:root[data-look="y2k"] .panel {
+  border-color: var(--rim);
+}
+:root[data-look="y2k"][data-theme="dark"] .panel {
+  border-color: var(--line-strong);
+}
+:root[data-look="y2k"][data-theme="light"] .dialog {
+  background: rgba(244, 247, 251, 0.95);
+}
+:root[data-look="y2k"][data-theme="dark"] .dialog {
+  background: rgba(20, 26, 38, 0.96);
+}
+/* Headings a little wider; the big titles in polished metal. */
+:root[data-look="y2k"] .display,
+:root[data-look="y2k"] h1,
+:root[data-look="y2k"] .panel h2,
+:root[data-look="y2k"] .section-head h2 {
+  letter-spacing: 0.01em;
+}
+:root[data-look="y2k"] h1.display {
+  background: linear-gradient(180deg, var(--text) 0%, var(--text) 45%, color-mix(in srgb, var(--text) 55%, var(--accent-bright)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* The title bar: a polished chrome capsule. */
+:root[data-look="y2k"] .appbar-pill {
+  border-color: var(--rim);
+  background: var(--gloss);
+  box-shadow: var(--raise), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+:root[data-look="y2k"][data-theme="light"] .appbar-pill {
+  border-color: rgba(150, 162, 182, 0.7);
+}
+/* Buttons: chrome, the chosen one in ice-blue gloss; a glint crosses them when pointed at. */
+:root[data-look="y2k"] .btn:not(.btn-ghost),
+:root[data-look="y2k"] .round-btn {
+  background-image: var(--sweep), var(--gloss);
+  background-size: 300% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 130% 0, 0 0;
+}
+/* As weighty as the chrome rule above, and after it, so the chosen ones stay blue. */
+:root[data-look="y2k"] .btn-primary:not(.btn-ghost),
+:root[data-look="y2k"] .round-btn.round-btn-primary {
+  /* --gel is two layers: the glint, then both of them. */
+  background-image: var(--sweep), var(--gel);
+  background-size: 300% 100%, 100% 100%, 100% 100%;
+  background-position: 130% 0, 0 0, 0 0;
+  border-color: color-mix(in srgb, var(--accent) 65%, #0a3350);
+  box-shadow: 0 6px 16px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 5px rgba(10, 60, 100, 0.2);
+  text-shadow: 0 1px 2px rgba(8, 40, 70, 0.35);
+}
+:root[data-look="y2k"] .btn:not(.btn-ghost):hover,
+:root[data-look="y2k"] .round-btn:hover {
+  background-position: -30% 0, 0 0, 0 0;
+  transition: background-position 800ms var(--ease), box-shadow var(--duration) var(--ease);
+}
+:root[data-look="y2k"] .segmented button[aria-pressed="true"] {
+  background: var(--gel);
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 65%, #0a3350);
+}
+/* Home's cards: a bright rim and a stronger glint. */
+:root[data-look="y2k"] .tile-screen {
+  box-shadow: var(--cover-shadow), inset 0 0 0 1px var(--rim), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root[data-look="y2k"] .tile-cover {
+  box-shadow: var(--cover-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+:root[data-look="y2k"] .tile-shine {
+  background-image: var(--sweep);
+}
+/* Knobs in chrome. */
+:root[data-look="y2k"] input[type="range"]::-webkit-slider-thumb,
+:root[data-look="y2k"] .switch span {
+  background: var(--gloss);
+}
+:root[data-look="y2k"][data-theme="light"] input[type="range"]::-webkit-slider-thumb,
+:root[data-look="y2k"][data-theme="light"] .switch span {
+  background: linear-gradient(180deg, #ffffff 0%, #eef1f6 46%, #c3cbd7 52%, #e7ebf1 100%);
+}
+/* No glint with motion off. */
+:root[data-look="y2k"][data-motion="reduced"],
+:root[data-look="y2k"][data-motion="off"] {
+  --sweep: linear-gradient(transparent, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="y2k"]:not([data-motion="full"]) {
+    --sweep: linear-gradient(transparent, transparent);
+  }
+}
+/* Without blur (performance mode) the glass turns solid enough to read, and no glint. */
+:root[data-look="y2k"][data-perf="light"] {
+  --sweep: linear-gradient(transparent, transparent);
+}
+:root[data-look="y2k"][data-theme="light"][data-perf="light"] {
+  --panel: #f3f5f9;
+  --surface: rgba(244, 246, 250, 0.96);
+  --raised: #eceff4;
+}
+:root[data-look="y2k"][data-theme="dark"][data-perf="light"] {
+  --panel: #1c2230;
+  --surface: rgba(26, 32, 46, 0.97);
+  --raised: #252c3c;
+}

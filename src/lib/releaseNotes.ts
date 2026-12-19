@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.10",
+    date: "2026-12-19",
+    added: [
+      { icon: "brush", title: "Y2K Chrome", text: "A fifth style in Settings › General: polished silver on the title bar and buttons, frosted glass panels, ice-blue gloss, and a glint of light across what you point at." },
+    ],
+    fixed: [
+      "Home's Music card moves on through your covers again after you add an album or playlist, whose songs share one cover.",
+      "In Add from a link, a link you paste or type is added to the ones before instead of replacing them; each shows as a chip you can remove.",
+    ],
+  },
+  {
     version: "0.16.9",
     date: "2026-12-19",
     added: [
