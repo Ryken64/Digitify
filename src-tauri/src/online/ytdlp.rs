@@ -23,8 +23,8 @@ const DENO: &str = if cfg!(windows) { "deno.exe" } else { "deno" };
 /// yt-dlp's release file for this system, for updates.
 const ASSET: &str = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp_linux" };
 const RELEASES: &str = "https://github.com/yt-dlp/yt-dlp/releases";
-/// The most entries listed for one playlist or channel.
-pub const MAX_ENTRIES: usize = 500;
+/// The most entries listed for one playlist or channel (D-372: a whole playlist comes in).
+pub const MAX_ENTRIES: usize = 5000;
 
 /// How a download is made (chosen in Import from URL and remembered there).
 #[derive(Debug, Clone, Serialize, Deserialize)]

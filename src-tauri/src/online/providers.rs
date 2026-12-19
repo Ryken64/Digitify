@@ -17,8 +17,8 @@ use super::{Entry, Preview};
 use crate::error::{AppError, AppResult};
 use crate::tools::percent_decode;
 
-/// The most entries listed for one playlist or album.
-const MAX_ENTRIES: usize = 500;
+/// The most entries listed for one playlist or album (D-372: a whole playlist comes in).
+const MAX_ENTRIES: usize = 5000;
 
 pub fn inspect(link: &Link, keys: &Keys, tool: Option<&YtDlp>) -> AppResult<Preview> {
     match link.provider {
@@ -225,6 +225,7 @@ fn entry(link: &Link, kind: LinkKind, id: &str, url: &str, title: String, audio:
         available: true,
         reason: None,
         existing: None,
+        maybe: None,
     }
 }
 

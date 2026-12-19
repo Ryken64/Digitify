@@ -314,6 +314,29 @@ impl OnlineState {
         emit(app, &self.shared);
     }
 
+    /// Puts a batch's failed entries back in line (D-372): those that were there to be had, each in
+    /// its place, its history row updated when it ends. Returns how many.
+    pub fn retry(&self, app: &AppHandle, library: Arc<Library>, batch: u64) -> usize {
+        let mut count = 0;
+        {
+            let mut jobs = self.shared.jobs.lock().unwrap_or_else(|e| e.into_inner());
+            for job in jobs.iter_mut().filter(|j| j.batch == batch && j.state == JobState::Failed && j.entry.available) {
+                job.state = JobState::Pending;
+                job.error = None;
+                job.progress = None;
+                job.cancel = Arc::new(AtomicBool::new(false));
+                job.requeue = Arc::new(AtomicBool::new(false));
+                count += 1;
+            }
+        }
+        if count > 0 {
+            self.start(app, library);
+            self.shared.wake.notify_all();
+        }
+        emit(app, &self.shared);
+        count
+    }
+
     /// Takes finished, failed and cancelled entries off the list (History's Clear, D-137).
     pub fn clear(&self, app: &AppHandle) {
         self.shared.jobs.lock().unwrap_or_else(|e| e.into_inner()).retain(|j| matches!(j.state, JobState::Pending | JobState::Working));

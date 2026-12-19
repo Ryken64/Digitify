@@ -63,6 +63,19 @@ pub struct Entry {
     pub reason: Option<String>,
     /// The library item it already is, if any.
     pub existing: Option<i64>,
+    /// A song of the music library with the same name (and artist), from your own files or from
+    /// another link (D-372): maybe the same song, so it isn't ticked, and is said.
+    #[serde(default)]
+    pub maybe: Option<MaybeHere>,
+}
+
+/// A song the library already has that looks like an entry (D-372).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaybeHere {
+    pub item_id: i64,
+    pub title: String,
+    pub artist: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,9 +99,11 @@ fn config_dir(app: &AppHandle) -> AppResult<PathBuf> {
     crate::config::config_dir(app)
 }
 
-/// What a link is, with each entry marked when it's already in the library.
+/// What a link is, with each entry marked when it's already in the library. `audio`: looked up from
+/// Music's menu (D-372), where what counts is the song (its sound), not a video of it.
 #[tauri::command]
-pub async fn online_inspect(app: AppHandle, state: State<'_, AppState>, url: String) -> AppResult<Preview> {
+pub async fn online_inspect(app: AppHandle, state: State<'_, AppState>, url: String, audio: Option<bool>) -> AppResult<Preview> {
+    let audio = audio.unwrap_or(false);
     let library = state.library()?;
     let dir = config_dir(&app)?;
     blocking(move || {
@@ -97,14 +112,107 @@ pub async fn online_inspect(app: AppHandle, state: State<'_, AppState>, url: Str
         let tool = ytdlp::locate(&dir);
         let mut preview = providers::inspect(&link, &keys, tool.as_ref())?;
         library.db.with(|conn| {
+            let songs = if audio { music_names(conn)? } else { Vec::new() };
             for entry in &mut preview.entries {
-                entry.existing = existing(conn, entry)?;
+                entry.existing = if audio { existing(conn, &as_song(entry))? } else { existing(conn, entry)? };
+                if audio && entry.existing.is_none() {
+                    entry.maybe = maybe_here(&songs, entry);
+                }
             }
             Ok(())
         })?;
         Ok(preview)
     })
     .await
+}
+
+/// An entry as Music's menu brings it in (D-372): what yt-dlp gets as a video or a track comes in as
+/// its sound, a track, as the queue makes it when it downloads.
+fn as_song(entry: &Entry) -> Entry {
+    let mut song = entry.clone();
+    if song.ytdlp && song.downloadable && matches!(song.kind.as_str(), "video" | "track") {
+        song.kind = "track".into();
+    }
+    song
+}
+
+/// A song of the music library, by its name and artists, made comparable (D-372).
+struct SongName {
+    item: i64,
+    title: String,
+    artists: Vec<String>,
+    words: String,
+    artist_words: Vec<String>,
+}
+
+/// Every song of the music categories, its name and artists in comparable words.
+fn music_names(conn: &Connection) -> AppResult<Vec<SongName>> {
+    let mut stmt = conn.prepare(
+        "SELECT i.id, i.title, (SELECT group_concat(pe.name, char(31)) FROM item_people ip JOIN people pe ON pe.id = ip.person_id \
+         WHERE ip.item_id = i.id AND ip.role = 'artist') FROM items i JOIN categories c ON c.id = i.category_id WHERE c.handler = 'audio'",
+    )?;
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, Option<String>>(2)?)))?;
+    let mut songs = Vec::new();
+    for row in rows {
+        let (item, title, artists) = row?;
+        let artists: Vec<String> = artists.map(|a| a.split('\u{1f}').map(str::to_string).collect()).unwrap_or_default();
+        let words = comparable(&title);
+        if words.chars().count() < 2 {
+            continue;
+        }
+        let artist_words = artists.iter().map(|a| comparable(a)).filter(|a| !a.is_empty()).collect();
+        songs.push(SongName { item, title, artists, words, artist_words });
+    }
+    Ok(songs)
+}
+
+/// A name in plain lower-case words: no brackets' asides ("(Official Video)", "[Lyrics]"), no
+/// "feat." part, no punctuation, so "Sweet Child O' Mine (Remastered)" and "sweet child o mine" meet.
+fn comparable(name: &str) -> String {
+    let mut plain = String::new();
+    let mut depth = 0usize;
+    for c in name.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => plain.push(c),
+            _ => {}
+        }
+    }
+    let lower = plain.to_lowercase();
+    let cut = [" feat. ", " feat ", " ft. ", " ft ", " featuring "].iter().filter_map(|m| lower.find(m)).min().unwrap_or(lower.len());
+    let words: Vec<String> = lower[..cut]
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .filter(|w| !matches!(*w, "official" | "video" | "audio" | "lyrics" | "lyric" | "hd" | "hq" | "4k" | "visualizer" | "remastered" | "remaster"))
+        .map(str::to_string)
+        .collect();
+    words.join(" ")
+}
+
+/// Whether `inner`'s words come one after another inside `outer`'s.
+fn has_words(outer: &str, inner: &str) -> bool {
+    !inner.is_empty() && format!(" {outer} ").contains(&format!(" {inner} "))
+}
+
+/// The song an entry may already be (D-372): the same name, its artist named in its title or its
+/// channel ("Artist - Topic", "ArtistVEVO"), or the same name alone when either has no artist.
+fn maybe_here(songs: &[SongName], entry: &Entry) -> Option<MaybeHere> {
+    let title = comparable(&entry.title);
+    if title.is_empty() {
+        return None;
+    }
+    let creator = entry.creator.as_deref().map(|c| comparable(&c.replace(" - Topic", "").replace("VEVO", ""))).unwrap_or_default();
+    let squeezed = creator.replace(' ', "");
+    let by = |song: &SongName| song.artist_words.iter().any(|a| has_words(&title, a) || has_words(&creator, a) || (!squeezed.is_empty() && squeezed == a.replace(' ', "")));
+    let found = songs.iter().find(|song| {
+        if song.words == title {
+            return song.artist_words.is_empty() || creator.is_empty() || by(song);
+        }
+        // "Artist - Song (Official Video)": the song's name and its artist both in the title.
+        song.words.chars().count() >= 3 && has_words(&title, &song.words) && by(song)
+    })?;
+    Some(MaybeHere { item_id: found.item, title: found.title.clone(), artist: found.artists.first().cloned() })
 }
 
 /// The item an entry already is: the same thing on the same service, or the same file link. What
@@ -137,6 +245,12 @@ pub struct ImportRequest {
     /// A collection in Videos for the imported videos (D-146): the one with this name, or a new one.
     #[serde(default)]
     pub collection_name: Option<String>,
+    /// A playlist of yours chosen for the songs (D-372), in place of a name.
+    #[serde(default)]
+    pub playlist_id: Option<i64>,
+    /// A collection of Videos chosen for the videos (D-372), in place of a name.
+    #[serde(default)]
+    pub collection_id: Option<i64>,
     /// How yt-dlp downloads (D-133).
     #[serde(default)]
     pub quality: ytdlp::Quality,
@@ -149,10 +263,33 @@ pub async fn online_import(app: AppHandle, state: State<'_, AppState>, online: S
     if request.entries.is_empty() {
         return Err(AppError::msg("Pick at least one item to import."));
     }
-    if request.entries.len() > 1000 {
-        return Err(AppError::msg("That's more than Digitify imports at once (1,000)."));
+    // A whole playlist comes in at once (D-372), two downloads at a time.
+    if request.entries.len() > 10_000 {
+        return Err(AppError::msg("That's more than Digitify imports at once (10,000)."));
     }
-    let playlist = match request.playlist_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+    let chosen_playlist = match request.playlist_id {
+        Some(id) => Some(
+            library
+                .db
+                .with(|conn| Ok(conn.query_row("SELECT id FROM playlists WHERE id = ?1", [id], |row| row.get::<_, i64>(0)).optional()?))?
+                .ok_or_else(|| AppError::msg("That playlist isn't there any more."))?,
+        ),
+        None => None,
+    };
+    let chosen_collection = match request.collection_id {
+        Some(id) => Some(
+            library
+                .db
+                .with(|conn| {
+                    Ok(conn
+                        .query_row("SELECT c.id FROM collections c JOIN categories k ON k.id = c.category_id WHERE c.id = ?1 AND k.key = ?2", params![id, request.video_category], |row| row.get::<_, i64>(0))
+                        .optional()?)
+                })?
+                .ok_or_else(|| AppError::msg("That collection isn't in Videos any more."))?,
+        ),
+        None => None,
+    };
+    let playlist = if chosen_playlist.is_some() { chosen_playlist } else { match request.playlist_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
         Some(name) => {
             let name: String = name.chars().take(120).collect();
             Some(library.db.with(|conn| {
@@ -167,8 +304,8 @@ pub async fn online_import(app: AppHandle, state: State<'_, AppState>, online: S
             })?)
         }
         None => None,
-    };
-    let collection = match request.collection_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+    } };
+    let collection = if chosen_collection.is_some() && request.entries.iter().any(|e| !e.audio) { chosen_collection } else { match request.collection_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
         Some(name) if request.entries.iter().any(|e| !e.audio) => {
             let name: String = name.chars().take(120).collect();
             let category = request.video_category.clone();
@@ -187,7 +324,7 @@ pub async fn online_import(app: AppHandle, state: State<'_, AppState>, online: S
             })?)
         }
         _ => None,
-    };
+    } };
     for key in [&request.music_category, &request.video_category] {
         library.db.with(|conn| crate::library::category_id(conn, key))?;
     }
@@ -201,6 +338,13 @@ pub async fn online_import(app: AppHandle, state: State<'_, AppState>, online: S
 #[tauri::command]
 pub fn online_queue(online: State<'_, OnlineState>) -> Vec<queue::JobView> {
     online.snapshot()
+}
+
+/// Tries an import's failed entries again (D-372), in their places in its playlist or collection.
+#[tauri::command]
+pub fn online_retry(app: AppHandle, state: State<'_, AppState>, online: State<'_, OnlineState>, batch: u64) -> AppResult<usize> {
+    let library = state.library()?;
+    Ok(online.retry(&app, library, batch))
 }
 
 #[tauri::command]
@@ -279,6 +423,7 @@ pub async fn online_download_items(app: AppHandle, state: State<'_, AppState>, o
                     available: true,
                     reason: None,
                     existing: Some(id),
+                    maybe: None,
                 };
                 planned.push((entry, music, videos));
             }
@@ -291,7 +436,7 @@ pub async fn online_download_items(app: AppHandle, state: State<'_, AppState>, o
     }
     let count = planned.len();
     for (entry, music, videos) in planned {
-        let request = ImportRequest { entries: vec![entry], music_category: music, video_category: videos, download: true, playlist_name: None, collection_name: None, quality: quality.clone() };
+        let request = ImportRequest { entries: vec![entry], music_category: music, video_category: videos, download: true, playlist_name: None, collection_name: None, playlist_id: None, collection_id: None, quality: quality.clone() };
         online.enqueue(&app, library.clone(), request, None, None);
     }
     Ok(count)
@@ -522,4 +667,53 @@ pub(crate) fn save_download(library: &Library, entry: &Entry, category: &str, pa
         tx.commit()?;
         Ok((item, false))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(title: &str, creator: Option<&str>) -> Entry {
+        serde_json::from_value(json!({
+            "provider": "youtube", "service": "YouTube", "kind": "video", "externalId": "x", "url": "https://youtu.be/x",
+            "title": title, "creator": creator, "durationSec": 200.0, "thumbnail": null, "audio": false,
+            "downloadable": true, "download": "https://youtu.be/x", "ytdlp": true, "available": true, "reason": null, "existing": null
+        }))
+        .unwrap()
+    }
+
+    fn song(item: i64, title: &str, artist: Option<&str>) -> SongName {
+        let artists: Vec<String> = artist.into_iter().map(str::to_string).collect();
+        SongName { item, title: title.into(), words: comparable(title), artist_words: artists.iter().map(|a| comparable(a)).collect(), artists }
+    }
+
+    #[test]
+    fn names_compare_without_their_asides() {
+        assert_eq!(comparable("Sweet Child O' Mine (Remastered 2018) [Official Video]"), "sweet child o mine");
+        assert_eq!(comparable("Single Ladies (Put a Ring on It) feat. Someone"), "single ladies");
+        assert_eq!(comparable("Back In Black - Official HD Video"), "back in black");
+    }
+
+    #[test]
+    fn a_song_you_have_is_found_by_its_name_and_artist() {
+        let songs = vec![song(1, "Sweet Child O' Mine", Some("Guns N' Roses")), song(2, "Intro", Some("Someone")), song(3, "Back In Black", Some("AC/DC"))];
+        // Its artist and name in the video's title.
+        assert_eq!(maybe_here(&songs, &entry("Guns N' Roses - Sweet Child O' Mine (Official Music Video)", Some("GunsNRosesVEVO"))).map(|m| m.item_id), Some(1));
+        // The same name, its artist the channel.
+        assert_eq!(maybe_here(&songs, &entry("Back In Black", Some("AC/DC - Topic"))).map(|m| m.item_id), Some(3));
+        // The same name by someone else isn't it.
+        assert!(maybe_here(&songs, &entry("Back In Black", Some("A Cover Band"))).is_none());
+        // A short name inside another title isn't it either.
+        assert!(maybe_here(&songs, &entry("Interstellar Intro Theme", Some("Hans Zimmer"))).is_none());
+    }
+
+    #[test]
+    fn music_looks_for_the_song_not_the_video() {
+        let e = entry("Song", None);
+        assert_eq!(as_song(&e).kind, "track");
+        let mut online = e.clone();
+        online.ytdlp = false;
+        online.downloadable = false;
+        assert_eq!(as_song(&online).kind, "video");
+    }
 }

@@ -278,6 +278,7 @@ export function Dialog({
   description,
   wide,
   large,
+  className,
   children,
   footer,
 }: {
@@ -288,6 +289,8 @@ export function Dialog({
   wide?: boolean;
   /** Larger still, near the window's size (D-302): Game media's Linked and Not matched side by side. */
   large?: boolean;
+  /** One dialog's own look, beside the sizes above. */
+  className?: string;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -295,7 +298,7 @@ export function Dialog({
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="dialog-overlay" />
-        <RadixDialog.Content className={large ? "dialog wide large" : wide ? "dialog wide" : "dialog"} aria-describedby={undefined}>
+        <RadixDialog.Content className={[large ? "dialog wide large" : wide ? "dialog wide" : "dialog", className].filter(Boolean).join(" ")} aria-describedby={undefined}>
           <div className="dialog-header">
             <div>
               <RadixDialog.Title className="dialog-title">{title}</RadixDialog.Title>

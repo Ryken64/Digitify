@@ -135,6 +135,8 @@ export interface OnlineEntry {
   reason: string | null;
   /** The library item it already is. */
   existing: number | null;
+  /** In Music's menu, a song of yours with the same name and artist (D-372): maybe the same one. */
+  maybe?: { itemId: number; title: string; artist: string | null } | null;
 }
 
 export interface OnlinePreview {
@@ -158,6 +160,10 @@ interface OnlineImportRequest {
   playlistName: string | null;
   /** A collection in Videos for the videos (D-146). */
   collectionName?: string | null;
+  /** A playlist of yours for the songs, in place of a name (D-372). */
+  playlistId?: number | null;
+  /** A collection of Videos for the videos, in place of a name (D-372). */
+  collectionId?: number | null;
   quality: DownloadQuality;
 }
 
@@ -1267,7 +1273,8 @@ export const api = {
   collectionDelete: (id: number) => invoke<void>("collection_delete", { id }),
   itemsBulk: (ids: number[], ops: BulkOp[]) => invoke<number>("items_bulk", { ids, ops }),
   itemsBulkActions: (ids: number[]) => invoke<BulkActions>("items_bulk_actions", { ids }),
-  onlineInspect: (url: string) => invoke<OnlinePreview>("online_inspect", { url }),
+  onlineInspect: (url: string, audio: boolean) => invoke<OnlinePreview>("online_inspect", { url, audio }),
+  onlineRetry: (batch: number) => invoke<number>("online_retry", { batch }),
   onlineImport: (request: OnlineImportRequest) => invoke<number>("online_import", { request }),
   onlineQueue: () => invoke<OnlineJob[]>("online_queue"),
   onlineCancel: (id: number | null) => invoke<void>("online_cancel", { id }),

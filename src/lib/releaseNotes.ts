@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.9",
+    date: "2026-12-19",
+    added: [
+      { icon: "download", title: "A whole playlist at once", text: "Adding from a link takes a whole playlist or channel in one go, two downloads at a time: Select all, Find in this list, Only new and Shift+click to pick, with how long it is and about how much to download. Paste several links together to see them as one list." },
+      { icon: "music", title: "Into a playlist of yours", text: "Songs from a link can go into one of your playlists, and videos into one of your collections, as well as a new one." },
+      { icon: "library", title: "Songs you already have", text: "Music's link menu says which songs are in your library, and which may be (the same name and artist from your own files), leaving those unticked." },
+      { icon: "download", title: "When an import ends", text: "A notice says how many came in, were already there or failed, with Retry failed." },
+    ],
+    fixed: [],
+  },
+  {
     version: "0.16.8",
     date: "2026-12-18",
     added: [

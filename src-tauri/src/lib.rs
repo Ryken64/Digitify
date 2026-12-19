@@ -393,6 +393,7 @@ pub fn run() {
             online::online_import,
             online::online_queue,
             online::online_cancel,
+            online::online_retry,
             online::online_pause,
             transfers::transfers_stats,
             transfers::transfers_tasks,
