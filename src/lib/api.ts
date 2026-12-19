@@ -1474,6 +1474,8 @@ export const api = {
   itemSetCoverView: (id: number, view: CoverView | null) => invoke<void>("item_set_cover_view", { id, view }),
   itemSetCover: (id: number, path: string) => invoke<void>("item_set_cover", { id, path }),
   itemsSetCover: (ids: number[], path: string) => invoke<void>("items_set_cover", { ids, path }),
+  /** Another item's cover, framed as it is there, on these (D-375). */
+  itemsCopyCover: (ids: number[], from: number) => invoke<number>("items_copy_cover", { ids, from }),
   itemRemove: (ids: number[], trashManagedCopies: boolean) =>
     invoke<RemoveReport>("item_remove", { ids, trashManagedCopies }).then((report) => {
       // What was removed leaves the music queue too (D-183).
@@ -1485,6 +1487,7 @@ export const api = {
   folderOpen: (path: string) => invoke<void>("folder_open", { path }),
   /** Copy (D-221): the items' files on the clipboard; how many. */
   itemsCopyFiles: (ids: number[]) => invoke<number>("items_copy_files", { ids }),
+  watchCopyFile: (id: number, part: number | null) => invoke<number>("watch_copy_file", { id, part }),
 
   importStart: (paths: string[], mode: ImportMode, category: string | null, films: FilmsChoice | null = null, collection: number | null = null) =>
     invoke<number>("import_start", { request: { paths, mode, category, films, collection } }),

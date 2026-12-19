@@ -956,21 +956,38 @@ html.reordering * {
   padding-top: 16px;
 }
 
-/* Music: track lists fill the page down to a margin, instead of running into the window's edge. */
+/* Music: track lists fill the page down to the bar at the bottom of the window, cut by it as if they
+   went on behind it, with no fade, as the library's views are (D-375). Music's songs one a row
+   (Tracks, D-375) the same. */
 .music-page {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-bottom: 28px;
+  padding-bottom: 0;
 }
-.music-page .track-list {
+.song-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 40px 0;
+}
+:is(.music-page, .song-rows) .track-list {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.music-page .track-rows.scroll {
+/* The Tracks view's Digital and Online lines (D-376), each as tall as in the other views. */
+.song-section {
+  position: relative;
+  height: 46px;
+}
+.song-online {
+  margin-top: 4px;
+}
+:is(.music-page, .song-rows) .track-rows.scroll {
   flex: 1;
   height: auto;
   min-height: 140px;

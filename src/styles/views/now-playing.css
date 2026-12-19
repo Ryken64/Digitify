@@ -686,3 +686,20 @@ a.mini-player-open {
     margin: 0;
   }
 }
+/* Where Play with nothing to play draws from (D-375): the library or a playlist. */
+.now-play-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.now-play-from .input {
+  min-height: 34px;
+  max-width: 240px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 14px;
+}

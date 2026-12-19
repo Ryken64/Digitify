@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowUp } from "lucide-react";
 
-/** What scrolls on Home, in the Library, in Arcade, in Settings and on your profile (D-278): the page, a view's list, Arcade's games. */
-const SCROLLERS = ".app-main > .page, .library-view .view-scroll, .arcade-page";
+/** What scrolls on Home, in the Library, in Arcade, in Settings and on your profile (D-278): the page, a view's list, Arcade's games,
+ *  and Music's song lists (D-376): its Tracks view, Recently played, Favorites, a playlist's and an artist's. */
+const SCROLLERS = ".app-main > .page, .library-view .view-scroll, .arcade-page, .library-view .track-rows.scroll";
 /** How far down before the button comes. */
 const SHOW_AFTER = 480;
 

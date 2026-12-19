@@ -8,7 +8,8 @@ import { sanitizeShortcuts, setCustomShortcuts, type ShortcutMap } from "./short
 
 export type ThemeChoice = "dark" | "light" | "system";
 export type MotionChoice = "system" | "full" | "reduced" | "off";
-export type Layout = "grid" | "list" | "shelf" | "detailed" | "carousel";
+/** How a view lays out its items; `tracks`, one song a row, is Music's alone (D-375). */
+export type Layout = "grid" | "list" | "shelf" | "detailed" | "carousel" | "tracks";
 /** The overall style (D-016, D-023): Breeze, or Cinematic as an option. */
 /** The styles (D-016, D-015, D-149, D-374): Breeze, Cinematic, Frutiger Aero, Minimal and Y2K Chrome. */
 export type Look = "breeze" | "cinematic" | "aero" | "minimal" | "y2k";
@@ -287,6 +288,8 @@ export interface Preferences {
   nowPlayingPanelHidden: boolean;
   /** The queue and the song where they were left kept for the next time Digitify opens (D-345). */
   resumeMusic: boolean;
+  /** Where Play with nothing to play draws its songs from (D-375): the whole library (`null`) or one playlist. */
+  playFrom: number | null;
   /** Seconds the end of one song and the start of the next sound together (D-266); 0 is off. */
   crossfadeSeconds: number;
   /** How solid the floating music player is at rest (D-328), 0.4 to 1; pointed at, it's whole. */
@@ -485,6 +488,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   nowPlayingLastPanel: "queue",
   nowPlayingPanelHidden: false,
   resumeMusic: true,
+  playFrom: null,
   crossfadeSeconds: 0,
   floatingOpacity: 0.95,
   floatingSize: 100,
@@ -990,6 +994,7 @@ function sanitize(raw: unknown): Preferences {
     nowPlayingLastPanel: pick("nowPlayingLastPanel", (v): v is "queue" | "lyrics" => v === "queue" || v === "lyrics"),
     nowPlayingPanelHidden: pick("nowPlayingPanelHidden", isBoolean),
     resumeMusic: pick("resumeMusic", isBoolean),
+    playFrom: pick("playFrom", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
     crossfadeSeconds: pick("crossfadeSeconds", (v) => typeof v === "number" && CROSSFADE_SECONDS.includes(v)),
     floatingOpacity: pick("floatingOpacity", (v): v is number => typeof v === "number" && v >= 0.4 && v <= 1),
     floatingSize: pick("floatingSize", (v): v is number => typeof v === "number" && FLOATING_SIZES.includes(v)),

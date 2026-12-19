@@ -12,6 +12,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.11",
+    date: "2026-12-19",
+    added: [
+      { icon: "image", title: "Another item's cover", text: "Edit details' From another item… gives a song, a video, a film or a book the cover of another, framed exactly as it is there; Cover… on a selection does it for several at once." },
+      { icon: "music", title: "Play from", text: "With nothing playing, Now playing's Play from chooses what Play shuffles: your whole library or one of your playlists. It's kept." },
+      { icon: "library", title: "Music's Tracks view", text: "Music › Tracks can show your songs one a row, as Favorites and playlists do, with your online ones in their own part, beside Grid, Shelf, List, Detailed and Carousel." },
+      { icon: "image", title: "Copy where you watch and read", text: "The image viewer, the video player and the book readers have Copy, to paste the file in a chat or a folder." },
+    ],
+    fixed: [
+      "Only the cover and song in the title bar's player open Now playing, so a click that misses a button there opens nothing.",
+      "Music's song lists reach down to the bottom bar instead of fading out above it, and have Scroll to top.",
+      "In Y2K Chrome, a long song title shows on Now playing again.",
+      "In Y2K Chrome, Arcade's chosen view shows its count clearly, as Library's sections do.",
+    ],
+  },
+  {
     version: "0.16.10",
     date: "2026-12-19",
     added: [

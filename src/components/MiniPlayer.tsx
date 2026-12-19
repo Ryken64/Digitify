@@ -42,8 +42,6 @@ export function MiniPlayer() {
   const title = track?.title ?? (idle ? (menu ? ambient.title : "No music playing") : "Loading…");
   const status = track ? (track.artist ?? track.album ?? "Unknown artist") : idle ? (menu ? ambient.status : "Menu music is off") : "";
   const shape = coverShapeOf({ handler: "audio", coverShape: track?.coverShape }, preferences.coverShapes);
-  // The controls are clicked; the rest of the capsule is the player.
-  const onControl = (target: EventTarget) => target instanceof Element && !!target.closest("button, input, a");
   // A crossfade under way (D-273): the ending song dissolves into this one.
   const mixing = music.mixing;
   const repeatTitle = music.repeat === "one" ? "Repeat this track" : music.repeat === "all" ? "Repeat the queue" : "Repeat off";
@@ -52,12 +50,8 @@ export function MiniPlayer() {
       className={`music-pill mini-player${idle ? " idle" : ""}`}
       role="group"
       aria-label="Music player"
-      onClick={(event) => {
-        if (onControl(event.target)) return;
-        void navigate({ to: "/now-playing" });
-      }}
     >
-      {/* The cover and the song open the player's page too, from the keyboard as well (D-078). */}
+      {/* Only the cover and the song open the player's page, so a near miss on a control opens nothing (D-078, D-375). */}
       <Link to="/now-playing" className="mini-player-open" aria-label="Now playing" title="Now playing">
         <span className="mini-cover" data-shape={shape}>
           {track ? <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} iconOnly /> : idle && <Cover item={{ title: "", coverKey: null, handler: "audio" }} iconOnly />}

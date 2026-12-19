@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { api, errorText, type QueueEntry, type Track } from "../api";
+import { api, errorText, type QueueEntry, type Track, type TrackFilter } from "../api";
 import { useAmbientHold } from "../ambient/AmbientProvider";
 import { useActivity } from "../activity";
 import { usePreferences } from "../preferences";
@@ -119,6 +119,9 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   // Silenced in Settings › Sound or with the player's mute (D-289): music starts so.
   const startMuted = useRef(preferences.mutes.music);
   startMuted.current = preferences.mutes.music;
+  // Play with nothing to play draws from the library or the playlist chosen on Now playing (D-375).
+  const playFrom = useRef(preferences.playFrom);
+  playFrom.current = preferences.playFrom;
   const [playback, setPlayback] = useState<Playback>(IDLE);
   const [tracks, setTracks] = useState<Map<string, Track>>(new Map());
   const [shuffled, setShuffled] = useState(false);
@@ -314,7 +317,11 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const playLibrary = useCallback(async () => {
-    const all = await queryClient.fetchQuery({ queryKey: ["tracks", {}], queryFn: () => api.musicTracks({}) }).catch(() => []);
+    const fetchTracks = (filter: TrackFilter) => queryClient.fetchQuery({ queryKey: ["tracks", filter], queryFn: () => api.musicTracks(filter) }).catch(() => [] as Track[]);
+    const from = playFrom.current;
+    // A playlist since emptied or deleted leaves the whole library.
+    let all = from != null ? await fetchTracks({ playlist: from }) : [];
+    if (all.length === 0) all = await fetchTracks({});
     if (all.length === 0) return false;
     await playShuffled(all.map((t) => t.id));
     return true;

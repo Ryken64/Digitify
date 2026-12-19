@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { DropdownMenu } from "radix-ui";
-import { BookCheck, CheckCheck, ChevronDown, Download, FolderPlus, Heart, ImagePlus, ListEnd, ListMusic, Play, Plus, Trash, X } from "lucide-react";
-import { api, errorText, type BulkActions, type CoverShape, type QueryParams } from "../../lib/api";
+import { BookCheck, CheckCheck, ChevronDown, Copy, Download, FolderPlus, Heart, ImagePlus, ListEnd, ListMusic, Play, Plus, Trash, X } from "lucide-react";
+import { api, errorText, type BulkActions, type CoverShape, type ItemCard, type QueryParams } from "../../lib/api";
 import { plural, PICTURE_FILES } from "../../lib/format";
 import { libraryChanged, useCategories } from "../../lib/queries";
 import { FILMS } from "../../lib/preferences";
@@ -11,6 +11,7 @@ import { useMusic } from "../../lib/music/MusicProvider";
 import { usePlayAndShow } from "../music/playAndShow";
 import { useSelection } from "../../lib/selection";
 import { Dialog, Field } from "../../components/common";
+import { CoverFromItemDialog } from "../../components/CoverFromItem";
 import { AddToCollectionDialog } from "../organize/dialogs";
 import { NewPlaylistDialog, usePlaylists } from "../music/Tracks";
 import { DownloadDialog } from "../online/DownloadDialog";
@@ -81,20 +82,27 @@ function BulkDialogFrame({
 }
 
 
-function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; actions: BulkActions | undefined; open: boolean; onOpenChange: (open: boolean) => void }) {
+function CoverDialog({ ids, actions, category, open, onOpenChange }: { ids: number[]; actions: BulkActions | undefined; category: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const queryClient = useQueryClient();
   const [image, setImage] = useState<string | null>(null);
+  // Or another item's cover, framed as it is there (D-375).
+  const [from, setFrom] = useState<ItemCard | null>(null);
+  const [borrowing, setBorrowing] = useState(false);
   const [shape, setShape] = useState<CoverShape | "" | "default">("");
   useEffect(() => {
     if (open) {
       setImage(null);
+      setFrom(null);
       setShape("");
     }
   }, [open]);
   const shapes = actions?.coverShapes ?? [];
   const pick = async () => {
     const path = await openFile({ multiple: false, title: "Choose artwork", filters: [PICTURE_FILES] });
-    if (typeof path === "string") setImage(path);
+    if (typeof path === "string") {
+      setImage(path);
+      setFrom(null);
+    }
   };
   return (
     <BulkDialogFrame
@@ -103,9 +111,10 @@ function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; acti
       title={`Cover for ${plural(ids.length, "item")}`}
       description="Artwork and shape are changed only if you choose them. Your media files are never modified."
       confirm="Apply"
-      disabled={!image && !shape}
+      disabled={!image && !from && !shape}
       onConfirm={async () => {
         if (image) await api.itemsSetCover(ids, image);
+        if (from) await api.itemsCopyCover(ids, from.id);
         if (shape) await api.itemsBulk(ids, [{ op: "setCoverShape", shape: shape === "default" ? null : shape }]);
         libraryChanged(queryClient);
       }}
@@ -115,11 +124,24 @@ function CoverDialog({ ids, actions, open, onOpenChange }: { ids: number[]; acti
           <button type="button" className="btn btn-sm" onClick={() => void pick()}>
             <ImagePlus size={15} /> {image ? "Another image…" : "Choose an image…"}
           </button>
-          <span className="hint path" title={image ?? undefined}>
-            {image ? image.split(/[\\/]/).pop() : "The same image for every selected item."}
+          <button type="button" className="btn btn-sm" onClick={() => setBorrowing(true)}>
+            <Copy size={15} /> From another item…
+          </button>
+          <span className="hint path" title={image ?? from?.title}>
+            {image ? image.split(/[\\/]/).pop() : from ? `${from.title}’s cover` : "The same image for every selected item."}
           </span>
         </div>
       </Field>
+      <CoverFromItemDialog
+        open={borrowing}
+        onOpenChange={setBorrowing}
+        category={category}
+        exclude={ids}
+        onPick={(item) => {
+          setFrom(item);
+          setImage(null);
+        }}
+      />
       {shapes.length > 0 ? (
         <Field label="Shape">
           <div className="segmented" role="group" aria-label="Cover shape">
@@ -451,7 +473,7 @@ export function BulkBar({
         )}
         {error && <div className="dialog-error bulk-error">{error}</div>}
       </div>
-      <CoverDialog ids={ids} actions={fits} open={dialog === "cover"} onOpenChange={close} />
+      <CoverDialog ids={ids} actions={fits} category={base.category ?? null} open={dialog === "cover"} onOpenChange={close} />
       <DownloadDialog ids={ids} music={!!fits?.coverShapes.includes("square")} open={dialog === "download"} onOpenChange={close} />
       <RemoveDialog ids={ids} collections={collectionIds} open={dialog === "remove"} onOpenChange={close} onRemoved={() => selection.set([])} />
       <AddToCollectionDialog

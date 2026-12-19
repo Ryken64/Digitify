@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Popover } from "radix-ui";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Columns2, Expand, Link2, List, LoaderCircle, Minus, Plus, RectangleVertical, Rows3, Shrink, Type, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Columns2, Copy, Expand, Link2, List, LoaderCircle, Minus, Plus, RectangleVertical, Rows3, Shrink, Type, X } from "lucide-react";
+import { copyFiles } from "../../lib/copyFiles";
 import { Marquee } from "../../components/Marquee";
 import { api, bookUrl, type BookmarkLocator, type Ebook, type SeriesEntry } from "../../lib/api";
 import { useAmbient, useAmbientHold } from "../../lib/ambient/AmbientProvider";
@@ -436,6 +437,10 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
+        {/* Copy (D-221) from the reader (D-375): the book's file, to paste in a chat or a folder. */}
+        <button type="button" className="round-btn" aria-label="Copy" title="Copy its file, to paste in a chat or a folder" onClick={() => void copyFiles([book.itemId])}>
+          <Copy size={17} />
+        </button>
         </div>
         <div className="reader-title" data-tauri-drag-region>
           <Marquee className="reader-name" text={book.title} />

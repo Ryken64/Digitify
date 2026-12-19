@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, type ReactNode } from "react";
 import { playlistsChanged } from "../../lib/queries";
 import { Marquee } from "../../components/Marquee";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -237,8 +237,14 @@ function TrackMenu({ track, onEdit, onNewPlaylist, playlist }: {
  * A list of tracks to play: "Play" and "Shuffle" for all of them, and per track play, favorite and
  * a menu. Long lists are virtualized. In a playlist, tracks can be moved and removed.
  */
-export function TrackList({ filter, empty, playlistId, showAlbum = true, compact = false, find = "", sort = "", lead, extra }: {
+export function TrackList({ filter, empty, playlistId, showAlbum = true, compact = false, find = "", sort = "", lead, extra, head, tail, folded = false }: {
   filter: TrackFilter;
+  /** Above the songs and below them, scrolling with them (D-376): Music's Tracks view puts its
+   *  Digital line above and its online items below. */
+  head?: ReactNode;
+  tail?: ReactNode;
+  /** The songs folded away under their line (D-284). */
+  folded?: boolean;
   /** An artist's or a playlist's Back and name, first in the bar (D-185), as Recently played has its Play first. */
   lead?: ReactNode;
   /** A playlist's own buttons, after Play and Shuffle. */
@@ -274,14 +280,30 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
   const [editing, setEditing] = useState<Track | null>(null);
   const [creating, setCreating] = useState<number[] | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // What stands above the songs in the scroller: the rows are placed below it.
+  const above = useRef<HTMLDivElement>(null);
+  const [aboveHeight, setAboveHeight] = useState(0);
+  const hasHead = !!head;
+  useLayoutEffect(() => {
+    const element = above.current;
+    if (!element) {
+      setAboveHeight(0);
+      return;
+    }
+    setAboveHeight(element.offsetHeight);
+    const observer = new ResizeObserver(() => setAboveHeight(element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasHead]);
   const list = tracks.data ?? [];
   const ids = list.map((t) => t.id);
   // In a playlist, tracks are dragged into a new order by their handle.
   const reorder = useVirtualReorder(ROW, scroller, (from, to) => void setPlaylist(arrayMove(ids, from, to)));
   const virtual = useVirtualizer({
-    count: compact ? 0 : list.length,
+    count: compact || folded ? 0 : list.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW,
+    scrollMargin: aboveHeight,
     overscan: 8,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range);
@@ -387,15 +409,17 @@ export function TrackList({ filter, empty, playlistId, showAlbum = true, compact
         <span className="hint">{tracks.isLoading ? "" : `${list.length} track${list.length === 1 ? "" : "s"}`}</span>
       </div>
       {music.error && <div className="dialog-error">{music.error}</div>}
-      {!tracks.isLoading && list.length === 0 ? (
+      {!tracks.isLoading && list.length === 0 && !tail ? (
         <p className="hint">{find.trim() && fetched.data?.length ? `No track matches “${find.trim()}”.` : empty}</p>
       ) : compact ? (
         <div className="track-rows">{list.map((track, index) => row(track, index))}</div>
       ) : (
         <div ref={scroller} className="track-rows scroll">
+          {head && <div ref={above}>{head}</div>}
           <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
-            {virtual.getVirtualItems().map((item) => row(list[item.index], item.index, { position: "absolute", top: item.start, left: 0, right: 0, height: ROW }))}
+            {virtual.getVirtualItems().map((item) => row(list[item.index], item.index, { position: "absolute", top: item.start - aboveHeight, left: 0, right: 0, height: ROW }))}
           </div>
+          {tail}
         </div>
       )}
       {editing && <EditTrackDialog track={editing} open onOpenChange={(open) => !open && setEditing(null)} />}

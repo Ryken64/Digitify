@@ -27,7 +27,9 @@ import {
   Trash2,
   FastForward,
   FileText,
+  Copy,
 } from "lucide-react";
+import { copyPlaying } from "../../lib/copyFiles";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl, errorText, onLinux, type CastDevice, type WatchTarget } from "../../lib/api";
 import { setVideoNow } from "../../lib/discord";
@@ -879,6 +881,12 @@ function VideoPlayer({ source }: { source: Source }) {
           {target?.category === "videos" && target.itemId !== 0 && !bigPicture && (
             <button type="button" className="round-btn" aria-label="Details" title={backCorners ? "Details: the video keeps playing in a corner" : "Details"} onClick={toDetails}>
               <FileText size={17} />
+            </button>
+          )}
+          {/* Copy (D-221) from the player (D-375): the file playing, a film's or an episode's own. */}
+          {target && target.itemId !== 0 && !target.network && (
+            <button type="button" className="round-btn" aria-label="Copy" title="Copy its file, to paste in a chat or a folder" onClick={() => void copyPlaying(target.itemId, target.partId)}>
+              <Copy size={17} />
             </button>
           )}
         </div>

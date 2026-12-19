@@ -59,6 +59,7 @@ const DOWN = [
   ".video-pick-list",
   ".disc-files",
   ".album-picker",
+  ".cover-from-grid",
   ".lyrics-online-list",
   ".url-entries",
   ".online-jobs",

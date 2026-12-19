@@ -4,14 +4,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import { motionAllowed } from "../reader/chrome";
 import { Popover } from "radix-ui";
-import { BookOpen, BookOpenText, Clapperboard, Gamepad2, Image, ImagePlay, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
+import { BookOpen, BookOpenText, Clapperboard, Gamepad2, Image, ImagePlay, PanelsTopLeft, Tv, Cloud, Server, Dices, HardDrive, Layers, GalleryHorizontalEnd, GripVertical, LayoutGrid, LayoutList, LibraryBig, List, ListChecks, ListMusic, Paintbrush, Play, Plus, RefreshCw, Search, Shuffle } from "lucide-react";
 import { api, errorText, type ItemCard, type Ownership, type PictureKind, type QueryParams, type SortKey } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { photoContext } from "../../lib/routes";
 import { GridDragProvider, moved } from "../../lib/gridDrag";
 import { coverShapeOf, usePreferences, type Layout, cardSizeOf, cardSizeChange, sizeKeyOf, FIXED_SIZE } from "../../lib/preferences";
 import { usePlayAndShow } from "../music/playAndShow";
-import { shuffled } from "../music/Tracks";
+import { shuffled, TrackList } from "../music/Tracks";
 import { libraryChanged, useCollections, usePagedItems, type PageCache } from "../../lib/queries";
 import { actionFor } from "../../lib/shortcuts";
 import { SelectionProvider, useSelection, useSelectionState } from "../../lib/selection";
@@ -24,9 +24,9 @@ import { collectionCard } from "../../components/CollectionCard";
 import { SHELF_LOOKS, ShelfLookPicker } from "../../components/ShelfLookPicker";
 import { BulkBar } from "./BulkBar";
 import { ArrangeDialog } from "./ArrangeDialog";
-import { type CardSource, type ViewSection } from "./views/shared";
+import { SectionDivider, type CardSource, type ViewSection } from "./views/shared";
 import { GridView } from "./views/GridView";
-import { ListView } from "./views/ListView";
+import { ListRow, ListView } from "./views/ListView";
 import { ShelfView } from "./views/ShelfView";
 import { DetailedView } from "./views/DetailedView";
 import { CarouselView } from "./views/CarouselView";
@@ -92,8 +92,11 @@ function nameCovers() {
 }
 function clearCoverNames() {
   document.querySelectorAll<HTMLElement>("[data-vt]").forEach((element) => (element.style.viewTransitionName = ""));
-  document.querySelectorAll<HTMLElement>(".library-view .view-scroll, .library-view .carousel").forEach((element) => (element.style.viewTransitionName = ""));
+  document.querySelectorAll<HTMLElement>(BODIES).forEach((element) => (element.style.viewTransitionName = ""));
 }
+
+/** A view's body as a whole: its scroller, the carousel, or Music's song rows (D-376). */
+const BODIES = ".library-view .view-scroll, .library-view .carousel, .library-view .song-rows";
 
 /**
  * Into or out of the carousel the covers don't fly to their places (D-185): its big middle cover
@@ -101,7 +104,7 @@ function clearCoverNames() {
  * one fades back, the new one rises a little into place (`library-body`, in the styles).
  */
 function nameBody() {
-  document.querySelectorAll<HTMLElement>(".library-view .view-scroll, .library-view .carousel").forEach((element) => (element.style.viewTransitionName = "library-body"));
+  document.querySelectorAll<HTMLElement>(BODIES).forEach((element) => (element.style.viewTransitionName = "library-body"));
 }
 
 /** The covers that come in, in each view (D-030), and stop at once when pointed at (D-296). */
@@ -402,7 +405,11 @@ export function LibraryView({
   // Layout and the filter are shared by every view unless Settings says otherwise.
   const shared = preferences.syncViews ? "*" : viewKey;
   const other = preferences.syncViews ? viewKey : "*";
-  const layout: Layout = preferences.layouts[shared] ?? preferences.layouts[other] ?? "grid";
+  // Music's songs can also be laid out as its other lists are, one song a row (Tracks, D-375); any
+  // other view chosen so (one layout for every view) shows a grid.
+  const songRows = handler === "audio" && mode === "items" && !sets;
+  const chosenLayout: Layout = preferences.layouts[shared] ?? preferences.layouts[other] ?? "grid";
+  const layout: Layout = chosenLayout === "tracks" && !songRows ? "grid" : chosenLayout;
   // "Online" is offered where links are imported to: Music and Videos.
   const withOnline = handler === "audio" || base.category === "videos";
   // Everything mixes them all, online media among them: it comes last there too, below a line (D-189).
@@ -623,7 +630,9 @@ export function LibraryView({
   const setLayout = (next: Layout) => {
     const apply = () => update((current) => ({ layouts: { ...current.layouts, [shared]: next } }));
     if (next === layout || !document.startViewTransition || !motionAllowed()) return apply();
-    const name = next === "carousel" || layout === "carousel" ? nameBody : nameCovers;
+    // Into or out of the carousel, or Music's song rows (which have no covers to fly, D-376), the view
+    // changes as a whole: covers named in a grid still being laid out flew in from the top.
+    const name = [next, layout].some((l) => l === "carousel" || l === "tracks") ? nameBody : nameCovers;
     name();
     const transition = document.startViewTransition(() => {
       flushSync(apply);
@@ -748,6 +757,7 @@ export function LibraryView({
               {(
                 [
                   ["grid", "Grid", LayoutGrid],
+                  ...(songRows ? ([["tracks", "Tracks", ListMusic]] as const) : []),
                   ["shelf", "Shelf", LibraryBig],
                   ["list", "List", List],
                   ["detailed", "Detailed", LayoutList],
@@ -796,6 +806,8 @@ export function LibraryView({
         <div className={`view-stage${entering ? " entering" : ""}${stillMouse ? " still-mouse" : ""}`} key={stageKey} {...(entering ? settle : {})}>
         {total === 0 ? (
           <div style={{ padding: "8px 40px" }}>{empty}</div>
+        ) : total != null && layout === "tracks" ? (
+          <SongRows params={params} sections={shownSections} onFold={onFold} />
         ) : total != null && layout === "list" ? (
           <ListView cache={source} total={total} lead={lead} slots={source.slots} square={!!square} shape={shape} params={params} sizeKey={sizeKey} sections={shownSections} onFold={onFold} leadAspect={sets ? 1 : undefined} />
         ) : total != null && layout === "shelf" ? (
@@ -820,5 +832,55 @@ export function LibraryView({
       </div>
       </GridDragProvider>
     </SelectionProvider>
+  );
+}
+
+/**
+ * Music's songs one a row (D-375), as Recently played and Favorites show theirs: what the view shows,
+ * found, filtered and sorted as it is. Under All, its Digital and Online parts below their lines, as
+ * in every view (D-376): the songs on this computer as song rows, the online ones as List's rows,
+ * since they aren't files to play from here; each line folds its part away.
+ */
+function SongRows({ params, sections, onFold }: { params: Omit<QueryParams, "offset" | "limit">; sections: ViewSection[] | null; onFold: (label: string) => void }) {
+  // Under "tracks", so any change to the library brings it up to date.
+  const ids = useQuery({ queryKey: ["tracks", "view", JSON.stringify(params)], queryFn: () => api.queryIds(params) });
+  const all = ids.data ?? [];
+  const onlineSection = sections?.find((section) => section.icon === "online") ?? null;
+  const digitalSection = sections?.find((section) => section.icon === "digital") ?? null;
+  const onlineFrom = onlineSection ? onlineSection.from : params.ownership === "online" ? 0 : all.length;
+  const digital = all.slice(0, onlineFrom);
+  const online = all.slice(onlineFrom);
+  const cards = useQuery({ queryKey: ["tracks", "online-rows", online], queryFn: () => api.cards(online), enabled: online.length > 0 });
+  const byId = new Map((cards.data ?? []).map((card) => [card.id, card] as const));
+  if (!ids.data) return null;
+  const line = (section: ViewSection) => (
+    <div className="song-section">
+      <SectionDivider top={0} section={section} onFold={onFold} />
+    </div>
+  );
+  const tail =
+    online.length > 0 ? (
+      <>
+        {onlineSection && line(onlineSection)}
+        {!onlineSection?.folded && (
+          <div className="view-canvas song-online" style={{ height: online.length * 58 }}>
+            {online.map((id, i) => {
+              const card = byId.get(id);
+              return card ? <ListRow key={id} item={card} index={onlineFrom + i} top={i * 58} /> : <div key={id} className="list-row" style={{ top: i * 58, height: 54 }} />;
+            })}
+          </div>
+        )}
+      </>
+    ) : undefined;
+  return (
+    <div className="song-rows">
+      <TrackList
+        filter={{ items: digital }}
+        empty="No tracks."
+        head={digitalSection && digital.length > 0 ? line(digitalSection) : undefined}
+        folded={!!digitalSection?.folded}
+        tail={tail}
+      />
+    </div>
   );
 }

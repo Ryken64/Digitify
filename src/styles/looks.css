@@ -932,6 +932,21 @@
   background-clip: text;
   color: transparent;
 }
+/* A title that slides (Now playing's, when long) or crossfades is drawn apart from its heading, where
+   the heading's metal didn't reach and the words went invisible (D-376): the metal on the words
+   themselves. */
+:root[data-look="y2k"] h1.display:has(.marquee, .mix-text) {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--text);
+}
+:root[data-look="y2k"] h1.display :is(.marquee-inner, .mix-text) {
+  background: linear-gradient(180deg, var(--text) 0%, var(--text) 45%, color-mix(in srgb, var(--text) 55%, var(--accent-bright)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 /* The title bar: a polished chrome capsule. */
 :root[data-look="y2k"] .appbar-pill {
   border-color: var(--rim);
@@ -969,6 +984,16 @@
   background: var(--gel);
   color: var(--accent-ink);
   border-color: color-mix(in srgb, var(--accent) 65%, #0a3350);
+}
+/* Arcade's views marked as Library's sections are, in chrome with blue words, so their counts read (D-375). */
+:root[data-look="y2k"] .arcade-views .segmented button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--gloss);
+  color: var(--accent-text);
+}
+:root[data-look="y2k"] .arcade-views .segmented.glide > button[aria-pressed="true"] {
+  border-color: transparent;
+  background: transparent;
 }
 /* Home's cards: a bright rim and a stronger glint. */
 :root[data-look="y2k"] .tile-screen {

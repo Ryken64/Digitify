@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { WallpaperAdjustDialog } from "../../components/WallpaperAdjust";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Expand, FileText, Info, LoaderCircle, Move, Pause, Play, RotateCcw, RotateCw, Scan, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Expand, FileText, Info, LoaderCircle, Move, Pause, Play, RotateCcw, RotateCw, Scan, Shrink, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
+import { copyFiles } from "../../lib/copyFiles";
 import { Marquee } from "../../components/Marquee";
 import { api, errorText, pictureUrl, type ItemDetail, type PictureView, type QueryParams } from "../../lib/api";
 import { useItem } from "../../lib/queries";
@@ -394,6 +395,12 @@ export function PictureViewerPage() {
           {data && (
             <button type="button" className="round-btn" aria-label="Details" title="Details" onClick={() => void navigate({ to: "/item/$id", params: { id: String(data.id) } })}>
               <FileText size={17} />
+            </button>
+          )}
+          {/* Copy (D-221) from the viewer too (D-375): its file, to paste in a chat or a folder. */}
+          {data && (
+            <button type="button" className="round-btn" aria-label="Copy" title="Copy its file, to paste in a chat or a folder" onClick={() => void copyFiles([data.id])}>
+              <Copy size={17} />
             </button>
           )}
         </div>

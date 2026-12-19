@@ -56,7 +56,8 @@ export function ListView({ cache, total, sections, onFold, params }: ViewProps) 
   );
 }
 
-function ListRow({ item, index, top }: { item: ItemCard; index: number; top: number }) {
+/** One item's row (exported for Music's Tracks view, whose online items are rows of List, D-376). */
+export function ListRow({ item, index, top }: { item: ItemCard; index: number; top: number }) {
   const { selecting, checked, props } = useSelectable(item.id, index, item.gameMedia);
   const shapeOf = useCoverShape();
   return (

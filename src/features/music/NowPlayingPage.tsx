@@ -31,9 +31,14 @@ export function NowPlayingPage() {
   const track = music.current;
   // With nothing playing the player still shows (D-183): its controls resting, the queue empty.
   const idle = !track;
-  // Play with nothing to play (D-263): every song in the library, from a random one, shuffled.
-  const library = useQuery({ queryKey: ["tracks", {}], queryFn: () => api.musicTracks({}), enabled: idle && music.queue.length === 0 });
-  const canShuffleAll = idle && music.queue.length === 0 && (library.data?.length ?? 0) > 0;
+  // Play with nothing to play (D-263): every song in the library, from a random one, shuffled; or,
+  // chosen beside it, one playlist's (D-375).
+  const empty = idle && music.queue.length === 0;
+  const playlists = useQuery({ queryKey: ["playlists"], queryFn: api.playlistsList, enabled: empty });
+  const playFrom = playlists.data?.some((p) => p.id === preferences.playFrom) ? preferences.playFrom : null;
+  const source = playFrom != null ? { playlist: playFrom } : {};
+  const library = useQuery({ queryKey: ["tracks", source], queryFn: () => api.musicTracks(source), enabled: empty });
+  const canShuffleAll = empty && (library.data?.length ?? 0) > 0;
 
   const favorite = async () => {
     if (!track) return;
@@ -139,9 +144,24 @@ export function NowPlayingPage() {
                 </button>
               </>
             ) : (
-              <button type="button" className="link-button" onClick={() => void navigate({ to: "/library/$scope", params: { scope: "music" } })}>
-                Open Music
-              </button>
+              <>
+                <button type="button" className="link-button" onClick={() => void navigate({ to: "/library/$scope", params: { scope: "music" } })}>
+                  Open Music
+                </button>
+                {empty && (playlists.data?.length ?? 0) > 0 && (
+                  <label className="now-play-from">
+                    <span>Play from</span>
+                    <select className="input" value={playFrom ?? ""} onChange={(event) => update({ playFrom: event.target.value ? Number(event.target.value) : null })}>
+                      <option value="">Your whole library</option>
+                      {playlists.data?.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
             )}
           </div>
           <div className="now-page-seek">
@@ -158,9 +178,9 @@ export function NowPlayingPage() {
               type="button"
               className="round-btn now-page-play"
               disabled={idle && !canShuffleAll}
-              aria-label={canShuffleAll ? "Play something from your library" : music.paused ? "Play" : "Pause"}
-              title={canShuffleAll ? "Play something from your library, shuffled" : undefined}
-              onClick={() => (canShuffleAll ? void music.playShuffled((library.data ?? []).map((t) => t.id)) : music.toggle())}
+              aria-label={canShuffleAll ? (playFrom != null ? "Play something from the playlist" : "Play something from your library") : music.paused ? "Play" : "Pause"}
+              title={canShuffleAll ? (playFrom != null ? "Play something from the playlist, shuffled" : "Play something from your library, shuffled") : undefined}
+              onClick={() => (canShuffleAll ? void music.playLibrary() : music.toggle())}
             >
               {music.paused || idle ? <Play size={30} fill="currentColor" strokeWidth={0} /> : <Pause size={30} fill="currentColor" strokeWidth={0} />}
             </button>

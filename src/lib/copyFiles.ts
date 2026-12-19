@@ -18,12 +18,22 @@ function show(next: Note) {
 
 export const useCopyNote = () => useStore(note);
 
-/** Which items have a file to copy: a picture, a video or a song kept on this computer. */
-export const copyable = (item: { handler: string; online?: boolean; missing?: boolean }) => ["image", "video", "audio"].includes(item.handler) && !item.online && !item.missing;
+/** Which items have a file to copy: a picture, a video, a song or a book kept on this computer (books
+ *  since D-375, when the readers got Copy). */
+export const copyable = (item: { handler: string; online?: boolean; missing?: boolean }) => ["image", "video", "audio", "book", "comic"].includes(item.handler) && !item.online && !item.missing;
 
 export async function copyFiles(ids: number[]) {
+  await copying(() => api.itemsCopyFiles(ids));
+}
+
+/** Copy from the player (D-375): the film's or the episode's own file, the one playing. */
+export async function copyPlaying(id: number, part: number | null) {
+  await copying(() => api.watchCopyFile(id, part));
+}
+
+async function copying(copy: () => Promise<number>) {
   try {
-    const n = await api.itemsCopyFiles(ids);
+    const n = await copy();
     show({ text: n === 1 ? "Copied: paste it in a chat or a folder" : `${n} files copied: paste them in a chat or a folder`, ok: true });
   } catch (reason) {
     show({ text: errorText(reason), ok: false });

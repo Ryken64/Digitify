@@ -203,7 +203,7 @@ export function SettingsPage() {
           <>
             <section className="panel">
               <h2>Appearance</h2>
-              <Setting title="Style" text="Breeze is Digitify's own bright, rounded style. Cinematic is darker and film-like, with glassy panels and amber highlights. Frutiger Aero is sky, water and glass, with glossy aqua buttons. Minimal is calm and flat, like a game launcher. Y2K Chrome is polished silver and frosted glass, with ice-blue gloss and a glint of light on what you point at.">
+              <Setting title="Style" text="How Digitify looks, from its buttons to its panels.">
                 <div className="look-picker" role="group" aria-label="Style">
                   {LOOKS.map((look) => (
                     <button key={look.value} type="button" className="look-card" aria-pressed={preferences.look === look.value} onClick={() => chooseLook(look.value)}>

@@ -1501,6 +1501,73 @@
   box-shadow: 0 2px 6px rgba(20, 40, 70, 0.2);
 }
 
+/* Another item's cover (D-375): the categories and a search, then the covers as they're framed. */
+.cover-from-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.cover-from-tools .arcade-search {
+  flex: 1 1 200px;
+}
+.cover-from-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-items: end;
+  gap: 12px;
+  max-height: min(52vh, 460px);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+.cover-from-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cover-from-grid button:hover {
+  background: var(--field);
+}
+.cover-from-grid button[aria-pressed="true"] {
+  border-color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+.cover-from-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 2px 6px rgba(20, 40, 70, 0.2);
+}
+.cover-from-art[data-shape="disc"] {
+  border-radius: 50%;
+}
+.cover-from-art .cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-from-name {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* ---------------------------------------------------------------- organizing: collections */
 
 .library-view {

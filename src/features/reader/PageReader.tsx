@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronLeft, ChevronRight, Columns2, Expand, RectangleVertical, Rows3, Shrink, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronLeft, ChevronRight, Columns2, Copy, Expand, RectangleVertical, Rows3, Shrink, ZoomIn, ZoomOut } from "lucide-react";
+import { copyFiles } from "../../lib/copyFiles";
 import { Marquee } from "../../components/Marquee";
 import { api, pageUrl, type BookmarkLocator, type Chapter, type ReaderBook, type SeriesEntry } from "../../lib/api";
 import { useAmbient, useAmbientHold } from "../../lib/ambient/AmbientProvider";
@@ -479,6 +480,10 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
           onGo={(target) => go(target)}
           onChange={saveChapters}
         />
+        {/* Copy (D-221) from the reader (D-375): the book's file, to paste in a chat or a folder. */}
+        <button type="button" className="round-btn" aria-label="Copy" title="Copy its file, to paste in a chat or a folder" onClick={() => void copyFiles([book.itemId])}>
+          <Copy size={17} />
+        </button>
         </div>
         <div className="reader-title" data-tauri-drag-region>
           <Marquee className="reader-name" text={book.title} />

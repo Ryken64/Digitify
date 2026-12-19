@@ -105,6 +105,28 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-376 · Now playing's title in Y2K Chrome, Music's view changes, and the Tracks view's parts
+- **Date:** 2026-12-19 · **Approved by:** project owner (reported the title and the view change, asked for the parts and Scroll to top)
+- **Decision:**
+  - **The title in Y2K Chrome:** a long title on Now playing went blank. Y2K paints headings' words with a metal gradient clipped to the text (`background-clip: text`, transparent colour); a title that slides (its marquee is moved with a transform) or crossfades is drawn on a layer of its own that the heading's clip doesn't reach, so its transparent words showed nothing. Such a heading drops its own metal and the words that move carry it themselves. A short title, which doesn't slide, always showed: hence "sometimes".
+  - **Into and out of Tracks:** a layout change flew each cover from its old place to its new one; the song rows have no covers to fly, and the grid coming in was named while still being laid out, so its covers rose from the top of the window. To or from Tracks, the view changes as a whole, as into and out of the Carousel (D-185).
+  - **Tracks' Digital and Online:** under All, the Tracks view has the Digital and Online lines of the other views, each folding its part (D-284). The songs on this computer are song rows; the online ones are List's rows, as they aren't files to play from here. Digital or Online alone shows that part without a line.
+  - **Scroll to top** (D-239) also comes on Music's song lists: the Tracks view, Recently played, Favorites, a playlist's and an artist's.
+- **Why:** the owner's report (a title missing on Now playing) and requests.
+
+### D-375 · Another item's cover, Play from, Music's Tracks view, Copy in the viewers, and smaller fixes
+- **Date:** 2026-12-19 · **Approved by:** project owner (asked for each of these)
+- **Decision:**
+  - **Another item's cover:** Edit details' Appearance (Music, Videos, Movies & Series, Books) has **From another item…** beside Change artwork…, and the selection's **Cover…** has it beside Choose an image…. It opens a picker of the library's covers, each shown as it's framed, by category (the item's own first) and by name; the one picked is given on exactly: its artwork, its framing (Adjust, D-184), its colour, and its shape where both are of one category. Several selected items take it at once.
+  - **Play from:** on Now playing with nothing playing and nothing queued, a **Play from** menu beside Open Music: your whole library (the default) or one of your playlists. Play there, in the title bar's player and in the floating player then plays that playlist shuffled; the choice is kept. A playlist since deleted or emptied goes back to the whole library.
+  - **Music's Tracks view:** Music › Tracks has a sixth layout, **Tracks**: one song a row, as Recently played, Favorites, a playlist's and an artist's songs are, with Play, Shuffle and Save as playlist; it follows Find in this view, the filters and the sort. The order is Grid, Tracks, Shelf, List, Detailed, Carousel. Another view chosen so while every view shares one layout shows a grid.
+  - **Music's lists:** Recently played, Favorites, a playlist's and an artist's songs reach down to the bar at the bottom of the window and are cut by it, as the library's views are (D-371), instead of fading out above it.
+  - **Copy in the viewers:** the image viewer, the video player (Videos and Movies & Series) and the book readers have Copy (D-221) beside Details: a film's or an episode's own file, the one playing; a book's file. Books' covers and pages offer Copy now too.
+  - **The title bar's player:** only its cover and song open Now playing; the rest of the capsule no longer does, so a click that misses a control opens nothing.
+  - **Y2K's Arcade views:** the chosen view is chrome with blue words, as Library's sections are, so its count reads.
+  - **Style's text** in Settings › General is one short line.
+- **Why:** asked for; a cover set and framed once can be reused without finding and framing the picture again; the capsule opened Now playing on near misses.
+
 ### D-374 · Y2K Chrome, a fifth style
 - **Date:** 2026-12-19 · **Approved by:** project owner (asked for a Y2K chrome / semi-crystal style; chose, of the options proposed, ice blue, chrome on the bar and buttons with glass panels, Digitify's own fonts, and a glint on hover)
 - **Decision:** a fifth look beside Breeze, Cinematic, Frutiger Aero and Minimal (D-149), in light and dark:

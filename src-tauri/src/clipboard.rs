@@ -42,6 +42,14 @@ pub async fn items_copy_files(app: AppHandle, state: State<'_, AppState>, ids: V
     Ok(files.len())
 }
 
+/// Copy from the player (D-375): the film's, the episode's or the video's own file, the one that plays.
+#[tauri::command]
+pub async fn watch_copy_file(app: AppHandle, state: State<'_, AppState>, id: i64, part: Option<i64>) -> AppResult<usize> {
+    let file = with_library(&state, move |library| library.db.with(|conn| crate::watch::video_file(library, conn, id, part))).await?;
+    put_files(&app, &[file])?;
+    Ok(1)
+}
+
 /// As File Explorer copies: a file list (CF_HDROP) that says it's a copy, not a move.
 #[cfg(windows)]
 fn put_files(_app: &AppHandle, files: &[PathBuf]) -> AppResult<()> {

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ImagePlus, Move, Trash } from "lucide-react";
+import { Copy, ImagePlus, Move, Trash } from "lucide-react";
 import { api, artworkUrl, errorText, type CoverShape, type ItemDetail } from "../../lib/api";
 import { coverShapeOf, SHAPE_ASPECT, usePreferences } from "../../lib/preferences";
 import { libraryChanged } from "../../lib/queries";
 import { Cover, coverViewOf } from "../../components/common";
 import { CoverAdjustDialog } from "../../components/CoverAdjust";
+import { CoverFromItemDialog } from "../../components/CoverFromItem";
 import { PICTURE_FILES } from "../../lib/format";
 
 const COVER_COLORS = ["#1592d0", "#3fae49", "#f2a516", "#ef5f4f", "#d94f8c", "#8a63d2", "#2b3442", "#c9ced6"];
@@ -21,6 +22,7 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
   const { preferences } = usePreferences();
   const [error, setError] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const [borrowing, setBorrowing] = useState(false);
   const metadata = item.metadata as Record<string, unknown>;
   const backdrop = metadata.backdropKey as string | undefined;
   const ownShape = metadata.coverShape as CoverShape | undefined;
@@ -71,6 +73,7 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
           onClose={() => setAdjusting(false)}
         />
       )}
+      <CoverFromItemDialog open={borrowing} onOpenChange={setBorrowing} category={item.category} exclude={[item.id]} onPick={(from) => run(() => api.itemsCopyCover([item.id], from.id))} />
       <div className="appearance-head">
         <span className="appearance-title">Appearance</span>
         <span className="muted">changes here show at once</span>
@@ -85,6 +88,10 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
               <span className="eyebrow">Artwork</span>
               <button type="button" className="btn btn-sm" onClick={() => void pick("Choose artwork").then((path) => (path ? run(() => api.itemSetCover(item.id, path)) : undefined))}>
                 <ImagePlus size={14} /> Change artwork…
+              </button>
+              {/* Another item's cover, framed as it is there (D-375). */}
+              <button type="button" className="btn btn-sm" onClick={() => setBorrowing(true)}>
+                <Copy size={14} /> From another item…
               </button>
               {/* Framed as you like (D-184), as a profile picture is. */}
               {item.coverKey && (

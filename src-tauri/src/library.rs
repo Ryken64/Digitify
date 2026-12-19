@@ -1604,6 +1604,49 @@ pub async fn items_set_cover(state: State<'_, AppState>, ids: Vec<i64>, path: St
     .await
 }
 
+/// Another item's cover on these (D-375): its artwork framed as it was set (or its color, with no
+/// artwork), and its shape where both are of one category (so take the same shapes).
+#[tauri::command]
+pub async fn items_copy_cover(state: State<'_, AppState>, ids: Vec<i64>, from: i64) -> AppResult<usize> {
+    with_library(&state, move |library| library.db.with(|conn| copy_cover(conn, &ids, from))).await
+}
+
+pub(crate) fn copy_cover(conn: &mut Connection, ids: &[i64], from: i64) -> AppResult<usize> {
+    let (key, color, view, shape, category): (Option<String>, Option<String>, Option<String>, Option<String>, i64) = conn
+        .query_row(
+            "SELECT cover_key, cover_color, json_extract(metadata, '$.coverView'), json_extract(metadata, '$.coverShape'), category_id FROM items WHERE id = ?1",
+            [from],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+        )
+        .optional()?
+        .ok_or_else(|| AppError::msg("That item is no longer in your library."))?;
+    if key.is_none() && color.is_none() {
+        return Err(AppError::msg("That item has no cover of its own."));
+    }
+    let tx = conn.transaction()?;
+    let mut changed = 0;
+    for &id in ids.iter().filter(|&&id| id != from) {
+        changed += tx.execute(
+            concat!(
+                "UPDATE items SET cover_key = ?2, cover_color = ?3, metadata = json_set(coalesce(metadata, '{}'), '$.coverByHand', json('true')), updated_at = ",
+                now!(),
+                " WHERE id = ?1"
+            ),
+            params![id, key, color],
+        )?;
+        match &view {
+            Some(view) => tx.execute("UPDATE items SET metadata = json_set(metadata, '$.coverView', json(?2)) WHERE id = ?1", params![id, view])?,
+            None => tx.execute("UPDATE items SET metadata = json_remove(metadata, '$.coverView') WHERE id = ?1", params![id])?,
+        };
+        match &shape {
+            Some(shape) => tx.execute("UPDATE items SET metadata = json_set(metadata, '$.coverShape', ?2) WHERE id = ?1 AND category_id = ?3", params![id, shape, category])?,
+            None => tx.execute("UPDATE items SET metadata = json_remove(metadata, '$.coverShape') WHERE id = ?1 AND category_id = ?2", params![id, category])?,
+        };
+    }
+    tx.commit()?;
+    Ok(changed)
+}
+
 /// A background picture for a film or series page (`metadata.backdropKey`); `None` goes back to
 /// the blurred cover.
 #[tauri::command]
@@ -1791,6 +1834,40 @@ mod dashboard_tests {
         assert_eq!(keys.len(), 12, "two albums and the ten older covers");
         assert_eq!(&keys[..3], ["album-b", "album-a", "old9"]);
         assert_eq!(tiles["favorites"].len(), 2, "favourites too");
+    }
+
+    /// D-375: another item's cover, as it was framed, on several at once; its shape only on those of
+    /// its own category.
+    #[test]
+    fn a_cover_copied_from_another_item() {
+        let mut conn = crate::db::memory();
+        let category = |key: &str| -> i64 { conn.query_row("SELECT id FROM categories WHERE key = ?1", [key], |row| row.get(0)).unwrap() };
+        let (music, videos) = (category("music"), category("videos"));
+        let add = |conn: &rusqlite::Connection, category: i64, cover: Option<&str>, metadata: &str| -> i64 {
+            conn.execute(
+                "INSERT INTO items (category_id, title, sort_title, cover_key, metadata) VALUES (?1, 'x', 'x', ?2, ?3)",
+                params![category, cover, metadata],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let from = add(&conn, music, Some("art"), r#"{"coverView":{"zoom":1.5,"x":20,"y":30},"coverShape":"disc"}"#);
+        let song = add(&conn, music, Some("other"), r#"{"coverView":{"zoom":2,"x":0,"y":0},"album":"A"}"#);
+        let clip = add(&conn, videos, None, r#"{"coverShape":"poster"}"#);
+        let bare = add(&conn, music, None, "{}");
+        assert_eq!(super::copy_cover(&mut conn, &[song, clip, from], from).unwrap(), 2, "not onto itself");
+        let read = |id: i64| -> (Option<String>, String) { conn.query_row("SELECT cover_key, metadata FROM items WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?))).unwrap() };
+        let (key, metadata) = read(song);
+        let metadata: serde_json::Value = serde_json::from_str(&metadata).unwrap();
+        assert_eq!(key.as_deref(), Some("art"));
+        assert_eq!(metadata["coverView"]["zoom"], 1.5, "framed as it was");
+        assert_eq!(metadata["coverShape"], "disc");
+        assert_eq!(metadata["album"], "A", "the rest kept");
+        let (key, metadata) = read(clip);
+        let metadata: serde_json::Value = serde_json::from_str(&metadata).unwrap();
+        assert_eq!(key.as_deref(), Some("art"));
+        assert_eq!(metadata["coverShape"], "poster", "another category keeps its own shape");
+        assert!(super::copy_cover(&mut conn, &[song], bare).is_err(), "nothing to copy");
     }
 }
 
