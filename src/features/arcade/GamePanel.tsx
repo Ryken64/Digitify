@@ -16,49 +16,85 @@ import { consoleOf, gameAspect, GameCover, lastPlayed, PLATFORM_NAMES, playTime,
 /** A game's panel in Arcade (D-034 onward): its cover, Play, time played, review, keywords, the
  *  emulator it plays in, its file, favorites, completed, cover and collections. */
 
-/** Time played outside Digitify (D-043): hours and minutes added to what Digitify counts. */
-function ExtraTime({ game, onSave }: { game: ArcadeGame; onSave: (seconds: number) => void }) {
+/**
+ * A game's time played (D-043, D-378). You set its whole total; what Digitify counted stays apart,
+ * so the total keeps rising as you play. Reset goes back to what was counted: Digitify's time, or
+ * for a Steam game Steam's when it's more.
+ */
+function TimePlayedEditor({ game, onSave }: { game: ArcadeGame; onSave: (extraSeconds: number) => void }) {
   const [editing, setEditing] = useState(false);
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
+  const steamGame = game.store === "steam";
+  const counted = useQuery({
+    queryKey: ["arcade-counted-time", game.id, game.playSeconds],
+    queryFn: () => api.arcadeCountedTime(game.id),
+    enabled: editing && steamGame,
+  });
   if (!editing) {
     return (
       <button
         type="button"
         className="btn btn-sm btn-ghost arcade-extra-edit"
         onClick={() => {
-          setHours(String(Math.floor(game.extraSeconds / 3600)));
-          setMinutes(String(Math.floor((game.extraSeconds % 3600) / 60)));
+          setHours(String(Math.floor(game.playSeconds / 3600)));
+          setMinutes(String(Math.floor((game.playSeconds % 3600) / 60)));
           setEditing(true);
         }}
       >
-        <Pencil size={13} /> {game.extraSeconds > 0 ? "Change time added" : "Add time played elsewhere"}
+        <Pencil size={13} /> Edit time played
       </button>
     );
   }
-  const seconds = (Math.max(0, Number(hours) || 0) * 60 + Math.max(0, Number(minutes) || 0)) * 60;
+  const digitify = game.playSeconds - game.extraSeconds;
+  const steam = counted.data?.steamSeconds ?? null;
+  // What Reset brings back: Steam's time when it's more than Digitify's, as Steam's hours does (D-167).
+  const resetExtra = Math.max(0, (steam ?? 0) - digitify);
+  const total = (Math.max(0, Math.floor(Number(hours)) || 0) * 60 + Math.max(0, Math.floor(Number(minutes)) || 0)) * 60;
+  const unchanged = total === Math.floor(game.playSeconds / 60) * 60;
+  const tooLow = total < Math.floor(digitify / 60) * 60;
+  const canReset = game.extraSeconds !== resetExtra && (!steamGame || counted.isSuccess);
   return (
     <form
       className="arcade-extra-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(seconds);
+        if (tooLow) return;
+        if (!unchanged) onSave(Math.max(0, total - digitify));
         setEditing(false);
       }}
     >
-      <span>Played outside Digitify</span>
+      <span>Time played in all</span>
       <label>
         <input className="input" type="number" min={0} inputMode="numeric" value={hours} onChange={(event) => setHours(event.target.value)} aria-label="Hours" autoFocus /> h
       </label>
       <label>
         <input className="input" type="number" min={0} max={59} inputMode="numeric" value={minutes} onChange={(event) => setMinutes(event.target.value)} aria-label="Minutes" /> min
       </label>
-      <button type="submit" className="btn btn-sm btn-primary">
+      <button type="submit" className="btn btn-sm btn-primary" disabled={tooLow}>
         Save
       </button>
       <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>
         Cancel
       </button>
+      {canReset && (
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          title="Take out the time you set, back to what was counted"
+          onClick={() => {
+            onSave(resetExtra);
+            setEditing(false);
+          }}
+        >
+          <RotateCcw size={13} /> Reset
+        </button>
+      )}
+      <small className={tooLow ? "arcade-extra-hint warn" : "arcade-extra-hint"}>
+        {tooLow ? `At least ${playTime(digitify)}: what Digitify counted.` : digitify >= 60 ? `Digitify counted ${playTime(digitify)}` : "Digitify hasn't counted any yet"}
+        {steamGame && !tooLow && (counted.isLoading ? " · reading Steam's…" : steam !== null ? ` · Steam has ${playTime(steam)}` : "")}
+        {!tooLow && ". It keeps adding the time you play."}
+      </small>
     </form>
   );
 }
@@ -222,7 +258,7 @@ export function GamePanel({ game, playing, onClose, onPlay }: { game: ArcadeGame
                 {playTime(game.playSeconds)}
                 {game.playCount > 0 ? ` · ${game.playCount} ${game.playCount === 1 ? "session" : "sessions"}` : ""}
                 {game.extraSeconds > 0 && <span className="arcade-extra"> · {playTime(game.extraSeconds)} added by you</span>}
-                <ExtraTime game={game} onSave={(seconds) => void run(() => api.arcadeSetExtraTime(game.id, seconds))} />
+                <TimePlayedEditor game={game} onSave={(seconds) => void run(() => api.arcadeSetExtraTime(game.id, seconds))} />
               </dd>
             </div>
             <div>

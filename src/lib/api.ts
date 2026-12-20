@@ -1345,6 +1345,8 @@ export const api = {
   arcadeSetCoverView: (id: number, view: CoverView | null) => invoke<void>("arcade_set_cover_view", { id, view }),
   arcadeSetCover: (id: number, path: string) => invoke<void>("arcade_set_cover", { id, path }),
   arcadeSetExtraTime: (id: number, seconds: number) => invoke<void>("arcade_set_extra_time", { id, seconds }),
+  /** What a game's time comes to without the user's changes (D-378): Digitify's count, and Steam's for a Steam game. */
+  arcadeCountedTime: (id: number) => invoke<{ digitifySeconds: number; steamSeconds: number | null }>("arcade_counted_time", { id }),
   arcadeSetReview: (id: number, rating: number | null, note: string | null) => invoke<void>("arcade_set_review", { id, rating, note }),
   itemSetReview: (id: number, rating: number | null, note: string | null) => invoke<void>("item_set_review", { id, rating, note }),
   backupAutoStatus: () => invoke<AutoBackupStatus>("backup_auto_status"),

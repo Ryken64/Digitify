@@ -269,6 +269,14 @@
   width: 72px;
   min-height: 32px;
 }
+.arcade-extra-hint {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+.arcade-extra-hint.warn {
+  color: var(--danger);
+}
 /* One line under each game, so a longer line (console · time) never lifts its cover out of line. */
 .arcade-tile-text span {
   overflow: hidden;

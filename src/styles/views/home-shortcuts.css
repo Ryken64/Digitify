@@ -333,8 +333,17 @@
 }
 
 /* A shortcut's own picture sits behind its covers (D-184), a little dimmed so they stand out. */
-.tile-screen.with-background .tile-background {
+/* The picture in a frame of its own, clipped to the card even while the card lets its covers pop
+   out (D-377). */
+.tile-background-frame {
+  position: absolute;
+  inset: 0;
   z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tile-screen.with-background .tile-background {
   filter: brightness(0.82) saturate(1.05);
 }
 .tile-screen.with-background .tile-collage {
@@ -342,10 +351,18 @@
 }
 
 /* Adjusting it: a frame of the card's own shape, the covers drawn over the picture as on Home. */
-.picture-adjuster-frame.tile {
+.picture-adjuster-frame.shortcut-frame {
   width: min(100%, 560px);
   aspect-ratio: 1.6 / 1;
   border-radius: 18px;
+  /* The shortcut's own colour, where Fit leaves room (D-377). */
+  background: var(--shortcut-screen, var(--raised));
+}
+.shortcut-adjust {
+  --shortcut-screen: color-mix(in srgb, var(--tile-tint) 42%, var(--panel));
+}
+:root[data-theme="light"] .shortcut-adjust {
+  --shortcut-screen: color-mix(in srgb, var(--tile-tint) 30%, #ffffff);
 }
 .tile-screen-overlay {
   position: absolute;

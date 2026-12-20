@@ -1,4 +1,5 @@
 import { createHashHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { noteNavigation } from "../lib/returning";
 import { HomePage } from "../features/home/HomePage";
 import { ScreenError } from "./ScreenError";
 import { ItemPage } from "../features/item/ItemPage";
@@ -141,6 +142,8 @@ const routeTree = rootRoute.addChildren([
 // Hash history: every route resolves to index.html without server-side fallbacks.
 // A screen that fails offers Back and Home instead of a dead end (D-143).
 export const router = createRouter({ routeTree, history: createHashHistory(), defaultPreload: false, defaultErrorComponent: ScreenError });
+// Back to a library page from an item, it doesn't come in again (D-379).
+router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => noteNavigation(fromLocation, toLocation));
 
 declare module "@tanstack/react-router" {
   interface Register {

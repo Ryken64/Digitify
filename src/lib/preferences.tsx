@@ -199,7 +199,8 @@ export interface Preferences {
   whatsNew: { show: boolean; seen: string | null };
   /** Home's tiles' own backgrounds (D-183), by tile (a category's key, "all", "favorites", "arcade"):
    *  a picture from the artwork store and how it sits (zoom and middle point, as profile pictures). */
-  tileBackgrounds: Record<string, { key: string; view: { zoom: number; x: number; y: number } }>;
+  /** A picture behind each Home Shortcut (D-184), framed; Fit shows it whole, blurred around it (D-377). */
+  tileBackgrounds: Record<string, { key: string; view: { zoom: number; x: number; y: number; fit?: "fit" } }>;
   /** Settings › Controller (D-183). */
   controller: ControllerSettings;
   /** Books' filter (D-183): every kind, or books, comics or manga only. */
@@ -932,10 +933,10 @@ function sanitize(raw: unknown): Preferences {
       const out: Preferences["tileBackgrounds"] = {};
       if (raw2 && typeof raw2 === "object") {
         for (const [tile, value] of Object.entries(raw2 as Record<string, unknown>)) {
-          const v = value as { key?: unknown; view?: { zoom?: unknown; x?: unknown; y?: unknown } };
+          const v = value as { key?: unknown; view?: { zoom?: unknown; x?: unknown; y?: unknown; fit?: unknown } };
           if (typeof v?.key !== "string" || !/^[A-Za-z0-9]{1,64}$/.test(v.key)) continue;
           const num = (n: unknown, low: number, high: number, d: number) => (typeof n === "number" && n >= low && n <= high ? n : d);
-          out[tile] = { key: v.key, view: { zoom: num(v.view?.zoom, 1, 4, 1), x: num(v.view?.x, 0, 100, 50), y: num(v.view?.y, 0, 100, 50) } };
+          out[tile] = { key: v.key, view: { zoom: num(v.view?.zoom, 1, 4, 1), x: num(v.view?.x, 0, 100, 50), y: num(v.view?.y, 0, 100, 50), ...(v.view?.fit === "fit" ? { fit: "fit" as const } : {}) } };
         }
       }
       return out;

@@ -169,7 +169,9 @@ export function PictureAdjuster({
     <div className="picture-adjuster">
       <div
         ref={frame}
-        className={`picture-adjuster-frame ${kind}${round ? " round" : ""}`}
+        // A shortcut's frame isn't called "tile": that's every card's class, whose padding and hover
+        // lift it took, leaving the picture inset with a gap around it (D-377).
+        className={`picture-adjuster-frame ${kind === "tile" ? "shortcut-frame" : kind}${round ? " round" : ""}`}
         data-shape={kind === "avatar" ? shape : undefined}
         style={kind === "cover" && aspect ? ({ aspectRatio: String(aspect), width: aspect >= 1 ? "min(100%, 560px)" : `${Math.round(400 * aspect)}px` } as CSSProperties) : kind === "banner" && aspect ? { aspectRatio: String(aspect) } : undefined}
         onPointerDown={(event) => {

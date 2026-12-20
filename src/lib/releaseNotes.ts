@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.16.12",
+    date: "2026-12-19",
+    added: [
+      { icon: "gamepad", title: "A game's whole time played", text: "Edit time played sets the total a game shows, not an amount to add; what Digitify counts keeps adding to it. Reset goes back to what was counted (Steam's, for a Steam game)." },
+      { icon: "image", title: "Fit for Home Shortcuts' pictures", text: "A shortcut's background can be shown whole on the shortcut's colour; Fill covers the card, now right to its edges while you adjust it." },
+    ],
+    fixed: [
+      "Pointing at a Home Shortcut, only its covers pop out: its background stays in the card.",
+      "Back from a picture, a video, a book or Now playing, the library is already there: its covers don't pop in again.",
+    ],
+  },
+  {
     version: "0.16.11",
     date: "2026-12-19",
     added: [

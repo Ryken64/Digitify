@@ -30,6 +30,7 @@ import { ListRow, ListView } from "./views/ListView";
 import { ShelfView } from "./views/ShelfView";
 import { DetailedView } from "./views/DetailedView";
 import { CarouselView } from "./views/CarouselView";
+import { cameBackFromItem } from "../../lib/returning";
 
 /** A view's collections (D-030) first, then the query's items. */
 /**
@@ -581,7 +582,9 @@ export function LibraryView({
     const timer = window.setTimeout(() => setArrived(stage), 1100);
     return () => window.clearTimeout(timer);
   }, [stage, selection.active]);
-  const entering = arrived !== stage && !selection.active;
+  // Back from an item (D-379), its view doesn't come in again; a new view, filter or sort after does.
+  const [quietKey] = useState(() => (cameBackFromItem() ? stageKey : null));
+  const entering = arrived !== stage && !selection.active && stageKey !== quietKey;
   const settle = useMemo(() => settling(ARRIVING), []);
   // A view that comes in under a resting mouse doesn't light up the cover under it (D-276): until
   // the mouse moves, no cover takes its pointed-at look, so none lifts in the middle of coming in

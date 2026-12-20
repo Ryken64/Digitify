@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cameBackFromItem } from "./returning";
 
 /** How many of each named part are on screen, and when the last one went away. */
 const shown = new Map<string, number>();
@@ -13,7 +14,8 @@ const gone = new Map<string, number>();
  * moment ago) is a redraw.
  */
 export function useArrival(name: string): boolean {
-  const [arriving] = useState(() => (shown.get(name) ?? 0) === 0 && performance.now() - (gone.get(name) ?? -Infinity) > 400);
+  // Back to a library page from an item (D-379), it's there at once: nothing of it arrives.
+  const [arriving] = useState(() => (shown.get(name) ?? 0) === 0 && performance.now() - (gone.get(name) ?? -Infinity) > 400 && !cameBackFromItem());
   useEffect(() => {
     shown.set(name, (shown.get(name) ?? 0) + 1);
     return () => {

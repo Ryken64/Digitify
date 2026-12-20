@@ -105,6 +105,31 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-379 · Back from an item, the library is already there
+- **Date:** 2026-12-20 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - Coming back to a library page from an item, its covers don't pop in again, and its title, header and buttons don't slide in: they're there at once, as you left them. That covers the image viewer, the video player, the readers, an item's page, an online video's or a song's page, a disc, and Now playing, even several of them one after another.
+  - Only the library page you left for the item is quiet, and only straight back to it (by Back or by the same address). Going to another category, or by Home or Arcade, everything comes in as ever. Inside the page, a new view, filter or sort comes in as ever.
+  - `lib/returning.ts` notes each navigation before the new page is drawn (`router.subscribe("onBeforeNavigate")`); LibraryView skips the entrance for the view it opens with, and `useArrival` (D-045) reports nothing arriving.
+- **Why:** the owner's request: covers popping in again after closing an item was jarring.
+
+### D-378 · A game's time played is edited as its total, with Reset
+- **Date:** 2026-12-19 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - The game panel's **Edit time played** (was Add time played elsewhere / Change time added) takes the whole total the game should show, filled in with the one it shows now. What's kept is still the part added by hand (`extra_seconds`, D-043): the total typed less what Digitify counted, so the total keeps rising as Digitify counts more. Nothing new is stored.
+  - The total can't go below what Digitify counted: Save is off and the hint says how much that is.
+  - **Reset** takes out what was set by hand: back to Digitify's count, or for a Steam game to Steam's when it's more (what Steam's hours brings in, D-167). It shows only when there's something to take out. Steam's count is read from Steam's own records (`arcade_counted_time`, read only) while the editor is open.
+  - Saving the total unchanged changes nothing, so the seconds under a minute aren't lost.
+- **Why:** the owner's request: typing what to add was confusing when they knew the total.
+
+### D-377 · Home Shortcuts' backgrounds stay in their card, and have Fit
+- **Date:** 2026-12-19 · **Approved by:** project owner (asked for both)
+- **Decision:**
+  - Pointed at, a shortcut lets its covers rise out of the card (D-184) by opening the card's clip; a background zoomed in came out with them. The background now has a frame of its own that always clips it to the card, so only the covers pop out, in Big Picture too.
+  - Adjusting a shortcut's background has **Fill** and **Fit**: Fit shows the whole picture on the shortcut's own colour (no blurred copy of it around, which read as the picture twice). It's kept with the background (`fit: "fit"`; nothing for Fill, so backgrounds set before read as Fill).
+  - The adjusting frame was drawn with the class `tile`, every card's: it took a card's padding and hover lift, so the picture sat inset with square corners and a gap all round, and Fill seemed not to cover the card (backgrounds were zoomed in to hide it). It has a class of its own (`shortcut-frame`), and the shortcut's colour behind.
+- **Why:** the owner's request.
+
 ### D-376 · Now playing's title in Y2K Chrome, Music's view changes, and the Tracks view's parts
 - **Date:** 2026-12-19 · **Approved by:** project owner (reported the title and the view change, asked for the parts and Scroll to top)
 - **Decision:**

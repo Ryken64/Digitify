@@ -9,7 +9,7 @@ import { api, artworkUrl, errorText, type Category, type ArcadeGame, type ItemCa
 import { plural, PICTURE_FILES } from "../../lib/format";
 import { useImporter } from "../../lib/importer";
 import { arrayMove, useReorder } from "../../lib/reorder";
-import { HOME_SECTIONS, homeSectionHidden, shortcutColor, useCoverShape, usePreferences, type HomeSection } from "../../lib/preferences";
+import { HOME_SECTIONS, homeSectionHidden, shortcutColor, useCoverShape, usePreferences, type HomeSection, type Preferences } from "../../lib/preferences";
 import { useAmbient } from "../../lib/ambient/AmbientProvider";
 import { useDashboard } from "../../lib/queries";
 import { AddMenu } from "../../components/AddMenu";
@@ -92,7 +92,19 @@ export function TileBody({ label, screen, covers, icon, count, add, turn, tile }
       <div className={`tile-screen screen-${screen}${background ? " with-background" : ""}${color ? " tinted" : ""}`} style={color ? ({ "--tile-tint": color } as CSSProperties) : undefined}>
         {/* The picture of one's own behind (D-184), the covers moving on through the newest ones in
             front (D-177). */}
-        {background && <img className="tile-background" src={artworkUrl(background.key, "cover")} alt="" style={viewStyle(background.view)} draggable={false} />}
+        {/* In a frame of its own that always clips it (D-377): only the covers pop out on hover. Fit
+            shows it whole on the shortcut's own colour. */}
+        {background && (
+          <span className="tile-background-frame">
+            <img
+              className="tile-background"
+              src={artworkUrl(background.key, "cover")}
+              alt=""
+              style={background.view.fit === "fit" ? { ...viewStyle(background.view), objectFit: "contain" } : viewStyle(background.view)}
+              draggable={false}
+            />
+          </span>
+        )}
         {covers.length > 0 ? <RotatingCollage covers={covers} turn={turn} /> : !background && <div className="tile-icon">{icon}</div>}
         <span className="tile-shine" aria-hidden />
       </div>
@@ -150,8 +162,10 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
   const { preferences, update } = usePreferences();
   const [adjusting, setAdjusting] = useState<Shortcut | null>(null);
   const [view, setView] = useState(DEFAULT_VIEW);
+  // Fill covers the card; Fit shows the whole picture on the shortcut's colour (D-377).
+  const [fit, setFit] = useState<"fill" | "fit">("fill");
   const [error, setError] = useState<string | null>(null);
-  const save = (tile: string, next: { key: string; view: typeof view } | null) =>
+  const save = (tile: string, next: { key: string; view: Preferences["tileBackgrounds"][string]["view"] } | null) =>
     update((c) => {
       const all = { ...c.tileBackgrounds };
       if (next) all[tile] = next;
@@ -166,6 +180,7 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
       const key = await api.artworkImport(path);
       save(shortcut.tile, { key, view: DEFAULT_VIEW });
       setView(DEFAULT_VIEW);
+      setFit("fill");
       setAdjusting(shortcut);
     } catch (reason) {
       setError(errorText(reason));
@@ -196,7 +211,8 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
                       aria-label={`Adjust ${shortcut.label}'s background`}
                       title="Adjust"
                       onClick={() => {
-                        setView(background.view);
+                        setView({ zoom: background.view.zoom, x: background.view.x, y: background.view.y });
+                        setFit(background.view.fit === "fit" ? "fit" : "fill");
                         setAdjusting(shortcut);
                       }}
                     >
@@ -220,7 +236,14 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
           title={`${adjusting.label}'s background`}
           footer={
             <>
-              <button type="button" className="btn btn-ghost" onClick={() => setView(DEFAULT_VIEW)}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setView(DEFAULT_VIEW);
+                  setFit("fill");
+                }}
+              >
                 <RotateCcw size={15} /> Reset
               </button>
               <button type="button" className="btn" onClick={() => setAdjusting(null)}>
@@ -230,7 +253,7 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
-                  save(adjusting.tile, { key: editing.key, view });
+                  save(adjusting.tile, { key: editing.key, view: { ...view, ...(fit === "fit" ? { fit: "fit" as const } : {}) } });
                   setAdjusting(null);
                 }}
               >
@@ -239,18 +262,40 @@ function ShortcutBackgrounds({ shortcuts }: { shortcuts: Shortcut[] }) {
             </>
           }
         >
-          {/* The card's own shape, with its covers over the picture as on Home (D-184). */}
+          <div className="cover-adjust-options">
+            <div className="segmented" role="group" aria-label="How the picture fills the card">
+              {(
+                [
+                  ["fill", "Fill"],
+                  ["fit", "Fit"],
+                ] as const
+              ).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={fit === value} onClick={() => setFit(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* The card's own shape and colour, with its covers over the picture as on Home (D-184). */}
+          <div className="shortcut-adjust" style={{ "--tile-tint": shortcutColor(adjusting.tile, preferences.sectionColors) } as CSSProperties}>
           <PictureAdjuster
             picture={artworkUrl(editing.key, "cover")}
             view={view}
             onChange={setView}
             kind="tile"
+            contain={fit === "fit"}
             overlay={
               <div className={`tile-screen-overlay screen-${adjusting.screen}`}>
                 <Collage covers={adjusting.covers.slice(0, 3)} />
               </div>
             }
+            hint={
+              fit === "fill"
+                ? "Fill covers the card: drag the picture to choose what's in the middle; zoom in with the slider or the mouse wheel."
+                : "Fit shows the whole picture on the shortcut's colour: drag it to move it in the card; zoom in with the slider or the mouse wheel."
+            }
           />
+          </div>
         </Dialog>
       )}
     </div>

@@ -1242,6 +1242,35 @@ pub async fn arcade_set_extra_time(app: AppHandle, state: State<'_, AppState>, i
     Ok(())
 }
 
+/// What a game's time played comes to without the user's own changes (D-378): what Digitify
+/// counted, and for a Steam game what Steam has recorded (read from Steam's own records, D-167).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CountedTime {
+    pub digitify_seconds: i64,
+    pub steam_seconds: Option<i64>,
+}
+
+/// A game's counted time (D-378), for editing its total and resetting it. Nothing is changed.
+#[tauri::command]
+pub async fn arcade_counted_time(state: State<'_, AppState>, id: i64) -> AppResult<CountedTime> {
+    let (digitify_seconds, steam_app) = with_library(&state, move |library| {
+        library.db.with(|conn| {
+            Ok(conn.query_row(
+                "SELECT play_seconds, CASE WHEN store = 'steam' THEN store_key END FROM arcade_games WHERE id = ?1",
+                params![id],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?)),
+            )?)
+        })
+    })
+    .await?;
+    let steam_seconds = match steam_app {
+        Some(app) => crate::library::blocking(move || Ok(stores::steam_playtimes().get(&app).map(|minutes| minutes * 60))).await?,
+        None => None,
+    };
+    Ok(CountedTime { digitify_seconds, steam_seconds })
+}
+
 /// A Steam game whose hours on Steam are more than Digitify counts (D-167).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
