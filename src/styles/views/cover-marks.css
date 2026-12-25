@@ -38,8 +38,7 @@
   color: #04140a;
 }
 .carousel-item .source-tag,
-.hero-cover .source-tag,
-.bp-tile-art .source-tag {
+.hero-cover .source-tag {
   font-size: 12px;
   padding: 3px 10px;
 }
@@ -110,10 +109,7 @@
   opacity: 0.92;
 }
 .carousel-item .film-tag,
-.hero-cover .film-tag,
-.bp-tile-art .film-tag,
-.bp-item-art .film-tag,
-.bp-featured-art .film-tag {
+.hero-cover .film-tag {
   font-size: 12px;
   padding: 3px 10px;
 }
@@ -122,8 +118,7 @@
 }
 /* A video's hover preview (D-179): over its cover, under its tags, fading in once it plays. */
 .hero-cover,
-.shelf-cover,
-.bp-item-art {
+.shelf-cover {
   position: relative;
 }
 .cover-preview {
@@ -148,14 +143,6 @@
 }
 .cover-preview video.on {
   opacity: 1;
-}
-/* The cover's badges stay above it. */
-.bp-tile-fav {
-  z-index: 3;
-}
-.bp-item-art .film-tag {
-  left: 14px;
-  top: 14px;
 }
 
 /* Below a disc's case band, and below a Missing chip, when the cover has one. */

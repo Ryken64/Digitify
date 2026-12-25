@@ -6,7 +6,7 @@ import { Gamepad2 } from "lucide-react";
 import type { ArcadeGame, TileCover } from "../../lib/api";
 import { artworkUrl } from "../../lib/api";
 import { GameQuick } from "../arcade/GameMenu";
-import { consoleOf, GameArt, GameBadge, GameMarks, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
+import { consoleOf, GameArt, showsWhole, GameBadge, GameMarks, GameCover, lastPlayed, gameAspect, playTime, useArcade, useLaunch } from "../arcade/shared";
 
 /** Arcade's games for Home (D-041): recently played, favorites, one featured a day, and the tile's covers. */
 export function useHomeGames() {
@@ -27,7 +27,7 @@ export function useHomeGames() {
     .filter((g) => g.coverKey)
     .sort((a, b) => (b.lastPlayedAt ?? b.addedAt).localeCompare(a.lastPlayedAt ?? a.addedAt))
     .slice(0, 15)
-    .map((g) => ({ key: g.coverKey!, color: g.coverColor, handler: "book", box: gameAspect(g), view: g.coverView }));
+    .map((g) => ({ key: g.coverKey!, color: g.coverColor, handler: "book", box: gameAspect(g), whole: showsWhole(g), view: g.coverView }));
   return { count: list.length, recent, favorites, featured, covers, starting, playing: status.data?.playing ?? [], loaded: games.isSuccess };
 }
 

@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { api, errorText, type ItemDetail } from "../../lib/api";
+import { usePad } from "../../lib/gamepad";
 import { WindowButtons } from "../../components/TitleBar";
 import { EbookReader } from "./EbookReader";
 import { PageReader } from "./PageReader";
@@ -36,6 +38,22 @@ export function ReaderPage() {
     if (window.history.length > 1) window.history.back();
     else void navigate({ to: "/item/$id", params: { id } });
   };
+
+  // Still opening, or it can't be: the controller and Esc go back from here too, as a reader's own do (D-395).
+  const waiting = !book.data;
+  usePad((action) => {
+    if (action !== "back" && !(action === "accept" && book.isError)) return;
+    close();
+    return true;
+  }, waiting);
+  useEffect(() => {
+    if (!waiting) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (book.data?.kind === "ebook") return <EbookReader key={book.data.itemId} book={book.data} onClose={close} next={next} onNext={openNext} />;
   if (book.data) return <PageReader key={book.data.itemId} book={book.data} startPage={page} onClose={close} next={next} onNext={openNext} />;

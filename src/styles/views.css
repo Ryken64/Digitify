@@ -19,6 +19,7 @@
 @import "./views/downloads.css";
 /* Now playing through the profile and Home's shortcuts (D-078 to D-184). */
 @import "./views/now-playing.css";
+@import "./views/shelf-3d.css";
 @import "./views/closing-and-whats-new.css";
 @import "./views/achievements.css";
 @import "./views/library-header-and-arcade.css";

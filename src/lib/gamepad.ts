@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react";
+import { inFront } from "./front";
 import { keysFor, type ShortcutId } from "./shortcuts";
 
 /**
  * Game controllers (Big Picture, D-025): Xbox and PlayStation controllers, wired or Bluetooth, read
  * through the browser's Gamepad API in its "standard" layout. Buttons and the left stick become
  * actions; held directions repeat like a keyboard. The left stick's position is also offered for
- * cursor mode, and the right stick's for scrolling.
+ * cursor mode, and the right stick's for scrolling. With another program in front (a game), nothing it
+ * does is Digitify's (D-395).
  */
 export type PadAction =
   | "up"
@@ -92,7 +94,7 @@ function mapping(): Map<number, PadAction> {
 }
 
 const XBOX_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS", "Up", "Down", "Left", "Right", "Xbox"];
-const PS_NAMES = ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Up", "Down", "Left", "Right", "PS"];
+const PS_NAMES = ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Up", "Down", "Left", "Right", "PS", "Touchpad"];
 
 /** The names printed on the controller: the one in use, or the ones chosen in Settings › Controller. */
 function glyphKind(s: ControllerSettings = settings): "xbox" | "playstation" | "other" | null {
@@ -109,7 +111,7 @@ export function buttonName(index: number | undefined, kind = glyphKind()): strin
 export function buttonNames(s: ControllerSettings = settings) {
   const kind = glyphKind(s);
   const name = (action: PadAction) => buttonName(buttonFor(action, s), kind);
-  return { kind, a: name("accept"), b: name("back"), x: name("x"), y: name("y"), start: name("start"), view: name("select") };
+  return { kind, a: name("accept"), b: name("back"), x: name("x"), y: name("y"), start: name("start"), view: name("select"), lb: name("lb"), rb: name("rb"), lt: name("lt"), rt: name("rt") };
 }
 
 /** While a button is being chosen for an action, the controller does nothing else (D-183). */
@@ -139,13 +141,28 @@ let last = 0;
 const held = new Map<PadAction, number>();
 /** Start and Select act when let go, unless they were pressed together (the guide stand-in). */
 let comboUsed = false;
+/** Another program was in front last time: what's still held was for it. */
+let away = false;
 
 function deadZone(v: number): number {
   const dead = settings.deadZone;
   return Math.abs(v) < dead ? 0 : (v - Math.sign(v) * dead) / (1 - dead);
 }
 
+const heard = new Set<() => void>();
+/** Told whenever a button or a stick of the controller (or a key standing for one) is used, whoever takes it. */
+export function onPadUsed(listener: () => void): () => void {
+  heard.add(listener);
+  return () => void heard.delete(listener);
+}
+
 function emit(action: PadAction) {
+  heard.forEach((listener) => listener());
+  act(action);
+}
+
+/** Does what a button does, without it having been pressed: a click on its name (D-400) leaves the mouse in use. */
+export function act(action: PadAction) {
   // Newest listener first, so a dialog or menu on top gets the controller before the page.
   for (const listener of [...listeners].reverse()) {
     if (listener(action) === true) return;
@@ -180,6 +197,13 @@ function poll(now: number) {
     sticks.rx += deadZone(rx);
     sticks.ry += deadZone(ry);
   }
+  if (!inFront.get()) {
+    away = true;
+    rawHeld = raw;
+    held.clear();
+    frame = requestAnimationFrame(poll);
+    return;
+  }
   // A button being chosen for an action (Settings › Controller): only that, nothing else happens.
   if (rawListeners.size) {
     for (const index of raw) if (!rawHeld.has(index)) rawListeners.forEach((l) => l(index));
@@ -199,6 +223,12 @@ function poll(now: number) {
     if (sticks.lx > 0.6) pressed.add("right");
     if (sticks.ly < -0.6) pressed.add("up");
     if (sticks.ly > 0.6) pressed.add("down");
+  }
+  // Back from another program: what's still held there does nothing here until it's let go.
+  if (away) {
+    away = false;
+    for (const action of pressed) held.set(action, Infinity);
+    comboUsed = pressed.has("start") || pressed.has("select");
   }
   // Start + Select together stand in for the Xbox button, which Windows may keep for its Game Bar.
   if (pressed.has("start") && pressed.has("select")) {
@@ -257,7 +287,7 @@ export function claimSticksForCursor(): () => void {
   return () => void cursorClaims--;
 }
 
-/** Acts as if a controller button was pressed (for automated tests). */
+/** Acts as if a controller button was pressed: a key that does the same, or an automated test. */
 export function simulatePad(action: PadAction) {
   emit(action);
 }

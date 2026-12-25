@@ -24,7 +24,7 @@ export interface Piece {
   clock(): Clock | null;
 }
 
-interface Chord {
+export interface Chord {
   keys: number[];
   bass: number;
   /** Notes the improvised passes may choose from. */
@@ -34,7 +34,7 @@ interface Chord {
 const LOOKAHEAD = 0.25;
 
 /** Schedules eighth notes a little ahead of the audio clock, the usual Web Audio pattern. */
-abstract class Theme implements Piece {
+export abstract class Theme implements Piece {
   private step = 0;
   private next = 0;
   private timer = 0;
@@ -90,7 +90,7 @@ abstract class Theme implements Piece {
   protected abstract play(step: number, t: number): void;
 }
 
-const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+export const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 // ------------------------------------------------------------------------------------------------
 // "Digitify Settings Music"

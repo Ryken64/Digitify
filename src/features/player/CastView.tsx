@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Cast, LoaderCircle, MonitorPlay, Pause, Play, RotateCcw, RotateCw, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
-import { api, artworkUrl, errorText } from "../../lib/api";
+import { api, artworkUrl, errorText, saidShape } from "../../lib/api";
 import { casting, isCasting, useCastStatus } from "../../lib/cast";
 import { useItem } from "../../lib/queries";
 import { useCoverShape } from "../../lib/preferences";
@@ -28,7 +28,7 @@ export function CastPage() {
   const live = isCasting(status);
   const data = status ? item.data : undefined;
   const backdrop = data ? ((data.metadata as Record<string, unknown>).backdropKey as string | undefined) : undefined;
-  const look = data ? shapeOf({ handler: data.handler, category: data.category, coverShape: (data.metadata as Record<string, unknown>).coverShape as never }) : null;
+  const look = data ? shapeOf({ handler: data.handler, category: data.category, coverShape: saidShape(data.metadata) }) : null;
 
   // At the end, the next episode in a moment, as in the player.
   const ended = status?.state === "ended";

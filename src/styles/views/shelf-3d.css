@@ -1,0 +1,331 @@
+/* ---------------------------------------------------------------- Shelf 3D (D-385) */
+
+/* What stands on the shelf is drawn over its board and its front edge, never cut by them; its feet a
+   little behind that edge. */
+.shelves-3d .shelf-items {
+  position: relative;
+  z-index: 2;
+  transform: translateY(-7px);
+}
+/* The shelf's top going back from its edge, in the shelf's own material, behind the things on it. */
+.shelf-board {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.12)), var(--board, var(--plank));
+  clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.shelves-wood .shelf-board {
+  --board: var(--grain-h) 0 0 / 640px 80px, var(--wood);
+  left: 14px;
+  right: 14px;
+}
+.shelves-glass .shelf-board {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(200, 230, 236, 0.34));
+}
+.shelves-metal .shelf-board {
+  --board: linear-gradient(180deg, #6d737c, #8b919a);
+  left: 9px;
+  right: 9px;
+}
+
+/* A thing on the shelf, in a perspective of its own (as deep as it is wide, so all slope alike) from
+   the height of its feet, which stay level. */
+.shelves-3d .shelf-item.shelf3d-item {
+  flex: none;
+  perspective-origin: 50% 100%;
+  transition: none;
+}
+.shelves-3d .shelf-item.shelf3d-item:hover,
+.shelves-3d .shelf-item.shelf3d-item:focus-visible,
+.shelves-3d .shelf-item.shelf3d-item[data-selected] {
+  z-index: 3;
+  transform: none;
+}
+/* Its shadow on the board, under it: flat, so it never crosses it. */
+.shadow3d {
+  position: absolute;
+  left: -5%;
+  right: -7%;
+  bottom: -6px;
+  height: 14px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.62), transparent);
+  pointer-events: none;
+  transition: opacity 380ms var(--ease);
+}
+.shelf3d-item:hover .shadow3d,
+.shelf3d-item.opening .shadow3d {
+  opacity: 0.55;
+}
+/* All turned alike, their spine or left side to you; pointed at, one comes forward and faces you. */
+.obj3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transform: rotateY(24deg);
+  transition: transform 380ms var(--spring);
+}
+.shelf3d-item:hover .obj3d,
+.shelf3d-item:focus-visible .obj3d,
+.shelf3d-item[data-selected] .obj3d {
+  /* By its width, so a small thing comes no closer than a big one. */
+  transform: translateZ(calc(var(--w) * 0.3)) translateY(-8px);
+}
+/* Opened: a small press, never any bigger, so nothing is cut (D-388). */
+.shelf3d-item.opening {
+  z-index: 5;
+}
+.shelf3d-item.opening .obj3d {
+  transform: translateZ(0) translateY(-4px);
+  transition: transform 170ms var(--ease);
+}
+/* A book: it stands back on the shelf and its cover opens on its spine, its first page behind. */
+.shelf3d-item.opening .obj3d[data-kind="book"] {
+  transform: scale3d(0.94, 0.94, 0.94);
+  transition: transform 430ms cubic-bezier(0.3, 0.6, 0.3, 1);
+}
+.shelf3d-item.opening .obj3d[data-kind="book"] .face-front {
+  transform: translateZ(calc(var(--d) / 2)) rotateY(-64deg);
+}
+.shelf3d-item.opening .obj3d[data-kind="book"] .face-front::after {
+  opacity: 1;
+}
+.shelf3d-item.opening .obj3d[data-kind="book"] .item-quick {
+  visibility: hidden;
+}
+
+.face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.face-front {
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  transform: translateZ(calc(var(--d) / 2));
+  background: var(--raised);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.face-front .cover-img,
+.face-front img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face-left,
+.face-right {
+  top: 0;
+  left: calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: 100%;
+}
+.face-left {
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+}
+.face-right {
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+}
+.face-top {
+  left: 0;
+  top: calc(50% - var(--d) / 2);
+  width: 100%;
+  height: var(--d);
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+/* The light across its front, from its spine's side; gone once it faces you. */
+.face-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), transparent 7% 45%, rgba(0, 0, 0, 0.26));
+  pointer-events: none;
+  transition: opacity 380ms var(--ease);
+}
+.shelf3d-item:hover .face-front::after,
+.shelf3d-item:focus-visible .face-front::after,
+.shelf3d-item[data-selected] .face-front::after {
+  opacity: 0;
+}
+/* Sides in shade, as the light comes from the front and above. */
+.face-left,
+.face-right,
+.face-top {
+  background: #2b2f36;
+}
+.face-left {
+  filter: brightness(0.7);
+}
+.face-right {
+  filter: brightness(0.62);
+}
+.face-top {
+  filter: brightness(1.05);
+}
+
+/* A book: its cover, hinged on its spine, its first page, its spine (in its color, with its title) and its pages. */
+.obj3d[data-kind="book"] .face-front {
+  transform-origin: 0 50%;
+  transition: transform 430ms cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+/* The page: lines of text, or a comic's panels, in the shade of the cover over it. */
+.face-page {
+  inset: 2px 2px 2px 0;
+  border-radius: 2px;
+  transform: translateZ(calc(var(--d) / 2 - 1px));
+  background: linear-gradient(90deg, rgba(60, 40, 20, 0.34) 40%, transparent 74%), #f6efe2;
+}
+.face-page::after {
+  content: "";
+  position: absolute;
+  inset: 11% 10% 12% 14%;
+  background: repeating-linear-gradient(180deg, rgba(74, 63, 51, 0.34) 0 2px, transparent 2px calc(var(--h) * 0.036));
+}
+.face-page.panels::after {
+  inset: 6% 7%;
+  background:
+    linear-gradient(#cfc6b8, #b9af9f) 0 0 / 100% 30% no-repeat,
+    linear-gradient(#bdb4a5, #d3cabb) 0 50% / 47% 31% no-repeat,
+    linear-gradient(#d3cabb, #bdb4a5) 100% 50% / 49% 31% no-repeat,
+    linear-gradient(#c4bbac, #aea493) 0 100% / 100% 31% no-repeat;
+}
+.obj3d[data-kind="book"] .face-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #5b7290;
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.14), inset -2px 0 0 rgba(0, 0, 0, 0.25);
+}
+.obj3d[data-kind="book"] .face-left span {
+  max-height: 90%;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-size: clamp(8px, calc(var(--d) * 0.42), 13px);
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.obj3d[data-kind="book"] .face-right,
+.obj3d[data-kind="book"] .face-top {
+  background: repeating-linear-gradient(90deg, #f3ecdf 0 2px, #ddd3c2 2px 3px);
+  filter: brightness(0.86);
+}
+.obj3d[data-kind="book"] .face-top {
+  background: repeating-linear-gradient(180deg, #f3ecdf 0 2px, #ddd3c2 2px 3px);
+  filter: none;
+}
+/* A film's case: plastic edges, blue for a Blu-ray, black for a DVD. */
+.obj3d[data-kind="case"] .face-left,
+.obj3d[data-kind="case"] .face-right,
+.obj3d[data-kind="case"] .face-top {
+  background: linear-gradient(90deg, #2c3038, #3b4049 50%, #2c3038);
+}
+.obj3d[data-band="bluray"] .face-left,
+.obj3d[data-band="bluray"] .face-right,
+.obj3d[data-band="bluray"] .face-top {
+  background: linear-gradient(90deg, #17508f, #2a6fc0 50%, #17508f);
+}
+.obj3d[data-band="dvd"] .face-left,
+.obj3d[data-band="dvd"] .face-right,
+.obj3d[data-band="dvd"] .face-top {
+  background: linear-gradient(90deg, #0e0f12, #23252b 50%, #0e0f12);
+}
+/* A picture's frame. */
+.obj3d[data-kind="frame"] .face-front {
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 5px #1d1f24, inset 0 0 0 6px rgba(255, 255, 255, 0.12);
+}
+.obj3d[data-kind="frame"] .face-left,
+.obj3d[data-kind="frame"] .face-right,
+.obj3d[data-kind="frame"] .face-top {
+  background: #1d1f24;
+}
+/* A record's sleeve: the record inside, its label the cover; pointed at, it slides out and turns. */
+.obj3d[data-kind="sleeve"] .face-left,
+.obj3d[data-kind="sleeve"] .face-right,
+.obj3d[data-kind="sleeve"] .face-top {
+  background: #d9d4cc;
+}
+.vinyl {
+  position: absolute;
+  inset: 3%;
+  transform: translateZ(calc(var(--d) / 2 - 1.5px));
+  transition: transform 520ms var(--spring);
+  pointer-events: none;
+}
+.vinyl-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0b0b0d 0 2.4%, transparent 2.6%),
+    radial-gradient(circle, transparent 0 17%, #111 17.5% 18.5%, transparent 19%),
+    repeating-radial-gradient(circle, #141416 0 1.1%, #1f1f23 1.3% 1.6%),
+    #141416;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+.vinyl-disc::after {
+  /* The light across its grooves, still while the record turns. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, 0.13) 14%, transparent 20% 60%, rgba(255, 255, 255, 0.1) 64%, transparent 70%);
+}
+.vinyl-label {
+  position: absolute;
+  inset: 33%;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+.shelf3d-item:hover .vinyl,
+.shelf3d-item:focus-visible .vinyl,
+.shelf3d-item.opening .vinyl {
+  transform: translateZ(calc(var(--d) / 2 - 1.5px)) translateX(42%);
+}
+.shelf3d-item:hover .vinyl-label,
+.shelf3d-item:focus-visible .vinyl-label,
+.shelf3d-item.opening .vinyl-label {
+  animation: vinyl-turn 1.8s linear infinite;
+}
+.shelf3d-item.opening .vinyl-label {
+  animation-duration: 0.9s;
+}
+@keyframes vinyl-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Selecting: the check over its front, as on a cover. */
+.shelf3d-item .card-check {
+  z-index: 2;
+}
+
+/* With motion reduced or off, the things stand still, facing you. */
+:root[data-motion="reduced"] .obj3d,
+:root[data-motion="off"] .obj3d,
+:root[data-perf="light"] .obj3d,
+:root[data-motion="reduced"] .obj3d .face-front,
+:root[data-motion="off"] .obj3d .face-front,
+:root[data-motion="reduced"] .vinyl,
+:root[data-motion="off"] .vinyl {
+  transition: none;
+}
+:root[data-motion="reduced"] .vinyl-label,
+:root[data-motion="off"] .vinyl-label {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .obj3d,
+  :root:not([data-motion="full"]) .vinyl {
+    transition: none;
+  }
+  :root:not([data-motion="full"]) .vinyl-label {
+    animation: none !important;
+  }
+}

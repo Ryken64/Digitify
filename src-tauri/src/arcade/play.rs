@@ -85,6 +85,7 @@ pub async fn arcade_launch(
     choices: Option<HashMap<String, String>>,
     max: Option<u32>,
 ) -> AppResult<()> {
+    crate::tools::outside_allowed()?;
     let mode = WhilePlaying::parse(mode.as_deref());
     let playing = playing_now(&app);
     if playing.contains(&id) || arcade.starting.lock().map(|s| s.contains(&id)).unwrap_or(false) {
@@ -180,15 +181,17 @@ pub async fn arcade_launch(
     let started = Instant::now();
     std::thread::spawn(move || {
         let _ = child.wait();
-        finish_session(&app, &library, id, started.elapsed().as_secs() as i64, mode == WhilePlaying::Hide);
+        finish_session(&app, &library, id, started.elapsed().as_secs() as i64, mode == WhilePlaying::Hide, true);
     });
     Ok(())
 }
 
 /// The end of a game session: play time (a start that ends at once isn't a session), the game no
 /// longer playing, the UI told (`running`: the game still played started last, or none), and, once
-/// no game is left, Digitify back where it was when it hid (Big Picture stays full screen).
-fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, restore: bool) {
+/// no game is left, Digitify back where it was when it hid (Big Picture stays full screen). Full screen, as
+/// Big Picture is, it takes the front again even if it stayed, after a game it started (`ours`): the controller is Digitify's
+/// only there (D-395).
+fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, restore: bool, ours: bool) {
     if seconds >= 5 {
         let _ = library.db.with(|conn| {
             conn.execute(
@@ -214,8 +217,10 @@ fn finish_session(app: &AppHandle, library: &Library, id: i64, seconds: i64, res
     }
     let playing = playing_now(app);
     let _ = app.emit("arcade-session", serde_json::json!({ "running": playing.last(), "playing": playing, "ended": id, "seconds": seconds }));
-    if restore && playing.is_empty() {
-        if let Some(window) = app.get_webview_window("main") {
+    if playing.is_empty() {
+        let window = app.get_webview_window("main");
+        let there = |w: &tauri::WebviewWindow| w.is_fullscreen().unwrap_or(false) && !w.is_minimized().unwrap_or(true);
+        if let Some(window) = window.filter(|w| restore || (ours && there(w))) {
             let _ = window.show();
             let _ = window.unminimize();
             let _ = window.set_focus();
@@ -325,7 +330,7 @@ fn launch_store_game(app: AppHandle, library: std::sync::Arc<Library>, id: i64, 
             std::thread::sleep(std::time::Duration::from_secs(3));
             absent = if game_running(&mut system, &dir) { 0 } else { absent + 1 };
         }
-        finish_session(&app, &library, id, started.elapsed().as_secs() as i64, mode == WhilePlaying::Hide);
+        finish_session(&app, &library, id, started.elapsed().as_secs() as i64, mode == WhilePlaying::Hide, true);
     });
     Ok(())
 }
@@ -436,7 +441,7 @@ pub fn watch_outside(app: AppHandle) {
                         std::thread::sleep(std::time::Duration::from_secs(4));
                         absent = if running_among(&mut system, &[(id, dir.clone())]).is_some() { 0 } else { absent + 1 };
                     }
-                    finish_session(&app, &library, id, started.elapsed().as_secs() as i64, false);
+                    finish_session(&app, &library, id, started.elapsed().as_secs() as i64, false, false);
                 });
             }
         })
@@ -632,6 +637,7 @@ mod launch_tests {
 /// Opens what a launch text names, with no game to follow (D-238): a link or app in its launcher,
 /// a program from its folder, or a Minecraft launcher.
 pub(crate) fn open_launch(launch: &str) -> Result<(), String> {
+    crate::tools::outside_allowed().map_err(|e| e.to_string())?;
     if let Some(start) = launch.strip_prefix("minecraft:") {
         let start = minecraft::Start::parse(start).ok_or("its record isn't readable")?;
         start.command()?.spawn().map_err(|e| e.to_string())?;

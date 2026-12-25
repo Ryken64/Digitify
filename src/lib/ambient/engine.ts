@@ -9,10 +9,13 @@
 
 import { onLinux } from "../api";
 import { MorningLounge, Synth, type VoiceOptions } from "./lounge";
+import { consoleSound, type Bus, type ConsoleSound, type SoundOptions } from "./console";
+import { CubeTheme } from "./cube";
 import { BigPictureTheme, RewindTheme, SettingsTheme, type Piece } from "./themes";
 
 export type ChannelId = "main" | "settings" | "bigpicture" | "rewind";
-export type PieceName = "lounge" | "settings" | "bigpicture" | "rewind";
+export type PieceName = "lounge" | "settings" | "cube" | "bigpicture" | "rewind";
+const PIECES: PieceName[] = ["lounge", "settings", "cube", "bigpicture", "rewind"];
 
 /** What a menu plays: one of Digitify's themes, or the user's music of that channel. */
 export interface ChannelSpec {
@@ -79,6 +82,9 @@ interface Graph {
   ctx: AudioContext;
   synth: Synth;
   ui: GainNode;
+  /** Big Picture's effects (D-391), and how much of them the room gets. */
+  bus: Bus;
+  room: GainNode;
   pieces: Record<PieceName, Voice>;
 }
 
@@ -154,6 +160,23 @@ class AmbientEngine {
     const ui = ctx.createGain();
     ui.gain.value = UI_LEVEL * this.uiVolume;
     ui.connect(ctx.destination);
+    // Big Picture's effects go to the interface's volume too; the far ones also echo, and reach the room.
+    const far = ctx.createGain();
+    const echo = ctx.createDelay(1);
+    echo.delayTime.value = 0.22;
+    const dull = ctx.createBiquadFilter();
+    dull.type = "lowpass";
+    dull.frequency.value = 3200;
+    const again = ctx.createGain();
+    again.gain.value = 0.34;
+    const back = ctx.createGain();
+    back.gain.value = 0.34;
+    const room = ctx.createGain();
+    room.gain.value = ui.gain.value;
+    far.connect(ui);
+    far.connect(echo).connect(dull).connect(again).connect(echo);
+    dull.connect(back).connect(ui);
+    far.connect(room).connect(reverb);
     ctx.onstatechange = () => {
       if (ctx.state === "running") this.set({ unlocked: true });
     };
@@ -161,9 +184,12 @@ class AmbientEngine {
       ctx,
       synth,
       ui,
+      bus: { near: ui, far },
+      room,
       pieces: {
         lounge: voice((out) => new MorningLounge(synth, out)),
         settings: voice((out) => new SettingsTheme(synth, out)),
+        cube: voice((out) => new CubeTheme(synth, out)),
         bigpicture: voice((out) => new BigPictureTheme(synth, out)),
         rewind: voice((out) => new RewindTheme(synth, out)),
       },
@@ -213,7 +239,7 @@ class AmbientEngine {
   /** The interface sounds' volume, 0–100, from Settings › Sound (D-289); 100 is how loud they always were. */
   setUiVolume(volume: number) {
     this.uiVolume = Math.max(0, Math.min(1, volume / 100));
-    if (this.graph) this.graph.ui.gain.value = UI_LEVEL * this.uiVolume;
+    if (this.graph) this.graph.ui.gain.value = this.graph.room.gain.value = UI_LEVEL * this.uiVolume;
   }
 
   uiSound(kind: "hover" | "press") {
@@ -227,62 +253,23 @@ class AmbientEngine {
     this.scheduleIdle();
   }
 
-  /**
-   * Big Picture's startup sound (D-070), original and made here: a rising whoosh of filtered noise
-   * that opens into a soft major-ninth chord with a little sparkle on top, about three seconds; in
-   * F, the menu themes' key, since D-175.
-   */
-  introSound() {
-    const { ctx, synth, ui } = this.audioGraph();
+  /** One of Big Picture's own effects (D-391). What it returns silences it, as when the startup is skipped. */
+  effect(kind: ConsoleSound, options: SoundOptions = {}): () => void {
+    const { ctx, synth, bus } = this.audioGraph();
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
-    const t = ctx.currentTime + 0.03;
-    // The whoosh: noise through a band-pass that sweeps up, swelling then falling away.
-    const length = Math.floor(ctx.sampleRate * 1.6);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-    const band = ctx.createBiquadFilter();
-    band.type = "bandpass";
-    band.Q.value = 1.4;
-    band.frequency.setValueAtTime(260, t);
-    band.frequency.exponentialRampToValueAtTime(3600, t + 1.05);
-    const swell = ctx.createGain();
-    swell.gain.setValueAtTime(0.0001, t);
-    swell.gain.exponentialRampToValueAtTime(0.22, t + 0.85);
-    swell.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
-    noise.connect(band).connect(swell).connect(ui);
-    noise.start(t);
-    noise.stop(t + 1.6);
-    noise.onended = () => [noise, band, swell].forEach((n) => n.disconnect());
-    // A small echo so the chord rings in the room.
-    const echo = ctx.createDelay(1);
-    echo.delayTime.value = 0.23;
-    const feedback = ctx.createGain();
-    feedback.gain.value = 0.32;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.35;
-    echo.connect(feedback).connect(echo);
-    echo.connect(wet).connect(ui);
-    const out = ctx.createGain();
-    out.connect(ui);
-    out.connect(echo);
-    window.setTimeout(() => [echo, feedback, wet, out].forEach((n) => n.disconnect()), 6000);
-    // The chord: F major add 9, warm low notes first, then the top.
-    const hit = t + 0.9;
-    const pad = { attack: 0.06, decay: 2.6, lowpass: 3200, partials: [[1, 1], [2, 0.25], [3, 0.08]] as [number, number][] };
-    [
-      [41, 0.07],
-      [53, 0.09],
-      [60, 0.08],
-      [65, 0.07],
-      [69, 0.06],
-      [79, 0.045],
-    ].forEach(([midi, gain], index) => synth.voice(hit + index * 0.018, midi, { ...pad, gain }, out));
-    // The sparkle: a quick rising arpeggio high up.
-    [84, 89, 93, 96].forEach((midi, index) => synth.voice(hit + 0.12 + index * 0.075, midi, { gain: 0.03, attack: 0.005, decay: 0.5 }, out));
+    if (kind !== "boot") {
+      consoleSound(kind, options, synth, ctx.currentTime + 0.01, bus);
+      this.scheduleIdle();
+      return () => {};
+    }
+    const near = ctx.createGain();
+    const far = ctx.createGain();
+    near.connect(bus.near);
+    far.connect(bus.far);
+    consoleSound(kind, options, synth, ctx.currentTime + 0.01, { near, far });
+    window.setTimeout(() => [near, far].forEach((node) => node.disconnect()), 8000);
     this.scheduleIdle();
+    return () => [near, far].forEach((node) => ramp(ctx, node.gain, 0, 0.25));
   }
 
   private customOn(id: ChannelId): boolean {
@@ -294,7 +281,7 @@ class AmbientEngine {
   private apply() {
     const { play, active } = this.settings;
     let playing = false;
-    for (const name of ["lounge", "settings", "bigpicture", "rewind"] as PieceName[]) {
+    for (const name of PIECES) {
       const on = play && active.mode === "piece" && active.piece === name;
       this.setPiece(name, on);
       playing ||= on;

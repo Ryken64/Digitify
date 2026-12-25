@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::error::{AppError, AppResult};
-use crate::library::{category_id, reindex, sort_key, with_library, TileCover};
+use crate::library::{category_id, photo_aspect, reindex, sort_key, with_library, TileCover};
 use crate::AppState;
 use crate::db::now;
 
@@ -29,9 +29,10 @@ fn cover(row: &Row<'_>) -> rusqlite::Result<TileCover> {
         key: row.get(0)?,
         color: row.get(1)?,
         handler: row.get(2)?,
-        category: None,
-        cover_shape: None,
-        aspect: None,
+        // Its shape in its category, for where it's shown whole (D-398).
+        category: Some(row.get(4)?),
+        cover_shape: row.get(5)?,
+        aspect: row.get(6)?,
         gif: None,
         view: crate::library::CoverView::from_json(row.get(3)?),
     })
@@ -183,8 +184,10 @@ pub fn collections(conn: &Connection, category: &str, parent: Option<i64>) -> Ap
         .collect::<Result<_, _>>()?;
     let mut count = conn.prepare(&format!("{SUBTREE} SELECT count(DISTINCT item_id) FROM item_collections WHERE collection_id IN subtree"))?;
     let mut covers = conn.prepare(&format!(
-        "{SUBTREE} SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, json_extract(i.metadata, '$.coverView') FROM items i JOIN categories c ON c.id = i.category_id \
-         WHERE i.id IN (SELECT item_id FROM item_collections WHERE collection_id IN subtree) AND i.cover_key IS NOT NULL ORDER BY i.sort_title LIMIT 4"
+        "{SUBTREE} SELECT i.cover_key, i.cover_color, CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, json_extract(i.metadata, '$.coverView'), c.key, {}, {} FROM items i JOIN categories c ON c.id = i.category_id \
+         WHERE i.id IN (SELECT item_id FROM item_collections WHERE collection_id IN subtree) AND i.cover_key IS NOT NULL ORDER BY i.sort_title LIMIT 4",
+        crate::library::own_shape!(),
+        photo_aspect!()
     ))?;
     // Always its items' covers (D-194): a photo once picked as an album's cover (D-033) no longer is.
     for child in &mut children {

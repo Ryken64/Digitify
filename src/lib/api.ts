@@ -67,7 +67,7 @@ export interface ItemCard {
   missing: boolean;
   progress: number | null;
   /** The item's own cover shape, when it has one (otherwise the default for its kind). */
-  coverShape: CoverShape | null;
+  coverShape: SaidShape | null;
   /** Imported from a link and not downloaded: it plays online only (D-028). */
   online: boolean;
   /** The service it came from (YouTube, YouTube Music, Spotify, SoundCloud), for its tag. */
@@ -315,6 +315,15 @@ export interface OnlineKeysStatus {
 /** Music as square covers or round CDs; videos as vertical posters or horizontal frames (Movies & Series: vertical only). */
 export type CoverShape = "square" | "disc" | "poster" | "landscape";
 
+/** The shape an item says it has: the one it was given, or `tall`, a vertical video that was given none (D-403). */
+export type SaidShape = CoverShape | "tall";
+
+/** What an item's own details say of its cover's shape, as the core says it of its card. */
+export function saidShape(metadata: unknown): SaidShape | null {
+  const { coverShape, width, height } = (metadata ?? {}) as { coverShape?: CoverShape; width?: number; height?: number };
+  return coverShape ?? (width && height && height > width ? "tall" : null);
+}
+
 /** Seconds spent reading, watching and listening. */
 export interface ActivityTime {
   read: number;
@@ -551,12 +560,14 @@ export interface TileCover {
   handler: Handler;
   /** Its category, own cover shape and a photo's proportions (D-127), for its shape on a tile. */
   category?: string | null;
-  coverShape?: CoverShape | null;
+  coverShape?: SaidShape | null;
   aspect?: number | null;
   /** A GIF's item, so it moves on the tile (D-183). */
   gif?: number | null;
   /** A game's box shape (width ÷ height), kept on Arcade's tile (D-183). */
   box?: number | null;
+  /** A game's cover of another shape than its box shows whole in Big Picture, as in Arcade (D-398). */
+  whole?: boolean;
   /** How the item's cover is framed (D-184), shown the same on Home's shortcuts (D-185). */
   view?: CoverView | null;
 }
@@ -637,7 +648,7 @@ export interface SeriesEntry {
   category?: string | null;
   handler?: Handler | null;
   /** Its own cover shape and framing (D-184, D-256). */
-  coverShape?: CoverShape | null;
+  coverShape?: SaidShape | null;
   coverView?: CoverView | null;
 }
 
@@ -740,7 +751,7 @@ export interface Track {
   /** Saved online, not downloaded: a song is never a favorite or in a playlist (D-185, D-247). */
   online?: boolean;
   /** Its own cover shape, disc or square (D-256). */
-  coverShape?: CoverShape | null;
+  coverShape?: SaidShape | null;
 }
 
 /** A song's lyrics (D-267): timed lines when they have times, and the words as text. */
@@ -1219,6 +1230,8 @@ interface Rect {
 
 export const api = {
   appStatus: () => invoke<AppStatus>("app_status"),
+  /** Whether Digitify is the program in front (D-395). */
+  inFront: () => invoke<boolean>("in_front"),
   libraryChoose: (path: string) => invoke<AppStatus>("library_choose", { path }),
   preferencesSet: (preferences: unknown) => invoke<void>("preferences_set", { preferences }),
   /** Starting Digitify when the user signs in (D-047). */
@@ -1502,6 +1515,8 @@ export const api = {
   playerSetRect: (rect: Rect) => invoke<void>("player_set_rect", { ...rect }),
   /** A still of the video window's picture, as JPEG bytes (D-185). */
   playerSnapshot: () => invoke<ArrayBuffer>("player_snapshot"),
+  /** What a song does moment by moment (D-382), for the music's visuals; empty when it has none. */
+  musicAnalysis: (id: number) => invoke<ArrayBuffer>("music_analysis", { id }),
   playerClose: () => invoke<void>("player_close"),
   playerAddSubtitle: (path: string) => invoke<void>("player_add_subtitle", { path }),
   itemSetBackdrop: (id: number, path: string | null) => invoke<void>("item_set_backdrop", { id, path }),

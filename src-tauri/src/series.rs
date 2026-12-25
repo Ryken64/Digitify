@@ -98,13 +98,13 @@ pub async fn series_get(state: State<'_, AppState>, id: i64) -> AppResult<Option
             else {
                 return Ok(None);
             };
-            let select = "SELECT i.id, i.title, i.sort_title, i.cover_key, json_extract(i.metadata, '$.volume'), \
+            let select = concat!("SELECT i.id, i.title, i.sort_title, i.cover_key, json_extract(i.metadata, '$.volume'), \
                           json_extract(i.metadata, '$.number'), pr.fraction, pr.completed, \
                           (SELECT max(0.4, min(2.6, CAST(json_extract(i.metadata, '$.width') AS REAL) / json_extract(i.metadata, '$.height'))) \
                            WHERE json_extract(i.metadata, '$.height') > 0 AND json_extract(i.metadata, '$.width') > 0), \
                           (SELECT lower(v.format) FROM versions v WHERE v.item_id = i.id AND v.format IS NOT NULL LIMIT 1), \
-                          c.key, c.handler, json_extract(i.metadata, '$.coverShape'), json_extract(i.metadata, '$.coverView') \
-                          FROM items i JOIN categories c ON c.id = i.category_id LEFT JOIN progress pr ON pr.item_id = i.id AND pr.part_id = 0";
+                          c.key, c.handler, ", crate::library::own_shape!(), ", json_extract(i.metadata, '$.coverView') \
+                          FROM items i JOIN categories c ON c.id = i.category_id LEFT JOIN progress pr ON pr.item_id = i.id AND pr.part_id = 0");
             let (name, sql, key): (String, String, SqlValue) = match (series.filter(|s| !s.trim().is_empty()), collection) {
                 (Some(series), _) => (
                     series.clone(),

@@ -543,8 +543,11 @@ fn fetch_with_ytdlp(app: &AppHandle, library: &Library, entry: &Entry, category:
     let work = dir.join(work_name(job.id));
     let cancel = job.cancel;
     let mut attempt = 0;
+    // One of a post's videos (D-389), by its id: they share the post's address.
+    let plain = |id: &str| !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    let only = Some(entry.external_id.as_str()).filter(|id| super::providers::POST_SITES.contains(&entry.provider.as_str()) && plain(id));
     let outcome = loop {
-        let outcome = tool.download(source, entry.audio, quality, &work, cancel, progress);
+        let outcome = tool.download(source, only, entry.audio, quality, &work, cancel, progress);
         // A site's passing refusal (YouTube sometimes turns a first request away) gets one more try.
         match &outcome {
             Err(e) if attempt == 0 && !cancel.load(Ordering::Relaxed) && ytdlp::worth_retrying(&e.to_string()) => {

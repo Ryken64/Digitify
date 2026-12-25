@@ -1,0 +1,160 @@
+/* Big Picture where its stage can't be drawn (a computer without WebGL2, D-390): the same pages, flat. The
+   room, the glass, the covers and what's made of little cubes are the page's own then. */
+
+html.bp-flat .bp-stage-host {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 110%, color-mix(in srgb, var(--tint) 34%, transparent), transparent),
+    linear-gradient(to right, color-mix(in srgb, var(--tint) 20%, transparent) 1px, transparent 1px) 0 0 / calc(54 * var(--u)) 100%,
+    linear-gradient(to bottom, color-mix(in srgb, var(--tint) 20%, transparent) 1px, transparent 1px) 0 0 / 100% calc(54 * var(--u)),
+    #000;
+}
+
+html.bp-flat .bp-pane {
+  --of: var(--glass, var(--tint));
+  border-radius: calc(var(--round, 20) * var(--u));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--of) calc((0.24 + var(--full, 0.3) * 0.6) * 100%), #0b0d18),
+    color-mix(in srgb, var(--of) calc((0.1 + var(--full, 0.3) * 0.5) * 100%), #06070e)
+  );
+  box-shadow: inset 0 0 0 calc(1.6 * var(--u)) color-mix(in srgb, var(--of) 60%, #fff);
+}
+html.bp-flat .bp-pane[data-radius="round"] {
+  border-radius: 99px;
+}
+html.bp-flat .bp-pane.on {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--of) 85%, #fff), var(--of) 45%, color-mix(in srgb, var(--of) 65%, #000));
+}
+html.bp-flat :is(.bp-tab:not([aria-selected="true"]), .bp-me, .bp-section-name) > .bp-pane {
+  background: none;
+  box-shadow: none;
+}
+/* No cube in the corner to go back to: an arrow. */
+html.bp-flat .bp-section-name {
+  gap: calc(12 * var(--u));
+  margin-left: 0 !important;
+  padding: 0 calc(26 * var(--u)) 0 calc(12 * var(--u)) !important;
+}
+html.bp-flat .bp-section-name > :not(.bp-pane) {
+  position: relative;
+}
+html.bp-flat .bp-section-back {
+  display: block;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+}
+
+/* What's chosen, in its frame of light. */
+html.bp-flat .bp-selected > .bp-pane,
+html.bp-flat .bp-selected .bp-flat-cover:not(.big) {
+  box-shadow:
+    0 0 0 calc(4 * var(--u)) #fff,
+    0 0 calc(34 * var(--u)) calc(6 * var(--u)) color-mix(in srgb, var(--bright) 70%, transparent);
+}
+html.bp-flat .bp-selected .bp-flat-cover {
+  z-index: 1;
+  transform: scale(1.05);
+}
+
+html.bp-flat .bp-thing {
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+html.bp-flat .bp-flat-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: min(100cqw, calc(100cqh * var(--ratio, 1000)));
+  max-height: 100cqh;
+  aspect-ratio: var(--ratio);
+  border-radius: calc(8 * var(--u));
+  background: color-mix(in srgb, var(--tint) 40%, #0b0d18);
+  transition: transform 240ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+html.bp-flat .bp-flat-cover:not([style*="--ratio"]) {
+  height: 100cqh;
+}
+html.bp-flat .bp-flat-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+html.bp-flat .bp-flat-cover.several {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  padding: calc(16 * var(--u));
+}
+html.bp-flat .bp-flat-cover.several > * {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 32%;
+  height: auto;
+  max-height: 100%;
+  border-radius: calc(5 * var(--u));
+  object-fit: contain;
+}
+html.bp-flat .bp-flat-title {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 8%;
+  background: color-mix(in srgb, var(--tint) 45%, #0b0d18);
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+html.bp-flat .bp-blocks {
+  display: block;
+}
+html.bp-flat .bp-flat-blocks {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+html.bp-flat .bp-figure {
+  color: #fff;
+  font-weight: 850;
+  line-height: 0.9;
+}
+
+/* The cube: the side one is at, with what's around it. */
+html.bp-flat .bp-cube-in {
+  padding: calc(34 * var(--u));
+  border-radius: calc(34 * var(--u));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 45%, rgba(20, 24, 44, 0.9)), color-mix(in srgb, var(--tint) 18%, rgba(8, 10, 20, 0.9)));
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) color-mix(in srgb, var(--tint) 45%, #fff),
+    0 0 calc(60 * var(--u)) color-mix(in srgb, var(--tint) 45%, transparent);
+}
+html.bp-flat .bp-cube-side {
+  display: grid !important;
+  place-items: center;
+  color: #e4e7f6;
+  font-size: calc(27 * var(--u));
+  font-weight: 700;
+}
+html.bp-flat .bp-cube-side:is(.left, .right) {
+  writing-mode: vertical-rl;
+}
+html.bp-flat .bp-cube-side.left {
+  transform: rotate(180deg);
+}
+html.bp-flat .bp-cube-name {
+  position: absolute;
+  right: 0;
+  bottom: calc(146 * var(--u));
+  left: 0;
+  font-size: calc(64 * var(--u));
+  font-weight: 850;
+  text-align: center;
+}

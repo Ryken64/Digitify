@@ -7,7 +7,7 @@ import { copyable, copyFiles } from "../../lib/copyFiles";
 import { photoContext, viewList } from "../../lib/routes";
 import { isTyping } from "../../lib/shortcuts";
 import { BackButton } from "../../components/BackButton";
-import { api, artworkUrl, errorText, photoAspect, type CoverShape, type ItemDetail, type OnlineJob, type VersionInfo } from "../../lib/api";
+import { api, artworkUrl, errorText, photoAspect, saidShape, type ItemDetail, type OnlineJob, type VersionInfo } from "../../lib/api";
 import { bytes, date, duration, formatLabel, longDuration, ROLE_LABELS } from "../../lib/format";
 import { libraryChanged, useItem } from "../../lib/queries";
 import { ReviewPanel } from "../../components/Review";
@@ -255,8 +255,7 @@ export function ItemPage() {
   const backdrop = (item.metadata as Record<string, unknown>).backdropKey as string | undefined;
   // Music as square covers or CDs, Videos and Movies & Series horizontal or vertical (D-174); set in
   // Edit details (D-175).
-  const ownShape = (item.metadata as Record<string, unknown>).coverShape as CoverShape | undefined;
-  const shape = coverShapeOf({ handler: item.handler, category: item.category, coverShape: ownShape }, preferences.coverShapes);
+  const shape = coverShapeOf({ handler: item.handler, category: item.category, coverShape: saidShape(item.metadata) }, preferences.coverShapes);
 
   // A picture keeps its own proportions, about as tall as a vertical cover (D-178); the rest their shape.
   const ownAspect = item.handler === "image" ? photoAspect(item.metadata as Record<string, unknown>) : null;

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Clapperboard, Disc3, FileMusic, FilePlus, Folder, FolderPlus, Gamepad2, Globe, ListMusic, MousePointerClick, Music, RotateCcw, Video, Volume2, VolumeX, X } from "lucide-react";
-import { CROSSFADE_SECONDS, FLOATING_SIZES, DEFAULT_MUTES, DEFAULT_VOLUME, DEFAULT_VOLUMES, usePreferences, type MenuMusic, type Volumes } from "../../lib/preferences";
+import { CROSSFADE_SECONDS, FLOATING_SIZES, VISUALIZER_STYLES, type VisualizerStyle, DEFAULT_MUTES, DEFAULT_VOLUME, DEFAULT_VOLUMES, usePreferences, type MenuMusic, type Volumes } from "../../lib/preferences";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { api, type ItemCard, type MusicSource } from "../../lib/api";
 import { plural } from "../../lib/format";
@@ -10,6 +10,7 @@ import { useAmbient, type MenuId, type PlaylistInfo } from "../../lib/ambient/Am
 import { useCategories } from "../../lib/queries";
 import { Cover, Dialog, Switch } from "../../components/common";
 import { Setting } from "./Setting";
+import { VISUALIZER_NAMES } from "../music/Visualizer";
 
 /** Formats WebView2 plays without extra codecs (matches the core's list). */
 const MUSIC_EXTENSIONS = ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm"];
@@ -172,16 +173,18 @@ function MusicSources({ sources, onChange, playlist, label }: { sources: MusicSo
   );
 }
 
-const MENU_THEMES: Record<MenuId, { name: string; place: string; about: string; label?: string }> = {
+const MENU_THEMES: Record<MenuId, { name: string; place: string; about: string; label?: string; classic?: { name: string; about: string } }> = {
   settings: {
     name: "Digitify Settings Music",
     place: "Settings",
     about: "light and bouncy, like a console's settings screen",
   },
   bigpicture: {
-    name: "Digitify Big Picture Music",
+    name: "Digitify Cube Music",
     place: "Big Picture",
-    about: "spacious and warm, for the TV",
+    about: "slow, wide chords and drops of glass, like a console's menu in 2002",
+    // The theme it had before the cube (D-391).
+    classic: { name: "Digitify Big Picture Music", about: "spacious and warm, for the TV" },
   },
   rewind: {
     name: "Digitify Rewind Music",
@@ -196,6 +199,7 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
   const { music, updateMenuMusic, playlists } = useAmbient();
   const own: MenuMusic = menu === "settings" ? music.settingsMusic : menu === "bigpicture" ? music.bigPictureMusic : music.rewindMusic;
   const theme = MENU_THEMES[menu];
+  const played = (own.source === "classic" && theme.classic) || theme;
   const Start = theme.place.charAt(0).toUpperCase() + theme.place.slice(1);
   const Place = theme.label ?? Start;
   const text =
@@ -205,14 +209,19 @@ function MenuMusicSettings({ menu }: { menu: MenuId }) {
       ? `Your own songs, played only in ${theme.place}: files, folders, or tracks from your Digitify library.`
       : own.source === "main"
         ? `${Start} keeps playing the main menu's music${music.source === "off" ? ", which is off" : ""}.`
-        : `“${theme.name}”, an original theme written for Digitify: ${theme.about}. Switching to and from ${theme.place} crossfades the music.`;
+        : `“${played.name}”, an original theme written for Digitify: ${played.about}. Switching to and from ${theme.place} crossfades the music.`;
   return (
     <>
       <Setting title={`${Place} music`} text={text}>
         <div className="segmented" role="group" aria-label={`${Place} music`}>
           <button type="button" aria-pressed={own.source === "original"} onClick={() => updateMenuMusic(menu, { source: "original" })}>
-            Digitify original
+            {theme.classic ? "Cube" : "Digitify original"}
           </button>
+          {theme.classic && (
+            <button type="button" aria-pressed={own.source === "classic"} onClick={() => updateMenuMusic(menu, { source: "classic" })}>
+              Classic
+            </button>
+          )}
           <button type="button" aria-pressed={own.source === "main"} onClick={() => updateMenuMusic(menu, { source: "main" })}>
             Main menu's
           </button>
@@ -470,6 +479,19 @@ export function SoundSettings() {
       <h2>Now playing</h2>
       <Setting title="Song's cover behind it" text="Now playing, in the app and in Big Picture, shows the song's cover blurred behind it, in its colors. Off, it has the page's own background.">
         <Switch checked={preferences.nowPlayingCover} label="Song's cover behind Now playing" onChange={(nowPlayingCover) => update({ nowPlayingCover })} />
+      </Setting>
+      {/* The music's visuals (D-383, D-384), from each song heard once on this computer (D-382). */}
+      <Setting title="Visualizer" text="Around the cover, in the song's colors, moving with the music. Digitify listens to each song once, on this computer, the first time it plays; songs only online have none.">
+        <select className="select" style={{ width: 160 }} aria-label="Visualizer" value={preferences.visualizer} onChange={(event) => update({ visualizer: event.target.value as VisualizerStyle })}>
+          {VISUALIZER_STYLES.map((style) => (
+            <option key={style} value={style}>
+              {VISUALIZER_NAMES[style]}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting title="Covers beat with the music" text="The song's cover pulses on its beats: in Now playing, the title bar's player, the floating player and Big Picture.">
+        <Switch checked={preferences.coverBeat} label="Covers beat with the music" onChange={(coverBeat) => update({ coverBeat })} />
       </Setting>
       {/* Queue or Lyrics beside the player (D-321): where you left it, or always one. */}
       <Setting title="Opens on" text="Beside the player: the Queue or the Lyrics, as you last left them, or always the same one.">

@@ -1,7 +1,7 @@
 import { Marquee } from "../../components/Marquee";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { BackButton } from "../../components/BackButton";
 import { Dialog as RadixDialog } from "radix-ui";
 import { Award, CalendarDays, ChevronLeft, ChevronRight, X, CalendarHeart } from "lucide-react";
@@ -108,7 +108,7 @@ export function ActivityCalendar({ year, onYear, extra, onDay }: { year: number;
 }
 
 /** One line per achievement family: the highest level reached, and how far to the next one. */
-function families(list: Achievement[]) {
+export function families(list: Achievement[]) {
   const groups = new Map<string, Achievement[]>();
   for (const a of list) {
     const family = a.key.replace(/-\d+$/, "");
@@ -140,8 +140,7 @@ export function useAchievements() {
 }
 
 /** Statistics' achievements (D-093): how many are reached, the latest, and the way to their screen. */
-export function AchievementsSummary({ bigPicture = false }: { bigPicture?: boolean }) {
-  const navigate = useNavigate();
+export function AchievementsSummary() {
   const list = useQuery({ queryKey: ["achievements"], queryFn: checkAchievements, staleTime: 60_000 });
   if (!list.data) return null;
   const reached = list.data.filter((a) => a.unlockedAt).sort((a, b) => (b.unlockedAt ?? "").localeCompare(a.unlockedAt ?? ""));
@@ -157,15 +156,9 @@ export function AchievementsSummary({ bigPicture = false }: { bigPicture?: boole
           {reached.length} of {list.data.length} reached{latest ? ` · latest: ${latest.title}` : ""}
         </span>
       </div>
-      {bigPicture ? (
-        <button type="button" className="bp-button" data-bp-focus onClick={() => void navigate({ to: "/bp", search: { screen: "achievements" } })}>
-          See all
-        </button>
-      ) : (
-        <Link to="/achievements" className="btn btn-sm">
-          See all
-        </Link>
-      )}
+      <Link to="/achievements" className="btn btn-sm">
+        See all
+      </Link>
     </section>
   );
 }
@@ -184,8 +177,8 @@ export function AchievementsPage() {
   );
 }
 
-/** Every achievement (D-093), on its page or on Big Picture's screen (D-120). */
-export function AchievementsList() {
+/** Every achievement (D-093). */
+function AchievementsList() {
   const list = useQuery({ queryKey: ["achievements"], queryFn: checkAchievements, staleTime: 30_000 });
   const all = list.data ? families(list.data) : [];
   const count = list.data?.filter((a) => a.unlockedAt).length ?? 0;
@@ -310,8 +303,8 @@ export function YearReview({ year, open, onOpenChange }: { year: number; open: b
   );
 }
 
-/** A year in Digitify: the review's contents, in its dialog or on Big Picture's screen (D-120). */
-export function YearReviewBody({ year }: { year: number }) {
+/** A year in Digitify: the review's contents, in its dialog. */
+function YearReviewBody({ year }: { year: number }) {
   const review = useQuery({ queryKey: ["year-review", year], queryFn: () => api.yearReview(year) });
   const r = review.data;
   const hours = r ? r.read + r.watch + r.listen + r.play : 0;

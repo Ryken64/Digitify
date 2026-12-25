@@ -108,11 +108,10 @@ async function pictureColor(src: string): Promise<string | null> {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
 
-/** The colour the page takes (D-354): the app's accent, the banner's, or one of the user's. */
-export function useProfileTheme(profile: Profile | undefined): CSSProperties | undefined {
+/** The page's own colour (D-354), if it has one: the banner's, or one of the user's; nothing for the app's accent. */
+export function useProfileColor(profile: Profile | undefined): string | null {
   const theme = profile?.theme ?? "app";
   const [fromBanner, setFromBanner] = useState<string | null>(null);
-  const { preferences } = usePreferences();
   useEffect(() => {
     if (theme !== "banner" || !profile?.banner) return setFromBanner(null);
     let live = true;
@@ -121,12 +120,18 @@ export function useProfileTheme(profile: Profile | undefined): CSSProperties | u
       live = false;
     };
   }, [theme, profile?.banner]);
+  return theme === "banner" ? fromBanner : theme.startsWith("#") ? theme : null;
+}
+
+/** That colour as the page's accent. */
+export function useProfileTheme(profile: Profile | undefined): CSSProperties | undefined {
+  const color = useProfileColor(profile);
+  const { preferences } = usePreferences();
   return useMemo(() => {
-    const color = theme === "banner" ? fromBanner : theme.startsWith("#") ? theme : null;
     // Read again when the app's look changes (its preferences), so light and dark both read well.
     void preferences.theme;
     return color ? (accentVariables(color, themeMode()) as unknown as CSSProperties) : undefined;
-  }, [theme, fromBanner, preferences.theme]);
+  }, [color, preferences.theme]);
 }
 
 // ---------------------------------------------------------------------------------------------

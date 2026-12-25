@@ -100,8 +100,7 @@
 :root[data-theme="dark"] .shelves-glass .shelf-plank::after {
   background: linear-gradient(180deg, #8a96a3, #4d5661);
 }
-.shelves-glass .shelf-cover,
-.shelves-glass .spine {
+.shelves-glass .shelf-cover {
   -webkit-box-reflect: below 3px linear-gradient(transparent 88%, rgba(255, 255, 255, 0.28));
 }
 

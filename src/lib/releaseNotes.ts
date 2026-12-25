@@ -12,6 +12,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.17.0",
+    date: "2026-12-25",
+    added: [
+      { icon: "gamepad", title: "Big Picture, all new", text: "A console's own system, in 3D: a glass cube you turn with the stick, with a part of Digitify on each side. Games and films stand in their cases, with a back of their own, books open and discs slide out. The players and readers have its look too, and Discs is there now." },
+      { icon: "music", title: "Big Picture's own music and sounds", text: "A new theme and new sound effects, made for it. The theme it had is in Settings › Sound, as Classic." },
+      { icon: "download", title: "Videos from TikTok, X and Instagram", text: "Videos' From a link… takes TikToks, posts and reels too, to keep offline. A post with several videos lists them, to pick from." },
+      { icon: "image", title: "Upright videos, upright covers", text: "A video's cover is vertical or horizontal as the video is. Settings › Library › Video covers makes them all one or the other, and any video can have its own in Edit details." },
+      { icon: "library", title: "Shelf 3D", text: "Books, record sleeves, film cases and frames with depth, lined up on the shelf. Pointed at, they come forward; a record slides out turning, and a book opens its cover when you open it. It takes the place of Spines." },
+      { icon: "music", title: "A visualizer in Now playing", text: "Ring, Waves, Particles or Aurora around the cover, in its colours. Off until you choose one, from Music effects beside the sleep timer." },
+      { icon: "music", title: "Covers that beat with the music", text: "The playing song's cover can swell on each beat, in Now playing, the title bar, the floating player and Big Picture. Turn it on in Music effects too." },
+      { icon: "library", title: "Refresh for the whole library", text: "Library's Refresh looks at all your categories at once, whichever one is open." },
+    ],
+    fixed: [
+      "The controls over a video, a book or a picture go away sooner when you leave the mouse or the controller still.",
+      "An online video fits the window whole, with nothing to scroll.",
+      "Edit details puts an item's artwork in one menu, Edit artwork, as a game's Cover is in Arcade.",
+      "The sleep timer's choices and a video's bookmarks are easy to read in their menus.",
+      "In the video player, Next episode moves out of the way of an open menu.",
+      "On Linux, the video player shows its controls in full screen, and on Wayland desktops the video stays in Digitify's window.",
+      "In Big Picture, the mouse's cursor stays when you click or hold a button.",
+      "With a game or another program in front, the controller no longer moves Digitify behind it.",
+      "A damaged video says it can't be played, instead of a black screen.",
+    ],
+  },
+  {
     version: "0.16.12",
     date: "2026-12-19",
     added: [

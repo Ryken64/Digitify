@@ -45,7 +45,7 @@ export function weekChange(w: WeekReview): string | null {
  * Your week (D-164): one line on Home with the last seven days' time, the activities that had the
  * most, and a button to see it all (and keep it as a picture).
  */
-export function WeekLine({ bigPicture = false }: { bigPicture?: boolean }) {
+export function WeekLine() {
   const week = useQuery({ queryKey: ["week-review"], queryFn: api.weekReview, staleTime: 60_000 });
   const [open, setOpen] = useState(false);
   const w = week.data;
@@ -62,12 +62,12 @@ export function WeekLine({ bigPicture = false }: { bigPicture?: boolean }) {
       <span>
         <b>This week</b> {all > 0 ? `· ${timeLabel(all)}${parts.length ? ` · ${parts.join(" · ")}` : ""}` : "· nothing yet: time reading, watching, listening and playing counts here"}
       </span>
-      {!bigPicture && all > 0 && (
+      {all > 0 && (
         <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
           Your week
         </button>
       )}
-      {!bigPicture && <WeekDialog week={w} open={open} onOpenChange={setOpen} />}
+      <WeekDialog week={w} open={open} onOpenChange={setOpen} />
     </div>
   );
 }

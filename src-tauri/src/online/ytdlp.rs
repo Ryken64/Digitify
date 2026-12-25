@@ -57,7 +57,8 @@ impl Quality {
             args.push("--embed-thumbnail".into());
         } else {
             let container = if self.container == "mp4" { "mp4" } else { "mkv" };
-            args.extend(["-f".into(), "bv*+ba/b".into()]);
+            // The picture alone when it has no sound at all (some posts, D-389).
+            args.extend(["-f".into(), "bv*+ba/b/bv*".into()]);
             // Prefers the tallest picture up to the one chosen (or the smallest above it, if that's all
             // there is); MP4 also prefers streams that fit in it.
             let mut sort: Vec<String> = Vec::new();
@@ -284,8 +285,10 @@ impl YtDlp {
     }
 
     /// Downloads one video or song into `work` (a folder of its own), with progress from 0 to 1,
-    /// stopping when cancelled. Returns the file and the cover yt-dlp saved for it.
-    pub fn download(&self, url: &str, audio: bool, quality: &Quality, work: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(f64)) -> AppResult<(PathBuf, Option<PathBuf>)> {
+    /// stopping when cancelled. Returns the file and the cover yt-dlp saved for it. `only`: the id
+    /// of the one wanted, when the address holds several (a post's videos, D-389).
+    #[allow(clippy::too_many_arguments)]
+    pub fn download(&self, url: &str, only: Option<&str>, audio: bool, quality: &Quality, work: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(f64)) -> AppResult<(PathBuf, Option<PathBuf>)> {
         std::fs::create_dir_all(work)?;
         std::fs::create_dir_all(&self.cache).ok();
         let mut command = self.command();
@@ -302,6 +305,9 @@ impl YtDlp {
                 template
             })
             .args(quality.args(audio));
+        if let Some(id) = only {
+            command.arg("--match-filters").arg(format!("id='{id}'"));
+        }
         // Its share of the speed limit (D-218), as it starts.
         if let Some(rate) = crate::transfers::share() {
             command.arg("--limit-rate").arg(rate.to_string());
@@ -384,7 +390,14 @@ pub fn explain(stderr: &str) -> String {
     let line = stderr.lines().rev().find(|l| l.starts_with("ERROR:")).or_else(|| stderr.lines().rev().find(|l| !l.trim().is_empty())).unwrap_or("").trim();
     let lower = line.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| lower.contains(w));
-    if has(&["drm"]) {
+    if has(&["no video could be found", "there is no video in this post", "no video in this post"]) {
+        "There's no video in that post.".into()
+    } else if has(&["rate-limit reached or login required"]) {
+        // Instagram says one thing for both.
+        "Instagram asks to sign in for it, or to slow down. Digitify doesn't sign in: if anyone can see that post, try again in a while.".into()
+    } else if has(&["registered users who follow"]) {
+        "It's private.".into()
+    } else if has(&["drm"]) {
         "It's protected with DRM, so Digitify doesn't download it.".into()
     } else if has(&["confirm your age", "age-restricted", "age restricted", "inappropriate for some users"]) {
         "It's age-restricted: the site asks to sign in for it, and Digitify doesn't sign in.".into()
@@ -406,7 +419,7 @@ pub fn explain(stderr: &str) -> String {
         "It isn't available: removed, private or blocked in your region.".into()
     } else if has(&["http error 429", "too many requests", "rate-limit", "rate limit"]) {
         "The site asks to slow down. Try again in a while.".into()
-    } else if has(&["getaddrinfo", "name or service not known", "failed to resolve", "timed out", "connection refused", "network is unreachable", "no address associated", "connection reset"]) {
+    } else if has(&["getaddrinfo", "name or service not known", "failed to resolve", "timed out", "connection refused", "network is unreachable", "no address associated", "connection reset", "failed to connect", "could not connect", "couldn't connect", "could not resolve host", "connection closed abruptly"]) {
         "Couldn't reach the site. Check your internet connection and try again.".into()
     } else if has(&["http error 403", "requested format is not available", "signature", "nsig", "player response", "unable to extract", "js challenge", "javascript runtime"]) {
         "The site changed how it serves its media. Update yt-dlp in Settings › Online services, then retry.".into()
@@ -491,8 +504,8 @@ mod tests {
     fn options_for_each_choice() {
         let q = |video: &str, container: &str, audio: &str| Quality { video: video.into(), container: container.into(), audio: audio.into() };
         let joined = |args: Vec<String>| args.join(" ");
-        assert_eq!(joined(q("best", "mkv", "mp3").args(false)), "-f bv*+ba/b --merge-output-format mkv --remux-video mkv");
-        assert_eq!(joined(q("1080", "mp4", "mp3").args(false)), "-f bv*+ba/b -S res:1080,ext:mp4:m4a --merge-output-format mp4 --remux-video mp4");
+        assert_eq!(joined(q("best", "mkv", "mp3").args(false)), "-f bv*+ba/b/bv* --merge-output-format mkv --remux-video mkv");
+        assert_eq!(joined(q("1080", "mp4", "mp3").args(false)), "-f bv*+ba/b/bv* -S res:1080,ext:mp4:m4a --merge-output-format mp4 --remux-video mp4");
         assert_eq!(joined(q("720", "mkv", "mp3").args(true)), "-f ba/b -x --audio-format mp3 --audio-quality 0 --embed-thumbnail");
         assert_eq!(joined(q("best", "mkv", "m4a").args(true)), "-f ba[ext=m4a]/ba/b -x --audio-format m4a --audio-quality 0 --embed-thumbnail");
         assert_eq!(joined(q("best", "mkv", "original").args(true)), "-f ba/b -x --embed-thumbnail");
@@ -511,5 +524,10 @@ mod tests {
         assert!(explain("ERROR: No suitable extractor found for URL https://example.com/page.html").contains("can't find anything"));
         assert!(explain("ERROR: [vimeo] 1: The web client only works when logged-in. Use --cookies").contains("sign in"));
         assert!(explain("ERROR: unable to download video data: HTTP Error 403: Forbidden").contains("Update yt-dlp"));
+        // Posts (D-389).
+        assert!(explain("ERROR: [twitter] 1: No video could be found in this tweet").contains("no video"));
+        assert!(explain("ERROR: [Instagram] a: Requested content is not available, rate-limit reached or login required. Use --cookies").contains("try again in a while"));
+        assert!(explain("ERROR: [twitter] 1: NSFW tweet requires authentication. Use --cookies").contains("sign in"));
+        assert!(explain("ERROR: [Instagram] a: Unable to download webpage: Failed to perform, curl: (7) Failed to connect to www.instagram.com:443: Could not connect to server.").contains("Couldn't reach"));
     }
 }

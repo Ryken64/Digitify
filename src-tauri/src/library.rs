@@ -145,6 +145,7 @@ macro_rules! photo_aspect {
         "(SELECT max(0.4, min(2.6, CAST(json_extract(i.metadata, '$.width') AS REAL) / json_extract(i.metadata, '$.height')))            WHERE json_extract(i.metadata, '$.height') > 0 AND json_extract(i.metadata, '$.width') > 0)"
     };
 }
+pub(crate) use photo_aspect;
 
 /// An item's kind of reader (D-183): a comic or manga in Books reads as a comic, everything else as
 /// its category says. Books, comics and manga share one category, each item keeping its `kind`.
@@ -181,6 +182,16 @@ macro_rules! photo_shape {
                WHEN json_extract(i.metadata, '$.height') >= 1.2 * json_extract(i.metadata, '$.width') THEN 'poster' ELSE 'square' END)"
     };
 }
+
+/// SQL: the shape the item `i`'s cover was given, or `tall` when it has none and its own picture is
+/// higher than wide (D-403): a vertical video, whose cover is vertical while Settings says Automatic.
+/// The interface decides; what isn't a video of Videos takes no notice of it.
+macro_rules! own_shape {
+    () => {
+        "coalesce(json_extract(i.metadata, '$.coverShape'), CASE WHEN json_extract(i.metadata, '$.height') > json_extract(i.metadata, '$.width') THEN 'tall' END)"
+    };
+}
+pub(crate) use own_shape;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -360,7 +371,7 @@ pub async fn library_query(state: State<'_, AppState>, params: QueryParams) -> A
 
 /// Each matching item's kind and cover shape, in view order, two letters per item: the kind (`b`ook,
 /// `c`omic, `v`ideo, `m`ovies & series, `a`udio, `g`eneric, `i`mage) and its own shape (`s`quare, `d`isc, `p`oster,
-/// `l`andscape, or `-` for the default). The grid lays out rows of equal height from these.
+/// `l`andscape, `t` for a vertical video without one of its own (D-403), or `-` for the default). The grid lays out rows of equal height from these.
 #[tauri::command]
 pub async fn library_query_shapes(state: State<'_, AppState>, params: QueryParams) -> AppResult<String> {
     with_library(&state, move |library| {
@@ -368,7 +379,7 @@ pub async fn library_query_shapes(state: State<'_, AppState>, params: QueryParam
                         let QueryParts { joins, filter, args, order, .. } = QueryParts::new(&params);
             let photo = photo_shape!();
             let mut stmt = conn.prepare(&format!(
-                "SELECT (SELECT CASE c.key WHEN 'video' THEN 'm' ELSE substr(CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, 1, 1) END FROM categories c WHERE c.id = i.category_id),                  coalesce(substr(json_extract(i.metadata, '$.coverShape'), 1, 1), CASE WHEN (SELECT c.handler FROM categories c WHERE c.id = i.category_id) = 'image' THEN substr({photo}, 1, 1) END, '-')                  FROM items i{joins}{filter} ORDER BY {order} LIMIT 100000"
+                "SELECT (SELECT CASE c.key WHEN 'video' THEN 'm' ELSE substr(CASE WHEN json_extract(i.metadata, '$.kind') IN ('comic', 'manga') THEN 'comic' ELSE c.handler END, 1, 1) END FROM categories c WHERE c.id = i.category_id),                  coalesce(substr(json_extract(i.metadata, '$.coverShape'), 1, 1), CASE WHEN (SELECT c.handler FROM categories c WHERE c.id = i.category_id) = 'image' THEN substr({photo}, 1, 1) END, CASE WHEN json_extract(i.metadata, '$.height') > json_extract(i.metadata, '$.width') THEN 't' END, '-')                  FROM items i{joins}{filter} ORDER BY {order} LIMIT 100000"
             ))?;
             let mut out = String::new();
             let mut rows = stmt.query(params_from_iter(args.iter()))?;
@@ -474,7 +485,7 @@ const CARD_COLUMNS: &str = concat!("i.id, i.title, \
     EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND v.kind = 'digital'), \
     EXISTS (SELECT 1 FROM files f JOIN versions v ON v.id = f.version_id WHERE v.item_id = i.id AND f.status <> 'ok'), \
     (SELECT pr.fraction FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), \
-    coalesce(json_extract(i.metadata, '$.coverShape'), CASE WHEN c.handler = 'image' THEN ", photo_shape!(), " END),     ", online_only!(), ", \
+    coalesce(json_extract(i.metadata, '$.coverShape'), CASE WHEN c.handler = 'image' THEN ", photo_shape!(), " END, ", own_shape!(), "),     ", online_only!(), ", \
     (SELECT o.service FROM online_sources o WHERE o.item_id = i.id AND o.provider <> 'web' AND o.downloaded = 0), \
     json_extract(i.metadata, '$.discFormat'),     CASE WHEN c.handler = 'image' THEN ", photo_aspect!(), " END,     json_extract(i.metadata, '$.kind'), \
     coalesce((SELECT pr.completed FROM progress pr WHERE pr.item_id = i.id AND pr.part_id = 0), 0), \
@@ -695,7 +706,7 @@ fn query(conn: &Connection, params: &QueryParams) -> AppResult<QueryResult> {
         |row| row.get(0),
     )?;
     // Page over the ids first so deep offsets never compute card details for skipped rows.
-    let limit = params.limit.clamp(1, 500);
+    let limit = params.limit.clamp(1, 2000);
     let offset = params.offset.max(0);
     let page = ids(
         conn,
@@ -985,7 +996,9 @@ fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> 
             // cover, so the newest fifteen songs of one album would leave a tile two pictures to show.
             "SELECT c.key, r.cover_key, r.cover_color, c.handler, r.n, r.shape, r.aspect, r.gif, r.view FROM \
                (SELECT d.*, row_number() OVER (PARTITION BY d.category_id ORDER BY d.added_at DESC, d.id DESC) AS n FROM \
-                 (SELECT i.category_id, i.cover_key, i.cover_color, i.added_at, i.id, json_extract(i.metadata, '$.coverShape') AS shape, \
+                 (SELECT i.category_id, i.cover_key, i.cover_color, i.added_at, i.id, ",
+            own_shape!(),
+            " AS shape, \
                   json_extract(i.metadata, '$.coverView') AS view, \
                   CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END AS gif, ",
             photo_aspect!(),
@@ -1018,7 +1031,9 @@ fn tile_covers(conn: &Connection) -> AppResult<HashMap<String, Vec<TileCover>>> 
     // The same columns as above (each cover keeps its own category's shape).
     let favorites = conn
         .prepare(concat!(
-            "SELECT c.key, i.cover_key, i.cover_color, c.handler, 1, json_extract(i.metadata, '$.coverShape'), ",
+            "SELECT c.key, i.cover_key, i.cover_color, c.handler, 1, ",
+            own_shape!(),
+            ", ",
             photo_aspect!(),
             ", CASE WHEN EXISTS (SELECT 1 FROM versions v WHERE v.item_id = i.id AND lower(v.format) = 'gif') THEN i.id END, \
              json_extract(i.metadata, '$.coverView') \

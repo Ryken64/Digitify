@@ -5,7 +5,6 @@ import { WeekLine } from "./Week";
 import { usePreferences, type Goals } from "../../lib/preferences";
 import { Dialog, Field } from "../../components/common";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { api, type ActivityTime, type LibraryStats } from "../../lib/api";
 import { plural } from "../../lib/format";
 
@@ -109,7 +108,7 @@ const GOAL_ROWS: { key: keyof Goals; label: string; unit: "items" | "hours"; ser
 ];
 
 /** This month's goals (D-052): how far along each one is; set them in a small dialog. */
-function GoalsRow({ stats, editable = true }: { stats: LibraryStats; editable?: boolean }) {
+function GoalsRow({ stats }: { stats: LibraryStats }) {
   const { preferences, update } = usePreferences();
   const goals = preferences.goals;
   const [open, setOpen] = useState(false);
@@ -125,12 +124,9 @@ function GoalsRow({ stats, editable = true }: { stats: LibraryStats; editable?: 
         <span className="stat-label">
           <Target size={14} aria-hidden /> This month's goals
         </span>
-        {/* Goals are typed in, so they're set outside Big Picture (D-120). */}
-        {editable && (
-          <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
-            {set.length ? "Change goals" : "Set goals"}
-          </button>
-        )}
+        <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
+          {set.length ? "Change goals" : "Set goals"}
+        </button>
       </div>
       {set.length === 0 ? (
         <p className="stats-none">No goals yet: set how many things to finish, or how many hours to read, watch, listen or play this month.</p>
@@ -202,23 +198,19 @@ function GoalsRow({ stats, editable = true }: { stats: LibraryStats; editable?: 
 }
 
 /** Home's statistics widget (D-023). */
-/** Statistics; in Big Picture (D-120) its buttons go to Big Picture's own screens. */
-export function StatsPanel({ bigPicture = false }: { bigPicture?: boolean }) {
-  const navigate = useNavigate();
+export function StatsPanel() {
   const stats = useQuery({ queryKey: ["stats"], queryFn: api.stats, staleTime: 60_000 });
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [review, setReview] = useState(false);
   const s = stats.data;
   if (!s) return <div className="stats panel stats-loading" aria-busy />;
   const largest = Math.max(...s.categories.map((c) => c.count), 1);
-  // In Big Picture each block can be selected, so the controller reaches every one (D-184).
-  const focus = bigPicture ? { "data-bp-focus": true, tabIndex: -1 } : {};
   return (
     <div className="stats panel viz-root">
-      <WeekLine bigPicture={bigPicture} />
+      <WeekLine />
       <div className="stat-tiles">
         {SERIES.map((series) => (
-          <div key={series.key} className="stat-tile" {...focus}>
+          <div key={series.key} className="stat-tile">
             <span className="stat-label">
               <i className={`stats-swatch series-${series.key}`} aria-hidden />
               {series.label} this month
@@ -227,14 +219,14 @@ export function StatsPanel({ bigPicture = false }: { bigPicture?: boolean }) {
             <span className="stat-note">{timeLabel(s.year[series.key])} this year</span>
           </div>
         ))}
-        <div className="stat-tile streak-tile" {...focus}>
+        <div className="stat-tile streak-tile">
           <span className="stat-label">
             <Flame size={14} aria-hidden /> Streak
           </span>
           <strong className="stat-value">{s.streak === 1 ? "1 day" : `${s.streak.toLocaleString()} days`}</strong>
           <span className="stat-note">Best: {s.bestStreak === 1 ? "1 day" : `${s.bestStreak.toLocaleString()} days`} in a row</span>
         </div>
-        <div className="stat-tile" {...focus}>
+        <div className="stat-tile">
           <span className="stat-label">Finished this month</span>
           <strong className="stat-value">{s.finishedMonth.toLocaleString()}</strong>
           <span className="stat-note">
@@ -242,32 +234,26 @@ export function StatsPanel({ bigPicture = false }: { bigPicture?: boolean }) {
           </span>
         </div>
       </div>
-      <GoalsRow stats={s} editable={!bigPicture} />
+      <GoalsRow stats={s} />
       {/* The year's calendar across the card, its review a button in its own header (D-183). */}
       <div className="calendar-row">
         <ActivityCalendar
           year={year}
           onYear={setYear}
           extra={
-            bigPicture ? (
-              <button type="button" className="bp-button year-button" data-bp-focus onClick={() => void navigate({ to: "/bp", search: { screen: "year", id: year } })}>
-                <CalendarHeart size={22} /> Your {year}
-              </button>
-            ) : (
-              <button type="button" className="btn btn-sm year-button" onClick={() => setReview(true)}>
-                <CalendarHeart size={15} /> Your {year}
-              </button>
-            )
+            <button type="button" className="btn btn-sm year-button" onClick={() => setReview(true)}>
+              <CalendarHeart size={15} /> Your {year}
+            </button>
           }
         />
       </div>
       <YearReview year={year} open={review} onOpenChange={setReview} />
       <div className="stats-row">
-        <div className="stats-days" {...focus}>
+        <div className="stats-days">
           <DaysChart days={s.days} />
         </div>
         <div className="stats-lists">
-          <section {...focus}>
+          <section>
             <h3>Most played artists this year</h3>
             {s.topArtists.length === 0 ? (
               <p className="stats-none">Nothing played yet this year.</p>
@@ -283,7 +269,7 @@ export function StatsPanel({ bigPicture = false }: { bigPicture?: boolean }) {
             )}
           </section>
           {s.topGames.length > 0 && (
-            <section {...focus}>
+            <section>
               <h3>Most played games this year</h3>
               <ol className="stats-artists">
                 {s.topGames.map((game) => (
@@ -295,8 +281,8 @@ export function StatsPanel({ bigPicture = false }: { bigPicture?: boolean }) {
               </ol>
             </section>
           )}
-          <AchievementsSummary bigPicture={bigPicture} />
-          <section {...focus}>
+          <AchievementsSummary />
+          <section>
             <h3>Your library</h3>
             <ul className="stats-categories">
               {s.categories.map((category) => (

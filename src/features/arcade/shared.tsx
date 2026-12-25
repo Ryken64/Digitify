@@ -240,18 +240,18 @@ export function GameBadge({ game }: { game: ArcadeGame }) {
 }
 
 /** A game's marks on its box (D-166, D-169): completed and favorite, two round badges at the bottom
- *  right; bigger in Big Picture. One drawing for Arcade, Home and Big Picture. */
-export function GameMarks({ game, big = false }: { game: Pick<ArcadeGame, "completedAt" | "isFavorite">; big?: boolean }) {
+ *  right. One drawing for Arcade and Home. */
+export function GameMarks({ game }: { game: Pick<ArcadeGame, "completedAt" | "isFavorite"> }) {
   return (
     <>
       {game.completedAt && (
         <span className="arcade-completed" title="Completed">
-          <BadgeCheck size={big ? 19 : 15} strokeWidth={2.4} aria-label="Completed" />
+          <BadgeCheck size={15} strokeWidth={2.4} aria-label="Completed" />
         </span>
       )}
       {game.isFavorite && (
         <span className="arcade-fav" title="Favorite">
-          <Heart size={big ? 17 : 13} fill="currentColor" strokeWidth={2.4} aria-label="Favorite" />
+          <Heart size={13} fill="currentColor" strokeWidth={2.4} aria-label="Favorite" />
         </span>
       )}
     </>
@@ -552,6 +552,9 @@ export function lastPlayed(at: string | null): string | null {
  */
 const coverShapes = new Map<string, number>();
 
+/** Whether a cover of another shape than its box is shown whole (D-148): all but a launcher's own art, which fills it (D-184). */
+export const showsWhole = (game: Pick<ArcadeGame, "store">) => game.store !== "epic" && game.store !== "heroic";
+
 /**
  * A game's box art, or a drawn box with its title and console when it has none. A cover of another
  * shape than its console's box (another region's, a store's square art) shows whole, over a blur of
@@ -570,7 +573,7 @@ export function GameCover({ game, size = "thumb", fill = false }: { game: Arcade
   }, [game.coverKey]);
   // The launcher's own art fills the box, as Steam's does, never shown whole with bands (D-184), in
   // Steam's shape too (D-206); there any other cover of another shape shows whole, its edges blurred (D-198).
-  const canBeWhole = !fill && game.store !== "epic" && game.store !== "heroic";
+  const canBeWhole = !fill && showsWhole(game);
   const whole = shape != null && canBeWhole && Math.abs(shape / gameAspect(game) - 1) > 0.06;
   if (game.coverKey && !failed) {
     const src = sharp.src!;

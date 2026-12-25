@@ -45,6 +45,11 @@ pub struct Entry {
     pub creator: Option<String>,
     pub duration_sec: Option<f64>,
     pub thumbnail: Option<String>,
+    /// A video's size, when the service says it: whether it's vertical (D-403).
+    #[serde(default)]
+    pub width: Option<i64>,
+    #[serde(default)]
+    pub height: Option<i64>,
     /// Music (true) or video.
     pub audio: bool,
     /// The service allows downloading it (a direct file link, or a SoundCloud track its uploader
@@ -415,6 +420,8 @@ pub async fn online_download_items(app: AppHandle, state: State<'_, AppState>, o
                     creator,
                     duration_sec: duration,
                     thumbnail: None,
+                    width: None,
+                    height: None,
                     audio: as_audio,
                     downloadable: true,
                     download: Some(url),
@@ -546,8 +553,25 @@ fn open_in_browser(url: &str) -> AppResult<()> {
 
 /// The entry's thumbnail as the item's artwork, when it can be fetched.
 fn fetch_artwork(library: &Library, entry: &Entry) -> Option<artwork::Artwork> {
-    let bytes = http::image(entry.thumbnail.as_deref()?)?;
+    let bytes = upright_cover(entry).or_else(|| http::image(entry.thumbnail.as_deref()?))?;
     artwork::store(&library.folder, &bytes).ok()
+}
+
+/// Whether a video is higher than wide (D-403).
+fn upright(entry: &Entry) -> bool {
+    !entry.audio && matches!((entry.width, entry.height), (Some(width), Some(height)) if height > width)
+}
+
+/// A vertical YouTube video's own picture (D-403): the usual one is wide, with it small in its middle.
+fn upright_cover(entry: &Entry) -> Option<Vec<u8>> {
+    if entry.provider != "youtube" || !upright(entry) || entry.external_id.len() != 11 {
+        return None;
+    }
+    http::image(&format!("https://i.ytimg.com/vi/{}/oardefault.jpg", entry.external_id)).filter(|bytes| is_upright(bytes))
+}
+
+fn is_upright(bytes: &[u8]) -> bool {
+    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok().and_then(|reader| reader.into_dimensions().ok()).is_some_and(|(width, height)| height > width)
 }
 
 /// An online item: details and artwork from the service, and where it lives. No files.
@@ -559,6 +583,10 @@ pub(crate) fn save_link(library: &Library, entry: &Entry, category: &str) -> App
         let mut metadata = serde_json::Map::new();
         if let Some(seconds) = entry.duration_sec {
             metadata.insert("durationSec".into(), json!(seconds.round() as i64));
+        }
+        if let (false, Some(width), Some(height)) = (entry.audio, entry.width, entry.height) {
+            metadata.insert("width".into(), json!(width));
+            metadata.insert("height".into(), json!(height));
         }
         tx.execute(
             "INSERT INTO items (category_id, title, sort_title, cover_key, cover_color, metadata) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -630,6 +658,16 @@ pub(crate) fn save_download(library: &Library, entry: &Entry, category: &str, pa
             })?;
         }
         return Ok((found, true));
+    };
+    // A vertical video whose site gives a wide picture (a YouTube Short's, D-403) has its own upright one,
+    // or a frame of it, which the import made.
+    let upright = !entry.audio && library.db.with(|conn| Ok(conn.query_row("SELECT coalesce(json_extract(metadata, '$.height') > json_extract(metadata, '$.width'), 0) FROM items WHERE id = ?1", [item], |row| row.get::<_, bool>(0))?)).unwrap_or(false);
+    let own;
+    let cover = if upright && cover.is_some_and(|bytes| !is_upright(bytes)) {
+        own = upright_cover(&Entry { width: Some(9), height: Some(16), ..entry.clone() });
+        own.as_deref()
+    } else {
+        cover
     };
     let saved = cover.and_then(|bytes| artwork::store(&library.folder, bytes).ok());
     let art = if saved.is_some() { saved.clone() } else { fetch_artwork(library, entry) };

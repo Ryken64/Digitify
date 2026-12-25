@@ -1,9 +1,10 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useAmbient } from "../lib/ambient/AmbientProvider";
 import { useMusic } from "../lib/music/MusicProvider";
 import { useFloatingMusic } from "../lib/music/floating";
+import { useBeat } from "../lib/music/beat";
 import { coverShapeOf, usePreferences } from "../lib/preferences";
 import { Cover } from "./common";
 import { MixCover, MixLine, MixText, mixStyle } from "./Crossfade";
@@ -45,6 +46,9 @@ export function MiniPlayer() {
   // A crossfade under way (D-273): the ending song dissolves into this one.
   const mixing = music.mixing;
   const repeatTitle = music.repeat === "one" ? "Repeat this track" : music.repeat === "all" ? "Repeat the queue" : "Repeat off";
+  // The cover beats with the music (D-383).
+  const coverRef = useRef<HTMLSpanElement>(null);
+  useBeat(coverRef, !!track && !idle);
   return (
     <div
       className={`music-pill mini-player${idle ? " idle" : ""}`}
@@ -53,7 +57,7 @@ export function MiniPlayer() {
     >
       {/* Only the cover and the song open the player's page, so a near miss on a control opens nothing (D-078, D-375). */}
       <Link to="/now-playing" className="mini-player-open" aria-label="Now playing" title="Now playing">
-        <span className="mini-cover" data-shape={shape}>
+        <span ref={coverRef} className="mini-cover" data-shape={shape}>
           {track ? <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} iconOnly /> : idle && <Cover item={{ title: "", coverKey: null, handler: "audio" }} iconOnly />}
           {mixing && <MixCover mixing={mixing} />}
         </span>

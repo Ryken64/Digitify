@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 /**
  * One line of text that, when it doesn't fit, slides sideways to show the rest and back. `hover`
- * (D-150, for cards in grids): it ends in "…" and slides only while its card is pointed at, has the
- * keyboard, or is Big Picture's selection.
+ * (D-150, for cards in grids): it ends in "…" and slides only while its card is pointed at or has the
+ * keyboard.
  */
 export function Marquee({ text, className, hover = false }: { text: string; className?: string; hover?: boolean }) {
   const outer = useRef<HTMLSpanElement>(null);

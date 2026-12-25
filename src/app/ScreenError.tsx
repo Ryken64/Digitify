@@ -1,14 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { ArrowLeft, House, TriangleAlert } from "lucide-react";
 import { usePad } from "../lib/gamepad";
 
 /**
  * A screen that failed (D-143): it says so and offers Back and Home (B and Esc go back), in the
- * regular app and in Big Picture, instead of a dead end.
+ * regular app and in Big Picture, instead of a dead end. Big Picture's is drawn by the page alone, as
+ * its stage may be what failed (D-390).
  */
 export function ScreenError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  const actions = useRef<HTMLDivElement>(null);
   const bigPicture = window.location.hash.startsWith("#/bp");
   const back = () => {
     router.history.back();
@@ -29,6 +31,8 @@ export function ScreenError({ error, reset }: ErrorComponentProps) {
   usePad((action) => {
     if (action === "back") back();
     else if (action === "start" || action === "guide") home();
+    else if (bigPicture && (action === "left" || action === "right")) actions.current?.querySelectorAll("button")[action === "left" ? 0 : 1]?.focus();
+    else if (bigPicture && action === "accept") actions.current?.querySelector<HTMLElement>("button:focus")?.click();
     else return;
     return true;
   });
@@ -37,7 +41,7 @@ export function ScreenError({ error, reset }: ErrorComponentProps) {
       <TriangleAlert size={40} aria-hidden />
       <h1 className="display">This screen ran into a problem</h1>
       <p>{error instanceof Error ? error.message : String(error)}</p>
-      <div className="screen-error-actions">
+      <div ref={actions} className="screen-error-actions">
         <button type="button" className="btn btn-primary" autoFocus onClick={back}>
           <ArrowLeft size={16} /> Back
         </button>

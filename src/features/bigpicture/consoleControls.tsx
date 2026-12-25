@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { timeOfDay, useMinute } from "../../lib/clock";
 import { moveFocus, useBigPicture } from "../../lib/bigpicture";
-import { controllerKind, onControllerChange, pressShortcut, usePad, type PadAction, buttonNames } from "../../lib/gamepad";
+import { act, pressShortcut, usePad, type PadAction } from "../../lib/gamepad";
 import { usePreferences } from "../../lib/preferences";
-import { ambientEngine } from "../../lib/ambient/engine";
 import type { ShortcutId } from "../../lib/shortcuts";
+import { REST_MS } from "../reader/chrome";
+import { Hint, useButtonNames } from "./kit";
+import { allowSounds, bpSound } from "./sounds";
+
+export { useButtonNames };
 
 /** The controls a player's bars (and its open menus) offer to the controller. */
 const CONTROLS = [".reader-bar", ".menu", "[data-radix-popper-content-wrapper]"]
@@ -44,19 +48,25 @@ function nudge(element: HTMLElement, direction: 1 | -1) {
  * controller's quick buttons act at once (X plays or pauses, the bumpers skip, the D-pad turns
  * pages or seeks). A (or Menu) brings the bars and selects their main button; then the D-pad moves
  * from button to button with Big Picture's ring, A presses, left and right move a slider, and B
- * puts the bars away (or closes an open menu). B with the bars away goes back.
+ * puts the bars away (or closes an open menu). B with the bars away goes back. Left alone, they go by
+ * themselves (D-402), unless they're there to `stay`: a video paused, a panel open.
  *
  * Returns whether the controller is on the bars, so the player keeps them shown meanwhile. In the
  * cursor mode of Big Picture the quick buttons work as before and the cursor does the pointing.
  */
-export function usePlayerController(root: RefObject<HTMLElement | null>, quick: Quick, poke: () => void): boolean {
+export function usePlayerController(root: RefObject<HTMLElement | null>, quick: Quick, { poke, hide }: { poke: () => void; hide: () => void }, stay: boolean): boolean {
   const active = useBigPicture();
   const { preferences } = usePreferences();
   const consoleMode = active && preferences.bigPicture.navigation === "focus";
   const [driving, setDriving] = useState(false);
   const drivingRef = useRef(false);
   drivingRef.current = driving;
-  const tone = (kind: "hover" | "press") => preferences.interfaceSounds && ambientEngine.uiSound(kind);
+  allowSounds(preferences.interfaceSounds);
+  /** Moving onto a control sounds from where it is. */
+  const moved = (up?: boolean) => {
+    const r = document.activeElement?.getBoundingClientRect();
+    bpSound("move", { up, at: r ? ((r.left + r.width / 2) / window.innerWidth) * 2 - 1 : 0 });
+  };
 
   // The selected control wears Big Picture's ring (a class, so it stays when the window blurs).
   useEffect(() => {
@@ -78,15 +88,32 @@ export function usePlayerController(root: RefObject<HTMLElement | null>, quick: 
     };
   }, [consoleMode, root]);
 
+  const staying = useRef(stay);
+  staying.current = stay;
+  const resting = useRef(0);
+  const wentAt = useRef(-Infinity);
+  /** Counts again from now to putting the bars away. */
+  const used = () => {
+    window.clearTimeout(resting.current);
+    resting.current = window.setTimeout(() => {
+      if (!drivingRef.current) return;
+      if (staying.current || document.querySelector(MENU)) return used();
+      wentAt.current = performance.now();
+      stop();
+    }, REST_MS);
+  };
+  useEffect(() => () => window.clearTimeout(resting.current), []);
   const stop = () => {
+    window.clearTimeout(resting.current);
     setDriving(false);
     document.querySelectorAll(".bp-selected").forEach((e) => e.classList.remove("bp-selected"));
     (document.activeElement as HTMLElement | null)?.blur?.();
-    poke();
+    hide();
   };
   const start = () => {
     poke();
     setDriving(true);
+    used();
     // Once the bars are drawn, select their main button.
     window.setTimeout(() => {
       if (root.current) moveFocus(root.current, "down", CONTROLS);
@@ -107,9 +134,12 @@ export function usePlayerController(root: RefObject<HTMLElement | null>, quick: 
     poke();
     const focused = document.activeElement as HTMLElement | null;
     const openMenu = document.querySelector<HTMLElement>(MENU);
+    if (drivingRef.current) used();
     if (!drivingRef.current) {
+      // B to put the bars away, just as they went by themselves: it doesn't leave the player.
+      if (action === "back" && performance.now() - wentAt.current < 700) return true;
       if (action === "accept" || action === "start") {
-        tone("press");
+        bpSound("menu");
         start();
         return true;
       }
@@ -123,15 +153,17 @@ export function usePlayerController(root: RefObject<HTMLElement | null>, quick: 
         const slides = focused && ((focused instanceof HTMLInputElement && focused.type === "range") || focused instanceof HTMLSelectElement || focused.getAttribute("role") === "slider");
         if ((action === "left" || action === "right") && focused && slides) {
           nudge(focused, action === "right" ? 1 : -1);
+          bpSound("key");
           return true;
         }
         const area = openMenu ?? root.current;
-        if (area && moveFocus(area, action, CONTROLS)) tone("hover");
+        if (area && moveFocus(area, action, CONTROLS)) moved(action === "up");
+        else bpSound("no");
         return true;
       }
       case "accept":
         if (focused?.matches(CONTROLS) && !(focused instanceof HTMLInputElement && focused.type === "range") && focused.getAttribute("role") !== "slider") {
-          tone("press");
+          bpSound("press");
           focused.click();
           // A menu that opened gets its first choice selected.
           window.setTimeout(() => {
@@ -141,9 +173,9 @@ export function usePlayerController(root: RefObject<HTMLElement | null>, quick: 
         }
         return true;
       case "back":
-        tone("press");
+        bpSound("close");
         if (openMenu) {
-          (focused ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          (focused ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
           window.setTimeout(() => root.current && moveFocus(root.current, "down", CONTROLS), 80);
         } else stop();
         return true;
@@ -162,48 +194,34 @@ export function usePlayerController(root: RefObject<HTMLElement | null>, quick: 
   return consoleMode && driving;
 }
 
-/** Button names as printed on the controller in use. */
-export function useButtonNames() {
-  const [kind, setKind] = useState(controllerKind);
-  useEffect(() => onControllerChange(() => setKind(controllerKind())), []);
-  // As set up in Settings › Controller (D-183).
-  const { preferences } = usePreferences();
-  return { ...buttonNames(preferences.controller), kind };
-}
-
-interface Hint {
-  keys: string[];
+interface Named {
+  /** The controller's buttons for it. */
+  of: readonly PadAction[];
   label: string;
 }
 
-/** Big Picture's button hints at the bottom right of a player, shown with its bars. */
-export function PlayerHints({ shown, hints }: { shown: boolean; hints: Hint[] }) {
+/** Big Picture's button hints at the bottom right of a player, shown with its bars. The mouse presses them too (D-401). */
+export function PlayerHints({ shown, hints }: { shown: boolean; hints: Named[] }) {
   const active = useBigPicture();
+  const { kind } = useButtonNames();
   if (!active) return null;
   return (
-    <div className={`bp-player-hints${shown ? "" : " hidden"}`} aria-hidden>
+    <div className={`bp-player-hints${shown ? "" : " hidden"}`} data-pad={kind ?? undefined}>
       {hints.map((hint) => (
-        <span key={hint.label}>
-          {hint.keys.map((k) => (
-            <b key={k}>{k}</b>
-          ))}{" "}
-          {hint.label}
-        </span>
+        <Hint key={hint.label} of={hint.of} label={hint.label} onPress={act} />
       ))}
     </div>
   );
 }
 
-/** The hints most players share, for the controller in use. */
-export function usePlayerHints(driving: boolean, extra: Hint[]): Hint[] {
-  const b = useButtonNames();
+/** The hints most players share. */
+export function usePlayerHints(driving: boolean, extra: Named[]): Named[] {
+  const { preferences } = usePreferences();
+  // With the cursor, A presses what it points at: there are no controls to go to.
+  if (preferences.bigPicture.navigation !== "focus") return [...extra, { of: ["back"], label: "Back" }];
   return driving
-    ? [
-        { keys: [b.a], label: "Select" },
-        { keys: [b.b], label: "Hide controls" },
-        ...extra.filter((h) => h.keys.includes(b.x)),
-      ]
-    : [{ keys: [b.a], label: "Controls" }, ...extra, { keys: [b.b], label: "Back" }];
+    ? [{ of: ["accept"], label: "Select" }, { of: ["back"], label: "Hide controls" }, ...extra.filter((h) => h.of.includes("x"))]
+    : [{ of: ["accept"], label: "Controls" }, ...extra, { of: ["back"], label: "Back" }];
 }
 
 /** The time of day, as in Big Picture's top bar. */

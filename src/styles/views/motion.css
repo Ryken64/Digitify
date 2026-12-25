@@ -107,7 +107,6 @@
 /* Big blurred pictures behind pages are the heaviest thing to draw: they go. */
 :root[data-perf="light"] .hero-backdrop,
 :root[data-perf="light"] .featured-backdrop,
-:root[data-perf="light"] .bp-featured-backdrop,
 :root[data-perf="light"] .watch-curtain-backdrop {
   display: none !important;
 }

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { PlaylistButton } from "../../components/ItemQuick";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Check, ListMusic, MicVocal, Music, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, Repeat1, Replace, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, Check, ListMusic, MicVocal, Music, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, Repeat1, Replace, Settings, Shuffle, SkipBack, SkipForward, Square, Volume2, VolumeX, X, Heart, Info } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { Marquee } from "../../components/Marquee";
 import { api, artworkUrl } from "../../lib/api";
@@ -17,6 +17,10 @@ import { LyricsView } from "./Lyrics";
 import { LyricsEditor } from "./LyricsEditor";
 import { Crossfader, MixCover, MixText, mixStyle } from "../../components/Crossfade";
 import { motionAllowed } from "../reader/chrome";
+import { useBeat } from "../../lib/music/beat";
+import { Visualizer, VISUALIZER_NAMES } from "./Visualizer";
+import { VISUALIZER_STYLES } from "../../lib/preferences";
+import { DropdownMenu } from "radix-ui";
 
 /**
  * `/now-playing` (D-078): the music player as a page of its own, like Big Picture's Now playing in
@@ -99,15 +103,19 @@ export function NowPlayingPage() {
   // A crossfade under way (D-273): the ending song's cover, colors and name dissolve into this one's.
   const mixing = idle ? null : music.mixing;
   const fromCover = mixing?.from.coverKey && preferences.nowPlayingCover ? artworkUrl(mixing.from.coverKey, "cover") : null;
+  // The cover beats with the music (D-383), the visualizer around it (D-384).
+  const art = useRef<HTMLDivElement>(null);
+  useBeat(art, !idle);
   return (
     <div className="page now-page">
       <BehindTheBar>
         {cover && <div className="now-backdrop" style={{ backgroundImage: `url("${cover}")` }} aria-hidden />}
         {mixing && fromCover && <div key={mixing.key} className="now-backdrop mix-backdrop" style={{ backgroundImage: `url("${fromCover}")`, ...mixStyle(mixing) }} aria-hidden />}
       </BehindTheBar>
+      {!idle && <Visualizer style={preferences.visualizer} art={art} coverKey={track?.coverKey} className="now-visualizer" />}
       <BackButton className="now-back" />
       <div ref={stage} className={`now-stage${idle ? " idle" : ""}${hidden ? " panel-hidden" : ""}${folding ? " folding" : ""}`}>
-        <div className={`now-art${music.paused || idle ? "" : " playing"}`}>
+        <div ref={art} className={`now-art${music.paused || idle ? "" : " playing"}`}>
           {track ? (
             <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} size="cover" />
           ) : (
@@ -214,6 +222,30 @@ export function NowPlayingPage() {
             />
             <span className="volume-value">{Math.round(Math.min(100, music.volume))}%</span>
             <SleepTimerButton />
+            {/* The music effects, from the player (D-384): the visualizer's style, and the cover's beat (D-383). */}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button type="button" className="icon-btn" aria-label="Music effects" title="Music effects">
+                  <AudioLines size={19} />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="menu" side="top" align="center" sideOffset={8}>
+                  <DropdownMenu.Label className="menu-label">Visualizer</DropdownMenu.Label>
+                  {VISUALIZER_STYLES.map((style) => (
+                    <DropdownMenu.CheckboxItem key={style} className="menu-item" checked={preferences.visualizer === style} onSelect={() => update({ visualizer: style })}>
+                      <span className="menu-check">{preferences.visualizer === style && <Check size={15} strokeWidth={3} />}</span>
+                      {VISUALIZER_NAMES[style]}
+                    </DropdownMenu.CheckboxItem>
+                  ))}
+                  <DropdownMenu.Separator className="menu-separator" />
+                  <DropdownMenu.CheckboxItem className="menu-item" checked={preferences.coverBeat} onSelect={() => update({ coverBeat: !preferences.coverBeat })}>
+                    <span className="menu-check">{preferences.coverBeat && <Check size={15} strokeWidth={3} />}</span>
+                    Cover beats with the music
+                  </DropdownMenu.CheckboxItem>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
             {/* Settings › Sound, from the player (D-265). */}
             <button type="button" className="icon-btn" aria-label="Sound settings" title="Sound settings" onClick={() => void navigate({ to: "/settings", search: { tab: "sound" } })}>
               <Settings size={19} />

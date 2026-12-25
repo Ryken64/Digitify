@@ -290,6 +290,22 @@ pub struct VideoInfo {
     pub details: Value,
 }
 
+/// A video stream's size as it's seen: a phone keeps an upright video lying down, with a turn to give
+/// it when it plays (D-403).
+fn shown_size(video: &Value) -> (Option<i64>, Option<i64>) {
+    let (width, height) = (video["width"].as_i64(), video["height"].as_i64());
+    let turn = video["side_data_list"]
+        .as_array()
+        .and_then(|all| all.iter().find_map(|data| data["rotation"].as_f64()))
+        .or_else(|| video["tags"]["rotate"].as_str().and_then(|turn| turn.parse().ok()))
+        .unwrap_or(0.0);
+    if (turn.abs() % 180.0 - 90.0).abs() < 45.0 {
+        (height, width)
+    } else {
+        (width, height)
+    }
+}
+
 /// Stream information through ffprobe: duration, resolution, codecs, audio and subtitle tracks.
 pub fn probe_video(path: &Path) -> Option<VideoInfo> {
     let ffprobe = tools::find("ffprobe")?;
@@ -326,6 +342,7 @@ pub fn probe_video(path: &Path) -> Option<VideoInfo> {
             })
             .collect()
     };
+    let (width, height) = video.map_or((None, None), shown_size);
     let duration = format["duration"].as_str().and_then(|d| d.parse::<f64>().ok());
     Some(VideoInfo {
         title: tag(&format["tags"], "title").filter(|t| !t.trim().is_empty()),
@@ -333,8 +350,10 @@ pub fn probe_video(path: &Path) -> Option<VideoInfo> {
         duration,
         details: json!({
             "durationSec": duration,
-            "width": video.map(|v| v["width"].clone()),
-            "height": video.map(|v| v["height"].clone()),
+            "width": width,
+            "height": height,
+            // Its size is the one it's seen at, turned as it plays (D-403).
+            "sizeSeen": true,
             "videoCodec": video.map(|v| v["codec_name"].clone()),
             "audioTracks": tracks("audio"),
             "subtitleTracks": tracks("subtitle"),
@@ -364,6 +383,15 @@ mod tests {
         assert_eq!(zip_path("OEBPS", "images/cover%20art.jpg"), "OEBPS/images/cover art.jpg");
         assert_eq!(zip_path("OEBPS/text", "../images/c.png#x"), "OEBPS/images/c.png");
         assert_eq!(zip_path("", "cover.jpg"), "cover.jpg");
+    }
+
+    #[test]
+    fn a_turned_video_has_the_size_its_seen_at() {
+        assert_eq!(shown_size(&json!({ "width": 1920, "height": 1080 })), (Some(1920), Some(1080)));
+        assert_eq!(shown_size(&json!({ "width": 1920, "height": 1080, "side_data_list": [{ "side_data_type": "Display Matrix", "rotation": -90 }] })), (Some(1080), Some(1920)));
+        assert_eq!(shown_size(&json!({ "width": 1920, "height": 1080, "side_data_list": [{ "rotation": 180 }] })), (Some(1920), Some(1080)));
+        assert_eq!(shown_size(&json!({ "width": 1920, "height": 1080, "tags": { "rotate": "270" } })), (Some(1080), Some(1920)));
+        assert_eq!(shown_size(&json!({})), (None, None));
     }
 
     #[test]

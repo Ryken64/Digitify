@@ -152,11 +152,8 @@ export function ControllerSettings() {
   );
 }
 
-/**
- * A live look at each connected controller (D-183): which buttons are down, where the sticks are.
- * In Big Picture (D-184) the controller to listen to is chosen with buttons instead of a list.
- */
-export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chosen: string | null; onChoose: (pad: string | null) => void; bigPicture?: boolean }) {
+/** A live look at each connected controller (D-183): which buttons are down, where the sticks are. */
+function ControllerTest({ chosen, onChoose }: { chosen: string | null; onChoose: (pad: string | null) => void }) {
   const [pads, setPads] = useState<Gamepad[]>([]);
   useEffect(() => {
     let frame = 0;
@@ -172,7 +169,7 @@ export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chose
     };
   }, []);
   return (
-    <section className={bigPicture ? "bp-controller-test-body" : "panel"}>
+    <section className="panel">
       <h2>Controller test</h2>
       <p className="muted">Press buttons and move the sticks: what each controller sends shows here, so a drifting stick or a button that doesn't answer is easy to find.</p>
       {pads.length === 0 ? (
@@ -181,19 +178,7 @@ export function ControllerTest({ chosen, onChoose, bigPicture = false }: { chose
         </p>
       ) : (
         <>
-          {pads.length > 1 && bigPicture && (
-            <div className="bp-choice bp-controller-listen" role="group" aria-label="Controller Big Picture listens to">
-              <button type="button" className="bp-button" data-bp-focus aria-pressed={!chosen} onClick={() => onChoose(null)}>
-                Any controller
-              </button>
-              {pads.map((p) => (
-                <button key={p.index} type="button" className="bp-button" data-bp-focus aria-pressed={chosen === p.id} onClick={() => onChoose(p.id)}>
-                  {p.id.replace(/\s*\(.*$/, "")}
-                </button>
-              ))}
-            </div>
-          )}
-          {pads.length > 1 && !bigPicture && (
+          {pads.length > 1 && (
             <Setting title="Listen to" text="With several controllers connected, Big Picture can answer just one.">
               <select className="select controller-listen" value={chosen ?? ""} aria-label="Controller Big Picture listens to" onChange={(e) => onChoose(e.target.value || null)}>
                 <option value="">Any controller</option>

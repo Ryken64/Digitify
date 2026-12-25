@@ -137,11 +137,6 @@
   fill: currentColor;
   shape-rendering: geometricPrecision;
 }
-.bp-tile .platform-logo,
-.bp-featured .platform-logo {
-  width: 18px;
-  height: 18px;
-}
 /* Beside the names of stores and consoles in Emulators & folders. */
 .setup-logo {
   flex: none;
@@ -624,16 +619,6 @@
 .arcade-tile:hover .arcade-fav,
 .arcade-tile:hover .arcade-completed {
   opacity: 0;
-}
-.bp-tile-art .arcade-completed,
-.bp-tile-art .arcade-fav {
-  bottom: 12px;
-  right: 12px;
-  width: 30px;
-  height: 30px;
-}
-.bp-tile-art .arcade-completed ~ .arcade-fav {
-  right: 49px;
 }
 .arcade-complete-btn[aria-pressed="true"] {
   border-color: #1f9d55;

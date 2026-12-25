@@ -15,11 +15,12 @@ export interface VoiceOptions {
   partials?: [number, number][];
 }
 
-const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+export const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 /** A tiny additive synth shared by the music and the interface sounds. */
 export class Synth {
-  private readonly noise: AudioBuffer;
+  /** A second of white noise. */
+  readonly noise: AudioBuffer;
 
   constructor(readonly ctx: AudioContext) {
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);

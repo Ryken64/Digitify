@@ -5,6 +5,7 @@ import { api, errorText, type QueueEntry, type Track, type TrackFilter } from ".
 import { useAmbientHold } from "../ambient/AmbientProvider";
 import { useActivity } from "../activity";
 import { usePreferences } from "../preferences";
+import { pulse } from "./pulse";
 
 /** A message from the music player's mpv, forwarded by the core. */
 interface MpvMessage {
@@ -270,6 +271,15 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const active = playback.playlist.length > 0 && !playback.idle;
   useAmbientHold("media", active && !playback.paused);
   useActivity(current?.itemId, "listen", active && !playback.paused);
+
+  // The music's pulse (D-382) follows the song and its place; the next song is heard ahead.
+  const nextId = playback.index >= 0 ? tracks.get(playback.playlist[playback.index + 1] ?? playback.playlist[0])?.id : undefined;
+  useEffect(() => {
+    pulse.follow(active ? (current?.id ?? null) : null, playback.time, playback.paused || !active);
+  }, [current?.id, playback.time, playback.paused, active]);
+  useEffect(() => {
+    if (active && !playback.paused) pulse.prefetch(nextId);
+  }, [nextId, active, playback.paused, current?.id]);
 
   // "Recently played" counts a track once it starts.
   const played = useRef<string | null>(null);

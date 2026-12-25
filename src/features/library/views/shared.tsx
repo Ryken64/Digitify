@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Cloud, Gamepad2, HardDrive, Server } from "lucide-react";
-import { api, type ItemCard, type QueryParams } from "../../../lib/api";
+import { api, type ItemCard, type QueryParams, type SaidShape } from "../../../lib/api";
 import { coverShapeOf, FILMS, SHAPE_ASPECT, usePreferences } from "../../../lib/preferences";
 import type { CoverShape } from "../../../lib/api";
 
@@ -185,7 +185,7 @@ export function SectionDivider({ top, section, onFold }: { top: number; section:
 /** Marks a cover with its item, so a layout change can move it from its old place to its new one. */
 export const vt = (id: number) => ({ "data-vt": id });
 
-const SHAPE_CODES: Record<string, CoverShape> = { s: "square", d: "disc", p: "poster", l: "landscape" };
+const SHAPE_CODES: Record<string, SaidShape> = { s: "square", d: "disc", p: "poster", l: "landscape", t: "tall" };
 const HANDLER_CODES: Record<string, string> = { b: "book", c: "comic", v: "video", m: "video", a: "audio", g: "generic", i: "image" };
 
 /** The aspect of each item in a view, in view order, from the core's two-letter codes (`m` is Movies & Series). */

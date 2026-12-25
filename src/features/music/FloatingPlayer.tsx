@@ -3,6 +3,8 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowDownLeft, ChevronDown, ChevronUp, GripVertical, Music, Pause, Pin, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Cover } from "../../components/common";
+import { pulse } from "../../lib/music/pulse";
+import { useBeat } from "../../lib/music/beat";
 import { Marquee } from "../../components/Marquee";
 import { api } from "../../lib/api";
 import { clock } from "../../lib/format";
@@ -187,6 +189,12 @@ function FloatingPlayer({ state, controls, seek }: { state: FloatingSnapshot | n
   const paused = state?.paused ?? true;
   const repeatTitle = repeat === "one" ? "Repeat this track" : repeat === "all" ? "Repeat the queue" : "Repeat off";
   const played = on && duration > 0 ? (Math.min(time, duration) / duration) * 100 : 0;
+  // Its cover beats with the music (D-383), as in the title bar: this window hears the song itself.
+  const coverRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    pulse.follow(track?.id ?? null, state?.time ?? 0, !track || paused);
+  }, [track?.id, state?.time, paused]);
+  useBeat(coverRef, on);
 
   // Closed (D-333): the cover and the song; the arrow shows the controls (useControls).
   const { open, shown, pinned } = controls;
@@ -230,7 +238,7 @@ function FloatingPlayer({ state, controls, seek }: { state: FloatingSnapshot | n
       </span>
       <div className="floating-top">
         {/* Play or pause on the cover, shown when pointed at (D-333). */}
-        <button type="button" className="floating-cover" data-shape={shape} disabled={!on} aria-label={paused ? "Play" : "Pause"} title={paused ? "Play" : "Pause"} onClick={() => ask({ action: "toggle" })}>
+        <button ref={coverRef} type="button" className="floating-cover" data-shape={shape} disabled={!on} aria-label={paused ? "Play" : "Pause"} title={paused ? "Play" : "Pause"} onClick={() => ask({ action: "toggle" })}>
           {track ? <Cover item={{ title: track.title, coverKey: track.coverKey, coverView: track.coverView, handler: "audio" }} iconOnly /> : <Music size={20} />}
           {on && <span className="floating-cover-play">{paused ? <Play size={18} fill="currentColor" strokeWidth={0} /> : <Pause size={18} fill="currentColor" strokeWidth={0} />}</span>}
         </button>

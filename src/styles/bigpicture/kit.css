@@ -1,0 +1,432 @@
+/* What Big Picture's screens are put together from (kit.tsx, D-390). */
+
+/* ---------------------------------------------------------------- things to choose */
+
+.bp-tile {
+  display: flex !important;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+/* On a thing's top right corner, a favorite's heart and what's finished, each on a small dark tile, so it shows
+   on any cover: the stage moves them with it. */
+.bp-marks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: calc(5 * var(--u));
+  opacity: 0;
+  transform-origin: 100% 0;
+}
+html.bp-flat .bp-marks {
+  opacity: 1;
+}
+.bp-marks > span {
+  position: relative;
+  top: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  display: grid;
+  place-items: center;
+  width: calc(34 * var(--u));
+  height: calc(32 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: rgba(6, 7, 14, 0.86);
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.26),
+    0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.45);
+}
+.bp-tile-line {
+  flex: 1;
+  height: calc(6 * var(--u));
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.18);
+}
+.bp-tile > .bp-tile-line {
+  flex: none;
+  width: 100%;
+  margin-top: calc(9 * var(--u));
+}
+.bp-tile-line i {
+  display: block;
+  height: 100%;
+  background: var(--bright);
+}
+/* Drawn in tiles, as the stage's own. */
+.bp-mark {
+  display: inline-block;
+  flex: none;
+  width: calc(20 * var(--u));
+  height: calc(17 * var(--u));
+  background: #ff4a78;
+  -webkit-mask: var(--shape) center / contain no-repeat;
+  mask: var(--shape) center / contain no-repeat;
+}
+.bp-mark.heart {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z'/%3E%3C/svg%3E");
+}
+.bp-mark.check {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath d='M7 0h2v2H8v1H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V2h1v1h1v1h1v1h1V4h1V3h1V2h1z'/%3E%3C/svg%3E");
+  background: #6df04f;
+}
+.bp-tile-name,
+.bp-tile-detail {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  max-width: 100%;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+.bp-tile-name {
+  /* Clear of the frame around what's chosen, larger for a larger thing, and all of a row on one line. */
+  margin-top: calc((var(--high) * var(--far, 0.085) + 14) * var(--u));
+  font-size: calc(21.5 * var(--u));
+  font-stretch: 102%;
+  font-weight: 700;
+}
+:is(.bp-row-items, .bp-grid):has([data-far="disc"]) {
+  --far: 0.115;
+}
+:is(.bp-row-items, .bp-grid):has([data-far="cover"]) {
+  --far: 0.155;
+}
+:is(.bp-tile-name, .bp-tile-detail) > .marquee {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* What doesn't fit ends in "…", and goes by while it's chosen. */
+.bp-tile.bp-selected .marquee.on-hover.moving .marquee-inner {
+  max-width: none;
+  overflow: visible;
+  animation: marquee var(--duration, 6s) linear infinite;
+}
+/* They may go a little into the space around a narrow one. */
+:is(.bp-tile-name, .bp-tile-detail) {
+  max-width: calc(100% + 22 * var(--u));
+  margin-inline: calc(-11 * var(--u));
+}
+.bp-tile-detail {
+  margin-top: calc(2 * var(--u));
+  color: #d3d6e8;
+  font-size: calc(20 * var(--u));
+}
+.bp-tile > .bp-stars {
+  margin-top: calc(3 * var(--u));
+  font-size: calc(22 * var(--u));
+}
+.bp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(42 * var(--u)) calc(38 * var(--u));
+}
+.bp-grid.sets {
+  gap: calc(44 * var(--u)) calc(38 * var(--u));
+}
+.bp-more {
+  display: flex;
+  justify-content: center;
+  padding: calc(56 * var(--u)) 0 calc(10 * var(--u));
+}
+
+/* ---------------------------------------------------------------- rows and headings */
+
+.bp-row {
+  margin-bottom: calc(4 * var(--u));
+}
+.bp-row-title,
+.bp-console {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  font-size: calc(26 * var(--u));
+  font-weight: 750;
+}
+/* Three little cubes, going out. */
+.bp-row-title::before {
+  content: "";
+  flex: none;
+  width: calc(36 * var(--u));
+  height: calc(10 * var(--u));
+  background: linear-gradient(to right, var(--bright) 28%, transparent 28% 36%, color-mix(in srgb, var(--bright) 65%, transparent) 36% 64%, transparent 64% 72%, color-mix(in srgb, var(--bright) 32%, transparent) 72%);
+}
+.bp-console {
+  flex: 0 0 100%;
+  color: var(--bp-text);
+}
+.bp-console:not(:first-child) {
+  margin-top: calc(10 * var(--u));
+}
+.bp-row-items {
+  --fade-a: 0px;
+  --fade-b: 0px;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(42 * var(--u));
+  margin: 0 calc(-76 * var(--u));
+  padding: calc(40 * var(--u)) calc(76 * var(--u)) calc(44 * var(--u));
+  overflow: auto hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+}
+/* The mouse's and the cursor's way through a row: only while one of them is in use. */
+.bp-row,
+.bp-next {
+  position: relative;
+}
+.bp-row-arrows {
+  position: absolute;
+  top: calc(-3 * var(--u));
+  right: 0;
+  display: none;
+  gap: calc(8 * var(--u));
+}
+html.bp-cursor-on .bp-row-arrows {
+  display: flex;
+}
+.bp-row-arrows button {
+  display: grid;
+  place-items: center;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  border: calc(1.6 * var(--u)) solid color-mix(in srgb, var(--bright) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tint) 20%, #05060c);
+  color: #fff;
+}
+.bp-row-arrows button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tint) 58%, #05060c);
+}
+.bp-row-arrows button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.bp-row-arrows button:disabled {
+  opacity: 0.3;
+}
+.bp-row-arrows svg {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+.bp-heading {
+  display: flex;
+  align-items: baseline;
+  gap: calc(20 * var(--u));
+  margin-bottom: calc(34 * var(--u));
+}
+.bp-heading h2 {
+  font-size: calc(38 * var(--u));
+  font-weight: 800;
+}
+.bp-heading span {
+  color: var(--bp-soft);
+  font-size: calc(22 * var(--u));
+}
+.bp-note {
+  margin-bottom: calc(24 * var(--u)) !important;
+  color: var(--bp-soft);
+}
+.bp-note.playing {
+  color: #a5f293;
+}
+.bp-note.error {
+  color: #ff9d96;
+}
+
+/* ---------------------------------------------------------------- buttons, tabs and settings */
+
+.bp-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: calc(14 * var(--u));
+  min-height: calc(62 * var(--u));
+  padding: 0 calc(30 * var(--u)) !important;
+  font-size: calc(22 * var(--u)) !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+.bp-btn.round {
+  width: calc(56 * var(--u));
+  min-height: calc(56 * var(--u));
+  padding: 0 !important;
+}
+.bp-btn-icon,
+.bp-btn-text {
+  position: relative;
+}
+.bp-btn-icon {
+  display: grid;
+  place-items: center;
+}
+.bp-btn svg {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+}
+.bp-btn.round svg {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+}
+.bp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(16 * var(--u));
+}
+.bp-tabs {
+  position: absolute;
+  top: calc(122 * var(--u));
+  right: calc(60 * var(--u));
+  left: calc(60 * var(--u));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  height: calc(66 * var(--u));
+}
+.bp-tabs-row {
+  --fade-a: 0px;
+  --fade-b: 0px;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  min-width: 0;
+  height: 100%;
+  padding: 0 calc(10 * var(--u));
+  overflow: auto hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+}
+.bp-tab {
+  flex: none;
+  height: calc(48 * var(--u));
+  padding: 0 calc(24 * var(--u)) !important;
+  color: #d3d6e8 !important;
+  font-size: calc(22 * var(--u)) !important;
+  font-weight: 700 !important;
+}
+.bp-tab.apart {
+  margin-left: calc(20 * var(--u)) !important;
+}
+.bp-tab[aria-selected="true"],
+.bp-tab.bp-selected {
+  color: #fff !important;
+}
+.bp-tab-text {
+  position: relative;
+}
+.bp-setting {
+  display: flex;
+  align-items: center;
+  gap: calc(30 * var(--u));
+  min-height: calc(78 * var(--u));
+  padding: calc(7 * var(--u)) 0;
+}
+.bp-setting-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  min-width: 0;
+  font-size: calc(24 * var(--u));
+  font-weight: 700;
+}
+.bp-setting-name small {
+  color: var(--bp-soft);
+  font-size: calc(20 * var(--u));
+  font-weight: 550;
+}
+.bp-setting-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(10 * var(--u));
+}
+.bp-step {
+  min-width: calc(108 * var(--u));
+  align-self: center;
+  font-size: calc(26 * var(--u));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* A line of a list. */
+.bp-line {
+  display: flex !important;
+  align-items: center;
+  gap: calc(20 * var(--u));
+  width: 100%;
+  min-height: calc(68 * var(--u));
+  padding: calc(9 * var(--u)) calc(24 * var(--u)) !important;
+  text-align: left;
+}
+.bp-line > :not(.bp-pane) {
+  position: relative;
+}
+.bp-line-before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+}
+.bp-line-before svg {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  color: var(--bright);
+}
+.bp-line-before .bp-thing {
+  height: 100%;
+}
+.bp-line-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 550;
+}
+.bp-line-words strong {
+  overflow: hidden;
+  font-size: calc(23 * var(--u));
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-line-words b {
+  font-weight: 800;
+}
+.bp-line-words .muted,
+.bp-line-words small {
+  color: #d3d6e8;
+}
+.bp-line-words small {
+  font-size: calc(20 * var(--u));
+}
+.bp-line-end {
+  flex: none;
+  color: #d3d6e8;
+  font-variant-numeric: tabular-nums;
+}
+.bp-count {
+  margin-left: calc(10 * var(--u));
+  color: color-mix(in srgb, var(--bright) 58%, #fff);
+  font-variant-numeric: tabular-nums;
+}
+.bp-empty {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(220 * var(--u));
+  margin: calc(30 * var(--u)) auto;
+  max-width: calc(980 * var(--u));
+  padding: calc(40 * var(--u)) calc(60 * var(--u));
+  color: var(--bp-soft);
+  text-align: center;
+}
+.bp-empty p {
+  position: relative;
+}

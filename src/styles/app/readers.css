@@ -730,6 +730,11 @@ input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
   animation: pop-in 160ms var(--ease);
 }
+/* With one of the player's menus open over its bar, what's said there goes to the top, clear of both. */
+.reader.watch:has(.watch-menu) :is(.watch-next, .watch-note) {
+  top: 84px;
+  bottom: auto;
+}
 .season + .season {
   margin-top: 14px;
 }

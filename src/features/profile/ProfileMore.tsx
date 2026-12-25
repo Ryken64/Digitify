@@ -32,7 +32,7 @@ function useCategoryName() {
   return (key: string) => categories.data?.find((c) => c.key === key)?.name ?? key;
 }
 
-const KIND_VERB: Record<string, string> = { read: "Read", watch: "Watched", listen: "Listened to", play: "Played" };
+export const KIND_VERB: Record<string, string> = { read: "Read", watch: "Watched", listen: "Listened to", play: "Played" };
 
 // ---------------------------------------------------------------------------------------------
 // The status line and the achievements by the name
@@ -412,7 +412,7 @@ function DayDialog({ day, onClose }: { day: string; onClose: () => void }) {
 // ---------------------------------------------------------------------------------------------
 // Streaks
 
-const dayLabel = (day: string | null) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
+export const dayLabel = (day: string | null) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
 
 export function StreaksSection() {
   const insights = useQuery({ queryKey: ["profile-insights"], queryFn: api.profileInsights, staleTime: 30_000 });
@@ -466,7 +466,7 @@ const HOURS_GOALS: [string, string][] = [
   ["play", "Hours of playing"],
 ];
 
-function useGoalKinds(): [string, string][] {
+export function useGoalKinds(): [string, string][] {
   const categories = useCategories();
   return useMemo(
     () => [
@@ -479,14 +479,10 @@ function useGoalKinds(): [string, string][] {
   );
 }
 
-export function GoalsSection({ profile }: { profile: Profile }) {
+/** The year's goals, last year's when this one has none yet, and how far along each is. */
+export function useYearGoals(profile: Profile) {
   const year = new Date().getFullYear();
-  const progress = useQuery({ queryKey: ["profile-year", year], queryFn: () => api.profileYearProgress(year), staleTime: 30_000 });
-  const kinds = useGoalKinds();
-  const [editing, setEditing] = useState(false);
-  const goals = profile.yearGoals.year === year ? profile.yearGoals.goals : [];
-  const lastYears = profile.yearGoals.year === year - 1 ? profile.yearGoals.goals : [];
-  const p = progress.data;
+  const p = useQuery({ queryKey: ["profile-year", year], queryFn: () => api.profileYearProgress(year), staleTime: 30_000 }).data;
   const value = (g: YearGoal) => {
     if (!p) return 0;
     if (g.kind === "finished") return p.finished;
@@ -494,6 +490,18 @@ export function GoalsSection({ profile }: { profile: Profile }) {
     if (g.kind.startsWith("finished:")) return p.byCategory.find((c) => c.key === g.kind.slice(9))?.count ?? 0;
     return Math.floor((p[g.kind as "read" | "watch" | "listen" | "play"] ?? 0) / 3600);
   };
+  return {
+    year,
+    goals: profile.yearGoals.year === year ? profile.yearGoals.goals : [],
+    lastYears: profile.yearGoals.year === year - 1 ? profile.yearGoals.goals : [],
+    value,
+  };
+}
+
+export function GoalsSection({ profile }: { profile: Profile }) {
+  const { year, goals, lastYears, value } = useYearGoals(profile);
+  const kinds = useGoalKinds();
+  const [editing, setEditing] = useState(false);
   return (
     <section className="panel profile-section profile-goals">
       <div className="profile-section-head">
@@ -699,9 +707,9 @@ function Columns({ values, labels, label, highlight }: { values: number[]; label
   );
 }
 
-export function InsightsSection() {
-  const insights = useQuery({ queryKey: ["profile-insights"], queryFn: api.profileInsights, staleTime: 30_000 });
-  const i = insights.data;
+/** Where the time goes: the insights, with the time played put together by console and store, the most first. */
+export function useInsights() {
+  const i = useQuery({ queryKey: ["profile-insights"], queryFn: api.profileInsights, staleTime: 30_000 }).data;
   const consoles = useMemo(() => {
     const out = new Map<string, { seconds: number; games: number }>();
     for (const c of i?.consoles ?? []) {
@@ -711,6 +719,11 @@ export function InsightsSection() {
     }
     return [...out.entries()].sort((a, b) => b[1].seconds - a[1].seconds).slice(0, 8);
   }, [i]);
+  return { insights: i, consoles };
+}
+
+export function InsightsSection() {
+  const { insights: i, consoles } = useInsights();
   const weekdays = Array.from({ length: 7 }, (_, d) => new Date(2023, 0, 1 + d).toLocaleDateString(undefined, { weekday: "short" }));
   const hours = Array.from({ length: 24 }, (_, h) => (h % 6 === 0 ? new Date(2023, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" }) : ""));
   const topHour = i && i.hours.some((h) => h > 0) ? i.hours.indexOf(Math.max(...i.hours)) : undefined;
@@ -771,9 +784,9 @@ export function InsightsSection() {
 // ---------------------------------------------------------------------------------------------
 // Timeline
 
-const EVENT_ICON: Record<ProfileEvent["kind"], typeof Award> = { finished: BadgeCheck, completed: Trophy, started: Gamepad2, added: Plus, achievement: Award };
+export const EVENT_ICON: Record<ProfileEvent["kind"], typeof Award> = { finished: BadgeCheck, completed: Trophy, started: Gamepad2, added: Plus, achievement: Award };
 
-function eventText(e: ProfileEvent, games: ArcadeGame[] | undefined): ReactNode {
+export function eventText(e: ProfileEvent, games: ArcadeGame[] | undefined): ReactNode {
   const game = e.id != null ? games?.find((g) => g.id === e.id) : undefined;
   const console = game ? consoleOf(game) : (e.place ?? "");
   switch (e.kind) {
@@ -814,8 +827,8 @@ function eventText(e: ProfileEvent, games: ArcadeGame[] | undefined): ReactNode 
   }
 }
 
-export function TimelineSection() {
-  const games = useGames();
+/** What has happened, by month, the newest first; more of it as it's asked for. */
+export function useTimeline() {
   const timeline = useInfiniteQuery({
     queryKey: ["profile-timeline"],
     queryFn: ({ pageParam }) => api.profileTimeline(pageParam),
@@ -824,7 +837,6 @@ export function TimelineSection() {
     staleTime: 30_000,
   });
   const events = timeline.data?.pages.flat() ?? [];
-  // By month, newest first.
   const months: [string, ProfileEvent[]][] = [];
   for (const e of events) {
     const month = new Date(e.at).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -832,6 +844,12 @@ export function TimelineSection() {
     if (last && last[0] === month) last[1].push(e);
     else months.push([month, [e]]);
   }
+  return { timeline, events, months };
+}
+
+export function TimelineSection() {
+  const games = useGames();
+  const { timeline, events, months } = useTimeline();
   return (
     <section className="panel profile-section profile-timeline">
       <h2>Timeline</h2>

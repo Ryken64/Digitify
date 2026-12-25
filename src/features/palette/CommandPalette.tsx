@@ -104,7 +104,7 @@ export function CommandPalette() {
       { id: "import-folder", group: "Do", label: "Import a folder", icon: <FolderPlus size={17} />, words: "add", run: go(() => void importer.pickFolder()) },
       { id: "import-files", group: "Do", label: "Import files", icon: <FilePlus size={17} />, words: "add", run: go(() => void importer.pickFiles()) },
       { id: "import-url-music", group: "Do", label: "Add music from a link", hint: "YouTube Music, SoundCloud, Bandcamp and more", icon: <LinkIcon size={17} />, words: "url add download song", run: go(() => openImportUrl("music")) },
-      { id: "import-url-videos", group: "Do", label: "Add videos from a link", hint: "YouTube, Twitch, Dailymotion and more", icon: <LinkIcon size={17} />, words: "url add download video", run: go(() => openImportUrl("videos")) },
+      { id: "import-url-videos", group: "Do", label: "Add videos from a link", hint: "YouTube, X, Instagram, TikTok and more", icon: <LinkIcon size={17} />, words: "url add download video twitter x instagram tiktok reel tweet post", run: go(() => openImportUrl("videos")) },
       { id: "import-url-films", group: "Do", label: "Add a movie or a series from a link", hint: "Netflix, Disney+ and more, or a server on your network", icon: <LinkIcon size={17} />, words: "url add movie series film netflix disney streaming network server nas", run: go(() => setFilmLink(true)) },
       {
         id: "theme",

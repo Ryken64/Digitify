@@ -271,11 +271,11 @@ function SelectToggle({ base, collections, itemsShown }: { base: Omit<QueryParam
 }
 
 /**
- * Library's Refresh (D-216): the category (or the whole library) looked at as it is on disk now:
- * new files in its watched folders, files gone or back, and files changed where they are read again.
- * What it found shows under the button for a while.
+ * Library's Refresh (D-216): the whole library looked at as it is on disk now, whichever category is
+ * open (D-381): new files in its watched folders, files gone or back, and files changed where they are
+ * read again. What it found shows under the button for a while.
  */
-function RefreshButton({ category }: { category: string | null }) {
+function RefreshButton() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
@@ -287,7 +287,7 @@ function RefreshButton({ category }: { category: string | null }) {
     setBusy(true);
     setNote(null);
     try {
-      const r = await api.libraryRefresh(category);
+      const r = await api.libraryRefresh(null);
       const parts = [
         r.newFiles ? `${plural(r.newFiles, "new file")} coming in` : null,
         r.updated ? `${plural(r.updated, "item")} updated` : null,
@@ -304,7 +304,7 @@ function RefreshButton({ category }: { category: string | null }) {
   };
   return (
     <span className="refresh-wrap">
-      <button type="button" className="btn" disabled={busy} title="Look again for new, changed and missing files" onClick={() => void run()}>
+      <button type="button" className="btn" disabled={busy} title="Look again for new, changed and missing files in the whole library" onClick={() => void run()}>
         <RefreshCw size={16} className={busy ? "spin" : undefined} /> Refresh
       </button>
       {note && (
@@ -668,7 +668,7 @@ export function LibraryView({
                   <SelectToggle base={params} collections={[]} itemsShown={!onlyCollections} />
                 </HeadSlot>
                 <HeadSlot name="refresh" shown={!base.search && !sets}>
-                  <RefreshButton category={base.category ?? null} />
+                  <RefreshButton />
                 </HeadSlot>
               </>
             }
@@ -776,9 +776,9 @@ export function LibraryView({
             {layout === "shelf" && (
               <>
                 <div className="segmented" role="group" aria-label="Shelf style">
-                  {(["covers", "spines"] as const).map((style) => (
+                  {(["covers", "3d"] as const).map((style) => (
                     <button key={style} type="button" aria-pressed={preferences.shelfStyle === style} onClick={() => update({ shelfStyle: style })}>
-                      {style === "covers" ? "Covers" : "Spines"}
+                      {style === "covers" ? "Covers" : "3D"}
                     </button>
                   ))}
                 </div>

@@ -5,12 +5,14 @@ interface EmbedState {
   /** Seconds, when the player reports it. */
   time: number | null;
   duration: number | null;
+  /** The service said its player won't play it now: too many asking, or not there any more. */
+  refused?: boolean;
 }
 
 /**
  * Play, pause and seek a service's embedded player from Digitify's own buttons (Big Picture's,
  * driven by a controller), through the messages each embed accepts: YouTube's IFrame API
- * (`enablejsapi=1`), SoundCloud's Widget API, and Spotify's embed. The embed keeps its own controls.
+ * (`enablejsapi=1`), SoundCloud's Widget API, Spotify's embed and TikTok's player. The embed keeps its own controls.
  */
 export function useEmbedControl(frame: RefObject<HTMLIFrameElement | null>, provider: string) {
   const [state, setState] = useState<EmbedState>({ playing: false, time: null, duration: null });
@@ -21,8 +23,8 @@ export function useEmbedControl(frame: RefObject<HTMLIFrameElement | null>, prov
     (message: object) => {
       const target = frame.current?.contentWindow;
       if (!target) return;
-      // YouTube and SoundCloud read JSON text; Spotify's embed reads the object.
-      target.postMessage(provider === "spotify" ? message : JSON.stringify(message), "*");
+      // YouTube and SoundCloud read JSON text; Spotify's and TikTok's embeds read the object.
+      target.postMessage(provider === "spotify" ? message : provider === "tiktok" ? { ...message, "x-tiktok-player": true } : JSON.stringify(message), "*");
     },
     [frame, provider],
   );
@@ -67,6 +69,15 @@ export function useEmbedControl(frame: RefObject<HTMLIFrameElement | null>, prov
             duration: typeof payload.duration === "number" ? payload.duration / 1000 : null,
           });
         }
+      } else if (provider === "tiktok") {
+        if (data.type === "onPlayerError" || data.type === "onError") setState((s) => ({ ...s, playing: false, refused: true }));
+        else if (data.type === "onStateChange" && typeof data.value === "number") {
+          const playing = data.value === 1 || data.value === 3;
+          setState((s) => ({ ...s, playing, refused: s.refused && !playing }));
+        } else if (data.type === "onCurrentTime" && data.value && typeof data.value === "object") {
+          const { currentTime, duration } = data.value as { currentTime?: unknown; duration?: unknown };
+          setState((s) => ({ ...s, time: typeof currentTime === "number" ? currentTime : s.time, duration: typeof duration === "number" && duration > 0 ? duration : s.duration }));
+        }
       }
     };
     window.addEventListener("message", onMessage);
@@ -85,6 +96,7 @@ export function useEmbedControl(frame: RefObject<HTMLIFrameElement | null>, prov
   const toggle = useCallback(() => {
     if (provider === "youtube") post({ event: "command", func: latest.current.playing ? "pauseVideo" : "playVideo", args: [] });
     else if (provider === "soundcloud") post({ method: "toggle" });
+    else if (provider === "tiktok") post({ type: latest.current.playing ? "pause" : "play" });
     else post({ command: "toggle" });
     setState((s) => ({ ...s, playing: !s.playing }));
   }, [post, provider]);
@@ -94,11 +106,19 @@ export function useEmbedControl(frame: RefObject<HTMLIFrameElement | null>, prov
       const to = Math.max(0, (latest.current.time ?? 0) + by);
       if (provider === "youtube") post({ event: "command", func: "seekTo", args: [to, true] });
       else if (provider === "soundcloud") post({ method: "seekTo", value: to * 1000 });
+      else if (provider === "tiktok") post({ type: "seekTo", value: to });
       else post({ command: "seek", timestamp: to * 1000 });
       setState((s) => ({ ...s, time: to }));
     },
     [post, provider],
   );
 
-  return { state, onLoad, toggle, seek };
+  /** Loads the player again, as if just opened. */
+  const again = useCallback(() => {
+    setState({ playing: false, time: null, duration: null });
+    // eslint-disable-next-line no-self-assign
+    if (frame.current) frame.current.src = frame.current.src;
+  }, [frame]);
+
+  return { state, onLoad, toggle, seek, again };
 }

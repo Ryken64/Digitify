@@ -101,6 +101,8 @@ export function duration(ms: number | null | undefined): string {
 
 export function longDuration(seconds: number | null | undefined): string {
   if (!seconds || seconds <= 0) return "";
+  // A short clip, in seconds: never "0 min".
+  if (seconds < 60) return `${Math.max(1, Math.floor(seconds))} s`;
   const h = Math.floor(seconds / 3600);
   const m = Math.round((seconds % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;

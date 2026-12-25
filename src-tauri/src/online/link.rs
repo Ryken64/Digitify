@@ -57,7 +57,7 @@ impl LinkKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
     pub provider: Provider,
-    /// "YouTube", "YouTube Music", "Spotify", "SoundCloud" or "Web".
+    /// "YouTube", "YouTube Music", "Spotify", "SoundCloud", "X", "Instagram", "TikTok" or "Web".
     pub service: &'static str,
     pub kind: LinkKind,
     pub id: String,
@@ -162,6 +162,62 @@ pub fn detect(raw: &str) -> AppResult<Link> {
                 _ => Err(AppError::msg("That SoundCloud link isn't a track or a set. Open the track or set itself and copy its link.")),
             }
         }
+        // Posts on X (D-389), Twitter's old address and the ones people share so a post shows in chats
+        // included. One of a post's several videos has its number at the end.
+        "x.com" | "twitter.com" | "mobile.x.com" | "mobile.twitter.com" | "fxtwitter.com" | "vxtwitter.com" | "fixupx.com" | "fixvx.com" => {
+            let post = match segments.as_slice() {
+                ["i", "web", "status", id, rest @ ..] => Some(("i", *id, rest)),
+                [user, "status" | "statuses", id, rest @ ..] if valid_id(user, 40) => Some((*user, *id, rest)),
+                // A broadcast or a Space.
+                ["i", kind @ ("broadcasts" | "events" | "spaces"), id, ..] if valid_id(id, 40) => {
+                    return Ok(Link { provider: Provider::Site, service: "X", kind: LinkKind::Video, id: id.to_string(), url: format!("https://x.com/i/{kind}/{id}") });
+                }
+                _ => None,
+            };
+            let digits = |s: &str, max: usize| !s.is_empty() && s.len() <= max && s.chars().all(|c| c.is_ascii_digit());
+            match post {
+                Some((user, id, rest)) if digits(id, 25) => {
+                    let number = match rest {
+                        ["video" | "photo", n, ..] if digits(n, 2) => format!("/video/{n}"),
+                        _ => String::new(),
+                    };
+                    Ok(Link { provider: Provider::Site, service: "X", kind: LinkKind::Video, id: id.to_string(), url: format!("https://x.com/{user}/status/{id}{number}") })
+                }
+                _ => Err(AppError::msg("That X link isn't a post. Open the post with the video and copy its link.")),
+            }
+        }
+        // Posts, reels and videos on Instagram (D-389).
+        "instagram.com" | "instagr.am" | "ddinstagram.com" => {
+            let code = match segments.as_slice() {
+                ["share", ..] => return Err(AppError::msg("That's Instagram's share link. Open it in your browser and copy the address of the post or reel it opens.")),
+                ["stories", ..] => return Err(AppError::msg("Instagram asks to sign in for stories, and Digitify doesn't sign in.")),
+                [kind @ ("p" | "tv" | "reel" | "reels"), code, ..] | [_, kind @ ("p" | "tv" | "reel" | "reels"), code, ..] if valid_id(code, 64) => Some((if *kind == "reels" { "reel" } else { kind }, *code)),
+                _ => None,
+            };
+            match code {
+                Some((kind, code)) => Ok(Link { provider: Provider::Site, service: "Instagram", kind: LinkKind::Video, id: code.to_string(), url: format!("https://www.instagram.com/{kind}/{code}/") }),
+                None => Err(AppError::msg("That Instagram link isn't a post or a reel. Open the one with the video and copy its link.")),
+            }
+        }
+        // Videos on TikTok (D-402), by their address or the short one its Share gives, which yt-dlp follows.
+        "tiktok.com" | "vm.tiktok.com" | "vt.tiktok.com" => {
+            let digits = |s: &str| (15..=25).contains(&s.len()) && s.chars().all(|c| c.is_ascii_digit());
+            let short = |code: &str| valid_id(code, 40);
+            match (host.as_str(), segments.as_slice()) {
+                ("tiktok.com", [user, "photo", ..]) if user.starts_with('@') => Err(AppError::msg("That TikTok post has photos, not a video.")),
+                ("tiktok.com", [user, "video", id, ..]) if user.starts_with('@') && digits(id) && user.len() <= 60 && user[1..].chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '-')) => {
+                    Ok(Link { provider: Provider::Site, service: "TikTok", kind: LinkKind::Video, id: id.to_string(), url: format!("https://www.tiktok.com/{user}/video/{id}") })
+                }
+                // The players pages embed, and old addresses: the video's number is all they say.
+                ("tiktok.com", ["embed", "v2", id, ..] | ["embed", id, ..] | ["player", "v1", id, ..] | ["v", id, ..]) if digits(id.trim_end_matches(".html")) => {
+                    let id = id.trim_end_matches(".html");
+                    Ok(Link { provider: Provider::Site, service: "TikTok", kind: LinkKind::Video, id: id.to_string(), url: format!("https://www.tiktok.com/@_/video/{id}") })
+                }
+                ("tiktok.com", ["t", code, ..]) if short(code) => Ok(Link { provider: Provider::Site, service: "TikTok", kind: LinkKind::Video, id: code.to_string(), url: format!("https://www.tiktok.com/t/{code}/") }),
+                ("vm.tiktok.com" | "vt.tiktok.com", [code, ..]) if short(code) => Ok(Link { provider: Provider::Site, service: "TikTok", kind: LinkKind::Video, id: code.to_string(), url: format!("https://{host}/{code}/") }),
+                _ => Err(AppError::msg("That TikTok link isn't a video. Open the video and copy its link.")),
+            }
+        }
         _ => {
             // A direct link to a media file, recognized by its extension.
             let name = segments.last().copied().unwrap_or_default();
@@ -222,12 +278,33 @@ mod tests {
         assert_eq!(d("https://www.youtube.com/@SomeChannel/shorts").3, "@SomeChannel/shorts");
         assert_eq!(detect("https://youtube.com/channel/UCabc_DEF-123/featured").unwrap().url, "https://www.youtube.com/channel/UCabc_DEF-123/videos");
         assert_eq!(d("https://vimeo.com/76979871#t=1").0, Site);
+        // X and Instagram (D-389): the same post from any of its addresses, without what tracks it.
+        let url = |raw: &str| detect(raw).unwrap().url;
+        for raw in ["https://x.com/someone/status/1577719286659006464?s=20&t=abc", "twitter.com/someone/status/1577719286659006464", "https://mobile.twitter.com/someone/statuses/1577719286659006464", "https://vxtwitter.com/someone/status/1577719286659006464"] {
+            assert_eq!(url(raw), "https://x.com/someone/status/1577719286659006464", "{raw}");
+        }
+        assert_eq!(url("https://x.com/i/web/status/1575560063510810624"), "https://x.com/i/status/1575560063510810624");
+        assert_eq!(url("https://x.com/someone/status/1577719286659006464/video/2"), "https://x.com/someone/status/1577719286659006464/video/2");
+        assert_eq!(d("https://x.com/someone/status/1577719286659006464/video/2"), (Site, "X", Video, "1577719286659006464".into()));
+        assert_eq!(url("https://www.instagram.com/reel/Chunk8-jurw/?igsh=abc%3D%3D"), "https://www.instagram.com/reel/Chunk8-jurw/");
+        assert_eq!(url("https://www.instagram.com/reels/Chunk8-jurw"), "https://www.instagram.com/reel/Chunk8-jurw/");
+        assert_eq!(url("https://www.instagram.com/someone/p/BQ0eAlwhDrw/?img_index=2"), "https://www.instagram.com/p/BQ0eAlwhDrw/");
+        assert_eq!(d("instagram.com/p/BQ0eAlwhDrw"), (Site, "Instagram", Video, "BQ0eAlwhDrw".into()));
+        // TikTok (D-402).
+        for raw in ["https://www.tiktok.com/@some.one_1/video/7106594312292453675?is_from_webapp=1&sender_device=pc", "tiktok.com/@some.one_1/video/7106594312292453675"] {
+            assert_eq!(url(raw), "https://www.tiktok.com/@some.one_1/video/7106594312292453675", "{raw}");
+        }
+        assert_eq!(d("https://www.tiktok.com/@someone/video/7106594312292453675"), (Site, "TikTok", Video, "7106594312292453675".into()));
+        assert_eq!(url("https://vm.tiktok.com/ZMabc123/?k=1"), "https://vm.tiktok.com/ZMabc123/");
+        assert_eq!(url("https://www.tiktok.com/t/ZTabc123/"), "https://www.tiktok.com/t/ZTabc123/");
+        assert_eq!(url("https://www.tiktok.com/player/v1/6718335390845095173?autoplay=1"), "https://www.tiktok.com/@_/video/6718335390845095173");
+        assert_eq!(url("https://m.tiktok.com/v/6718335390845095173.html"), "https://www.tiktok.com/@_/video/6718335390845095173");
         assert_eq!(d("https://example.com/page.html").0, Site);
     }
 
     #[test]
     fn other_links_are_refused() {
-        for bad in ["", "hello", "ftp://example.com/a.mp3", "file:///C:/a.mp3", "https://localhost/page", "https://www.youtube.com/feed/history", "https://open.spotify.com/artist/abc", "https://soundcloud.com/artist-name"] {
+        for bad in ["", "hello", "ftp://example.com/a.mp3", "file:///C:/a.mp3", "https://localhost/page", "https://www.youtube.com/feed/history", "https://open.spotify.com/artist/abc", "https://soundcloud.com/artist-name", "https://x.com/someone", "https://x.com/home", "https://x.com/someone/status/abc", "https://www.instagram.com/someone/", "https://www.instagram.com/stories/someone/123/", "https://www.instagram.com/share/reel/BAabc", "https://www.tiktok.com/@someone", "https://www.tiktok.com/@someone/photo/7106594312292453675", "https://www.tiktok.com/foryou", "https://www.tiktok.com/@someone/video/abc"] {
             assert!(detect(bad).is_err(), "{bad}");
         }
     }

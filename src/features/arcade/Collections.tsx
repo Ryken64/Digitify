@@ -30,11 +30,11 @@ const NO_RULES: ArcadeCollectionRules = { include: "", match: "all", exclude: ""
 /** Favorites, the collection every Arcade has (D-149): its games are the favorite ones. */
 export const FAVORITES_ID = 0;
 const FAVORITES: ArcadeCollection = { id: FAVORITES_ID, name: "Favorites", dynamic: false, rules: null, games: [] };
-export const isFavorites = (collection: ArcadeCollection) => collection.id === FAVORITES_ID;
+const isFavorites = (collection: ArcadeCollection) => collection.id === FAVORITES_ID;
 /** Completed, every Arcade's second collection (D-169): the games marked as completed. */
 export const COMPLETED_ID = -1;
 const COMPLETED: ArcadeCollection = { id: COMPLETED_ID, name: "Completed", dynamic: false, rules: null, games: [] };
-export const isCompleted = (collection: ArcadeCollection) => collection.id === COMPLETED_ID;
+const isCompleted = (collection: ArcadeCollection) => collection.id === COMPLETED_ID;
 /** Favorites and Completed: always there, never renamed or deleted. */
 const isDefault = (collection: ArcadeCollection) => isFavorites(collection) || isCompleted(collection);
 /** One of the default collections by its id. */

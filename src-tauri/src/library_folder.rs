@@ -44,6 +44,11 @@ impl LibraryFolder {
         self.root.join("cache").join("previews")
     }
 
+    /// What songs do moment by moment (D-382), heard when first wanted, for the music's visuals.
+    pub fn analysis_dir(&self) -> PathBuf {
+        self.root.join("cache").join("analysis")
+    }
+
     /// Managed copies made by "Copy into library" imports.
     pub fn media_dir(&self) -> PathBuf {
         self.root.join("media")

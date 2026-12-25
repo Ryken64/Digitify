@@ -11,7 +11,7 @@ import { EBOOK_SIZES, EBOOK_SPACINGS, usePreferences, type EbookPreferences } fr
 import { libraryChanged } from "../../lib/queries";
 import { useActivity } from "../../lib/activity";
 import { READER_PAD } from "../bigpicture/Launcher";
-import { BpClock, PlayerHints, useButtonNames, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
+import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
 import { actionFor, hint, isTyping } from "../../lib/shortcuts";
 import { Switch } from "../../components/common";
 import { WindowButtons } from "../../components/TitleBar";
@@ -136,7 +136,7 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
   settingsRef.current = settings;
   const ambient = useAmbient();
   useAmbientHold("reading", ambient.music.pauseWhileReading);
-  const { shown, setShown, poke, barProps } = useAutoHide();
+  const { shown, setShown, poke, hide, barProps } = useAutoHide();
   const [fullscreen, toggleFullscreen] = useFullscreen();
 
   const root = useRef<HTMLDivElement>(null);
@@ -146,19 +146,18 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
   const nudgeRef = useRef(useActivity(book.itemId, "read", true));
   // In Big Picture the controller turns pages, zooms and closes, and A brings the controls to move
   // through like a console (D-071).
-  const driving = usePlayerController(root, READER_PAD, poke);
+  const [panel, setPanel] = useState<"toc" | "type" | "bookmarks" | null>(null);
+  const driving = usePlayerController(root, READER_PAD, { poke, hide }, panel !== null);
   const bigPicture = useBigPicture();
-  const buttons = useButtonNames();
   const hints = usePlayerHints(driving, [
-    { keys: ["◀", "▶"], label: "Turn pages" },
-    { keys: ["LT", "RT"], label: "Zoom" },
-    { keys: [buttons.y], label: "Bookmark" },
+    { of: ["left", "right"], label: "Turn pages" },
+    { of: ["lt", "rt"], label: "Zoom" },
+    { of: ["y"], label: "Bookmark" },
   ]);
   const [state, setState] = useState<{ status: "opening" | "ready" } | { status: "failed"; message: string }>({ status: "opening" });
   const [toc, setToc] = useState<TocItem[]>([]);
   const [rtl, setRtl] = useState(false);
   const [location, setLocation] = useState<Location | null>(null);
-  const [panel, setPanel] = useState<"toc" | "type" | "bookmarks" | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [atEnd, setAtEnd] = useState(false);
   const ready = state.status === "ready";
@@ -326,7 +325,7 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
       doc.addEventListener("keydown", (e) => input.current.key(e));
       doc.addEventListener("click", (e) => input.current.click(e, doc));
       doc.addEventListener("wheel", (e) => input.current.wheel(e), { passive: false });
-      doc.addEventListener("mousemove", () => poke());
+      doc.addEventListener("mousemove", (event) => poke(event));
       // Middle-clicking a link would ask for a new window.
       doc.addEventListener("auxclick", (e) => (e.target as Element | null)?.closest?.("a[href]") && e.preventDefault());
     };

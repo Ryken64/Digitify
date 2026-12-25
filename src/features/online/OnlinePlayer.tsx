@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Cloud, ExternalLink } from "lucide-react";
-import { api, errorText, onLinux, type ItemDetail, type OnlineSource } from "../../lib/api";
+import { Cloud, ExternalLink, RefreshCw } from "lucide-react";
+import { api, errorText, onLinux, type ItemDetail, type OnlineSource, saidShape } from "../../lib/api";
 import { useItem } from "../../lib/queries";
 import { BackButton } from "../../components/BackButton";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { useKeptVolume } from "../../lib/sound";
+import { useEmbedControl } from "./embedControl";
 
 /**
  * Where YouTube's player is hosted from: on Linux a local http page (D-032), since the interface's
@@ -37,41 +38,59 @@ export function embedUrl(source: OnlineSource, origin: string, host: string | nu
       return `https://open.spotify.com/embed/${source.kind}/${id}`;
     case "soundcloud":
       return `https://w.soundcloud.com/player/?url=${encodeURIComponent(source.url)}&auto_play=true&visual=true`;
+    // TikTok's own player for pages (D-402); a short link saved as it came has no number to give it.
+    case "tiktok":
+      return /^\d{15,25}$/.test(source.externalId) ? `https://www.tiktok.com/player/v1/${id}?autoplay=1&rel=0&description=1` : null;
     default:
       return null;
   }
 }
 
+/** Said when a service's player won't play it just now (D-402). */
+export const refusal = (service: string) => `${service} isn't playing this here right now. Try again in a while, download a copy from its page, or open it on ${service}.`;
+
 function Player({ item, source }: { item: ItemDetail; source: OnlineSource }) {
   const [error, setError] = useState<string | null>(null);
   const host = useEmbedHost();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const { state, again } = useEmbedControl(frame, source.provider);
   // A link Digitify plays itself, at the online player's kept volume (D-289); a site's own player has its own.
   const sound = useKeptVolume("online");
   const embed = host === undefined ? null : embedUrl(source, window.location.origin, host);
+  const upright = source.provider === "tiktok" || saidShape(item.metadata) === "tall";
   const tall = source.provider === "spotify" ? (source.kind === "track" ? 352 : 480) : undefined;
   const open = () => void api.onlineOpen(item.id).catch((reason) => setError(errorText(reason)));
   return (
     <>
-      <div className={`online-stage${item.handler === "audio" && source.provider !== "youtube" ? " audio" : ""}`} style={tall ? { height: tall } : undefined}>
-        {host === undefined ? null : embed ? (
-          <iframe
-            key={embed}
-            src={embed}
-            title={`${item.title} on ${source.service}`}
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
-        ) : item.handler === "audio" ? (
-          <audio ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
-        ) : (
-          <video ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
-        )}
+      <div className="online-room">
+        <div className={`online-stage${item.handler === "audio" && source.provider !== "youtube" ? " audio" : upright ? " upright" : ""}`} style={tall ? { height: tall } : undefined}>
+          {host === undefined ? null : embed ? (
+            <iframe
+              key={embed}
+              ref={frame}
+              src={embed}
+              title={`${item.title} on ${source.service}`}
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          ) : item.handler === "audio" ? (
+            <audio ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
+          ) : (
+            <video ref={sound.ref} src={source.url} controls autoPlay onVolumeChange={sound.onVolumeChange} />
+          )}
+        </div>
       </div>
       <div className="online-actions">
-        <p className="hint">
-          <Cloud size={14} aria-hidden /> Plays in {source.service}'s own player and needs an internet connection; it isn't available offline. If it won't play here, open it on {source.service}.
+        <p className="hint" role={state.refused ? "status" : undefined}>
+          <Cloud size={14} aria-hidden />{" "}
+          {state.refused ? refusal(source.service) : <>Plays in {source.service}'s own player and needs an internet connection; it isn't available offline. If it won't play here, open it on {source.service}.</>}
         </p>
+        {state.refused && (
+          <button type="button" className="btn" onClick={again}>
+            <RefreshCw size={16} /> Try again
+          </button>
+        )}
         <button type="button" className="btn" onClick={open}>
           <ExternalLink size={16} /> Open on {source.service}
         </button>
@@ -105,7 +124,7 @@ export function OnlinePlayerPage() {
             doesn't send you back here. */}
         <BackButton fallback={() => void navigate({ to: "/item/$id", params: { id } })} />
         <div>
-          <h1 className="display">{data?.title ?? " "}</h1>
+          <h1 className="display" title={data?.title}>{data?.title ?? " "}</h1>
           {source && (
             <span className="chip online-chip">
               <Cloud size={12} /> {source.service} · Online

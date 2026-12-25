@@ -42,7 +42,7 @@ export function DoneBadge({ size = 13 }: { size?: number }) {
  * How far along an item is, on its cover (D-178): a bar while it's under way, the small check once
  * it's finished; nothing for Videos, which always play from the start and keep no progress.
  */
-export function ProgressMark({ item, className = "card-progress" }: { item: { progress?: number | null; completed?: boolean; category?: string | null }; className?: string }) {
+function ProgressMark({ item, className = "card-progress" }: { item: { progress?: number | null; completed?: boolean; category?: string | null }; className?: string }) {
   if (item.category === "videos") return null;
   if (isFinished(item)) return <DoneBadge />;
   if (!item.progress || item.progress <= 0) return null;

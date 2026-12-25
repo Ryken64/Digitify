@@ -258,6 +258,15 @@ mod tests {
     }
 }
 
+/// A test run (`DIGITIFY_NO_LAUNCH` set) opens nothing of this computer's: no game, launcher, emulator
+/// or web page. A controller in the owner's hands reaches the test's window too.
+pub fn outside_allowed() -> std::io::Result<()> {
+    match std::env::var_os("DIGITIFY_NO_LAUNCH") {
+        Some(_) => Err(std::io::Error::other("Test mode (DIGITIFY_NO_LAUNCH): nothing outside Digitify is opened.")),
+        None => Ok(()),
+    }
+}
+
 /// Opens a link or app target the way the system does (a web page in the browser; `steam://`,
 /// `com.epicgames.launcher://` or `heroic://` in its launcher; `shell:AppsFolder\\…` on Windows).
 /// Windows: the shell itself (`ShellExecuteW`), not `explorer.exe`, which falls back to opening a
@@ -266,6 +275,7 @@ mod tests {
 pub fn open_link(target: &str) -> std::io::Result<()> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    outside_allowed()?;
     let (verb, target) = (wide("open"), wide(target));
     let result = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
     if result as isize <= 32 {
@@ -276,5 +286,6 @@ pub fn open_link(target: &str) -> std::io::Result<()> {
 
 #[cfg(not(windows))]
 pub fn open_link(target: &str) -> std::io::Result<()> {
+    outside_allowed()?;
     host_command("xdg-open").arg(target).spawn().map(|_| ())
 }

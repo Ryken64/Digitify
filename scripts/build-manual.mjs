@@ -58,8 +58,8 @@ const browsers =
         join(process.env.ProgramFiles ?? "C:\\Program Files", "Google\\Chrome\\Application\\chrome.exe"),
       ]
     : ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge"];
-const browser = browsers.find((path) => existsSync(path));
-if (!browser) {
+const installed = browsers.filter((path) => existsSync(path));
+if (!installed.length) {
   console.error("No Edge, Chrome or Chromium found to print the manual with.");
   process.exit(1);
 }
@@ -72,8 +72,17 @@ writeFileSync(
     `<script>document.fonts.ready.then(() => { const full = [...document.querySelectorAll("section.page")].map((page, index) => { const over = Math.max(page.scrollHeight - page.clientHeight, page.scrollWidth - page.clientWidth); return over > 1 ? "page " + (index + 1) + " by " + Math.ceil(over / 3.78) + " mm" : ""; }).filter(Boolean); document.body.setAttribute("data-full", full.join("; ") || "none"); });</script></body>`,
   ),
 );
-const dom = execFileSync(browser, ["--headless=new", "--disable-gpu", "--virtual-time-budget=4000", `--user-data-dir=${join(work, "profile")}`, "--dump-dom", pathToFileURL(check).href], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-const full = /data-full="([^"]*)"/.exec(dom)?.[1];
+// The first browser that answers: some Edge versions (159) hand the page to another process and say nothing.
+let browser = installed[0];
+let full;
+for (const [index, candidate] of installed.entries()) {
+  const dom = execFileSync(candidate, ["--headless=new", "--disable-gpu", "--no-first-run", "--virtual-time-budget=4000", `--user-data-dir=${join(work, `profile-${index}`)}`, "--dump-dom", pathToFileURL(check).href], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  full = /data-full="([^"]*)"/.exec(dom)?.[1];
+  if (full) {
+    browser = candidate;
+    break;
+  }
+}
 if (full !== "none") {
   console.error(full ? `Too much on a page, which would be cut: ${full}.` : "Couldn't check the manual's pages.");
   process.exit(1);

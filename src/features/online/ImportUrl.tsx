@@ -70,6 +70,7 @@ function merged(found: OnlinePreview[], failed: string[]): OnlinePreview {
   });
   return {
     ...found[0],
+    service: [...new Set(found.map((preview) => preview.service))].join(", "),
     kind: "playlist",
     collection: true,
     title: plural(found.length + failed.length, "link"),
@@ -78,6 +79,9 @@ function merged(found: OnlinePreview[], failed: string[]): OnlinePreview {
     notes: [...found.flatMap((preview) => preview.notes), ...failed],
   };
 }
+
+/** One post of X or Instagram with several videos in it (D-389): a post, not a playlist. */
+const isPost = (preview: OnlinePreview) => preview.kind === "video" && ["x", "instagram", "tiktok"].includes(preview.provider);
 
 /** What each kind of link menu takes (D-134): the sites it downloads from, and what's online only. */
 const SITES = {
@@ -89,7 +93,7 @@ const SITES = {
   },
   video: {
     what: "Videos, playlists and channels, downloaded into Videos (or saved online).",
-    sites: ["YouTube", "Twitch (past broadcasts)", "Dailymotion", "Internet Archive", "Bilibili", "Vimeo (videos that don't ask to sign in)"],
+    sites: ["YouTube", "X (Twitter)", "Instagram (posts and reels)", "TikTok", "Twitch (past broadcasts)", "Dailymotion", "Internet Archive", "Bilibili", "Vimeo (videos that don't ask to sign in)"],
     online: "Live streams: saved online until they're over.",
     files: "Direct links to video files: MP4, MKV, WebM, MOV.",
   },
@@ -192,7 +196,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
     });
     if (was.count !== found.length) {
       const one = found.length === 1 && links.length === 1 ? found[0] : null;
-      setGroup(one?.collection ?? false);
+      setGroup(!!one?.collection && !isPost(one));
       setGroupName(one?.title ?? "");
       setInto("new");
       lastClicked.current = null;
@@ -226,7 +230,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
   const seconds = picked.reduce((sum, entry) => sum + (entry.durationSec ?? 0), 0);
   const toDownload = download ? picked.filter((entry) => entry.downloadable && entry.existing == null) : [];
   const size = toDownload.reduce((sum, entry) => sum + ((entry.durationSec ?? 0) * rate(quality, mode === "music") * 1000) / 8, 0);
-  const totals = [plural(picked.length, "item") + " selected", seconds > 0 ? longDuration(seconds) : null, size > 0 ? `about ${bytes(size)} to download` : null].filter(Boolean).join(" · ");
+  const totals = [plural(picked.length, "item") + " selected", seconds >= 60 ? longDuration(seconds) : seconds > 0 ? `${Math.round(seconds)} s` : null, size > 0 ? `about ${bytes(size)} to download` : null].filter(Boolean).join(" · ");
 
   const start = async () => {
     if (!preview || picked.length === 0 || !category) return;
@@ -329,7 +333,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
                 ? "Paste another link to add it"
                 : mode === "music"
                   ? "Paste a link to a song, album or playlist (or several)"
-                  : "Paste a link to a video, playlist or channel (or several)"
+                  : "Paste a link to a video, post, playlist or channel (or several)"
             }
             aria-label="Link"
             value={url}
@@ -370,7 +374,7 @@ export function ImportUrlDialog({ category, onClose }: { category: string | null
             {preview.thumbnail ? <img src={preview.thumbnail} alt="" className="url-thumb" referrerPolicy="no-referrer" /> : <span className="url-thumb" />}
             <div className="url-preview-text">
               <span className="eyebrow">
-                {preview.service} · {preview.collection ? `${preview.kind === "album" ? "Album" : "Playlist"} · ${entries.length.toLocaleString()} items` : mode === "music" ? "Music" : "Video"}
+                {preview.service} · {links.length > 1 ? plural(entries.length, "item") : preview.collection ? `${isPost(preview) ? "Post" : preview.kind === "album" ? "Album" : "Playlist"} · ${plural(entries.length, "item")}` : mode === "music" ? "Music" : "Video"}
               </span>
               <strong>{preview.title}</strong>
               {preview.creator && <span className="muted url-preview-creator">{preview.creator}</span>}

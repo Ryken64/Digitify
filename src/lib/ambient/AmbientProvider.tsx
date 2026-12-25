@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ambientUrl, api, errorText, type MusicSource } from "../api";
+import { useBigPicture } from "../bigpicture";
 import { usePreferences, type MenuMusic, type MusicPreferences } from "../preferences";
 import { ambientEngine, type ChannelId, type ChannelSpec, type PieceName } from "./engine";
 
@@ -59,6 +60,7 @@ const NO_PLAYLIST: PlaylistInfo = { loading: false, tracks: 0, unavailable: 0, t
 const THEME_TITLES: Record<PieceName, string> = {
   lounge: "Digitify Main Menu Music",
   settings: "Digitify Settings Music",
+  cube: "Digitify Cube Music",
   bigpicture: "Digitify Big Picture Music",
   rewind: "Digitify Rewind Music",
 };
@@ -128,13 +130,14 @@ function useInterfaceSounds(enabled: boolean) {
       if (target === current) return;
       current = target;
       const now = performance.now();
-      if (!target || now - last < 70) return;
+      // Big Picture has sounds of its own (D-391).
+      if (!target || now - last < 70 || target.closest(".bp")) return;
       last = now;
       ambientEngine.uiSound("hover");
     };
     const press = (element: Element | null) => {
       const target = element?.closest(PRESS_TARGETS);
-      if (!target || target.matches(":disabled, [aria-disabled='true'], [data-disabled]")) return;
+      if (!target || target.matches(":disabled, [aria-disabled='true'], [data-disabled]") || target.closest(".bp")) return;
       ambientEngine.uiSound("press");
     };
     const down = (event: PointerEvent) => {
@@ -200,8 +203,10 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   const engine = useSyncExternalStore(ambientEngine.subscribe, ambientEngine.getState);
   // The Rewind (D-355) plays its own music over whichever menu it opened on.
   const [scenes, setScenes] = useState<readonly { token: symbol; id: MenuId }[]>([]);
+  // Whatever's open in Big Picture, a book or a film too, it's still Big Picture (D-395).
   const routeMenu = useMenu();
-  const menu: ChannelId = scenes.length ? scenes[scenes.length - 1].id : routeMenu;
+  const bigPicture = useBigPicture();
+  const menu: ChannelId = scenes.length ? scenes[scenes.length - 1].id : bigPicture ? "bigpicture" : routeMenu;
   // A menu whose music is off (D-208), or that plays the main menu's while that's off, is silent.
   const ownSource = menu === "main" ? null : music[MENU_KEYS[menu]].source;
   const menuOff = ownSource === "off" || ((ownSource === null || ownSource === "main") && music.source === "off");
@@ -213,8 +218,10 @@ export function AmbientProvider({ children }: { children: ReactNode }) {
   // What each menu plays (D-174): the main menu its theme or the user's music; Settings and Big
   // Picture their own theme, the main menu's music, or music of their own.
   const mainSpec: ChannelSpec = music.source === "custom" ? { id: "main", mode: "custom", piece: "lounge" } : { id: "main", mode: "piece", piece: "lounge" };
+  // Big Picture's theme is the cube's since D-391; the one it had before is there to choose.
+  const theme = (id: MenuId, own: MenuMusic): PieceName => (id === "bigpicture" && own.source !== "classic" ? "cube" : id);
   const menuSpec = (id: MenuId, own: MenuMusic): ChannelSpec =>
-    own.source === "main" ? mainSpec : own.source === "custom" ? { id, mode: "custom", piece: id } : { id, mode: "piece", piece: id };
+    own.source === "main" ? mainSpec : own.source === "custom" ? { id, mode: "custom", piece: theme(id, own) } : { id, mode: "piece", piece: theme(id, own) };
   const specs: Record<ChannelId, ChannelSpec> = {
     main: mainSpec,
     settings: menuSpec("settings", music.settingsMusic),

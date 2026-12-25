@@ -70,7 +70,8 @@ fn site_of(url: &str) -> (String, String) {
         "tiktok" => "TikTok".to_string(),
         "archive" => "Internet Archive".to_string(),
         "nicovideo" => "Niconico".to_string(),
-        "x" | "twitter" => "X".to_string(),
+        // Twitter's old address is X's too: one key for both (D-389).
+        "x" | "twitter" => return ("x".to_string(), "X".to_string()),
         other => {
             let mut chars = other.chars();
             chars.next().map(|first| first.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
@@ -81,6 +82,53 @@ fn site_of(url: &str) -> (String, String) {
 
 fn ytdlp_thumbnail(value: &Value) -> Option<String> {
     text(value, &["thumbnail"]).or_else(|| value["thumbnails"].as_array().and_then(|all| all.iter().rev().find_map(|t| text(t, &["url"]))))
+}
+
+/// Sites where a video is part of a post (D-389): its name is what the post says, and a post with
+/// several has one address for them all, so each is told apart by its own id.
+pub const POST_SITES: &[&str] = &["x", "instagram", "tiktok"];
+
+/// A post's words as a title: its first line, without the links in it, cut at a word.
+fn post_title(words: &str) -> Option<String> {
+    let words = words.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'");
+    let line = words
+        .lines()
+        .map(|line| line.split_whitespace().filter(|word| !word.starts_with("https://") && !word.starts_with("http://")).collect::<Vec<_>>().join(" "))
+        .find(|line| line.chars().any(char::is_alphanumeric))?;
+    // The hashtags at its end say nothing of it, unless they're all there is.
+    let said: Vec<&str> = line.split(' ').collect();
+    let kept = said.len() - said.iter().rev().take_while(|word| word.starts_with('#')).count();
+    let line = if kept > 0 { said[..kept].join(" ") } else { line };
+    if line.chars().count() <= 90 {
+        return Some(line);
+    }
+    let short: String = line.chars().take(90).collect();
+    let cut = short.rfind(' ').filter(|at| *at > 40).unwrap_or(short.len());
+    Some(format!("{}…", short[..cut].trim_end_matches([' ', ',', '.', ':', ';', '-'])))
+}
+
+/// A post's video under its own name and address (D-389). `place`: which one it is, of a post with several.
+fn as_post(mut item: Entry, value: &Value, post: &Value, place: Option<usize>) -> Entry {
+    let words = text(value, &["description"]).or_else(|| text(post, &["description"]));
+    let title = words.as_deref().and_then(post_title).unwrap_or_else(|| match item.creator.as_deref() {
+        Some(creator) => format!("Video by {creator}"),
+        None => format!("Video from {}", item.service),
+    });
+    let page = item.url.split(['?', '#']).next().unwrap_or_default().to_string();
+    (item.title, item.url) = match place {
+        Some(n) if item.provider == "x" => (format!("{title} #{n}"), format!("{}/video/{n}", page.split("/video/").next().unwrap_or_default())),
+        Some(n) => (format!("{title} #{n}"), format!("{page}?img_index={n}")),
+        None => (title, item.url),
+    };
+    item
+}
+
+/// A video's size as the service says it, when it says both (D-403).
+fn size_of(value: &Value) -> (Option<i64>, Option<i64>) {
+    match (value["width"].as_i64(), value["height"].as_i64()) {
+        (Some(width), Some(height)) if width > 0 && height > 0 => (Some(width), Some(height)),
+        _ => (None, None),
+    }
 }
 
 /// One entry from yt-dlp's description of a video or song (a playlist's entries are briefer).
@@ -116,6 +164,11 @@ fn ytdlp_entry(link: &Link, value: &Value, audio: bool) -> Option<Entry> {
     };
     item.creator = ["artist", "creator", "channel", "uploader"].iter().find_map(|k| text(value, &[k])).map(|c| c.trim_end_matches(" - Topic").to_string());
     item.duration_sec = value["duration"].as_f64().filter(|d| *d > 0.0);
+    (item.width, item.height) = size_of(value);
+    // A list of YouTube's Shorts (D-403) doesn't say their size, only what they are.
+    if item.width.is_none() && text(value, &["url"]).is_some_and(|url| url.contains("youtube.com/shorts/")) {
+        (item.width, item.height) = (Some(9), Some(16));
+    }
     let hidden = item.title.starts_with("[Private") || item.title.starts_with("[Deleted");
     match (value["availability"].as_str(), value["live_status"].as_str()) {
         _ if hidden => {
@@ -149,16 +202,28 @@ fn from_ytdlp(link: &Link, info: &Value, audio: bool) -> AppResult<Preview> {
         }
         item
     };
+    let is_post = |item: &Entry| POST_SITES.contains(&item.provider.as_str());
     if info["_type"].as_str() == Some("playlist") {
         let listed: Vec<Value> = info["entries"].as_array().cloned().unwrap_or_default();
+        // A post's photos (D-389) have nothing to play.
+        let post = POST_SITES.contains(&link.service.to_ascii_lowercase().as_str());
+        let listed: Vec<Value> = listed.into_iter().filter(|value| !post || value["formats"].as_array().is_none_or(|f| !f.is_empty()) && (value["formats"].is_array() || value["url"].is_string())).collect();
+        if post && listed.is_empty() {
+            return Err(AppError::msg("There's no video in that post."));
+        }
+        let several = listed.len() > 1;
         // A channel's entries don't repeat its name.
         let owner = ["channel", "uploader"].iter().find_map(|k| text(info, &[k])).map(|c| c.trim_end_matches(" - Topic").to_string());
         let entries: Vec<Entry> = listed
             .iter()
-            .filter_map(|value| ytdlp_entry(link, value, audio))
-            .map(|mut item| {
+            .enumerate()
+            .filter_map(|(place, value)| ytdlp_entry(link, value, audio).map(|item| (place, value, item)))
+            .map(|(place, value, mut item)| {
                 if item.creator.is_none() {
                     item.creator = owner.clone();
+                }
+                if is_post(&item) {
+                    item = as_post(item, value, info, several.then_some(place + 1));
                 }
                 mark(item)
             })
@@ -182,7 +247,7 @@ fn from_ytdlp(link: &Link, info: &Value, audio: bool) -> AppResult<Preview> {
             service,
             kind: link.kind.key().into(),
             collection: true,
-            title: text(info, &["title"]).unwrap_or_else(|| "Playlist".into()),
+            title: if post { text(info, &["description"]).as_deref().and_then(post_title) } else { None }.or_else(|| text(info, &["title"])).unwrap_or_else(|| "Playlist".into()),
             creator: owner,
             thumbnail: ytdlp_thumbnail(info).or_else(|| entries.iter().find_map(|e| e.thumbnail.clone())),
             audio,
@@ -190,7 +255,11 @@ fn from_ytdlp(link: &Link, info: &Value, audio: bool) -> AppResult<Preview> {
             notes,
         });
     }
-    let item = mark(ytdlp_entry(link, info, audio).ok_or_else(|| AppError::msg("Digitify can't find anything to download at that link."))?);
+    let mut item = ytdlp_entry(link, info, audio).ok_or_else(|| AppError::msg("Digitify can't find anything to download at that link."))?;
+    if is_post(&item) {
+        item = as_post(item, info, info, None);
+    }
+    let item = mark(item);
     let mut preview = single(link, item, Vec::new());
     preview.provider = preview.entries[0].provider.clone();
     preview.service = preview.entries[0].service.clone();
@@ -217,6 +286,8 @@ fn entry(link: &Link, kind: LinkKind, id: &str, url: &str, title: String, audio:
         creator: None,
         duration_sec: None,
         thumbnail: None,
+        width: None,
+        height: None,
         audio,
         downloadable: false,
         download: None,
@@ -305,6 +376,8 @@ fn youtube(link: &Link, key: Option<&str>, tool: Option<&YtDlp>) -> AppResult<Pr
         let mut item = entry(link, link.kind, &link.id, &link.url, text(&info, &["title"]).unwrap_or_else(|| link.service.into()), audio);
         item.creator = text(&info, &["author_name"]);
         item.thumbnail = text(&info, &["thumbnail_url"]);
+        // Its player's size, a Short's upright.
+        (item.width, item.height) = size_of(&info);
         let notes = if link.kind == LinkKind::Playlist {
             vec!["Without a YouTube key the playlist is saved as one link. Add a key in Settings › Online services to see and pick each video.".into()]
         } else {
@@ -738,5 +811,39 @@ mod tests {
         let video: Value = serde_json::from_str(r#"{"id":"1","title":"Short film","uploader":"Studio","webpage_url":"https://vimeo.com/1","duration":300,"vcodec":"avc1"}"#).unwrap();
         let preview = from_ytdlp(&site, &video, false).unwrap();
         assert_eq!((preview.service.as_str(), preview.entries[0].provider.as_str(), preview.entries[0].audio), ("Vimeo", "vimeo", false));
+    }
+
+    #[test]
+    fn posts_and_their_videos() {
+        assert_eq!(site_of("https://twitter.com/a/status/1"), site_of("https://x.com/a/status/1"));
+        assert_eq!(post_title("Are you sure? https://t.co/GpgYi9xMJI").as_deref(), Some("Are you sure?"));
+        assert_eq!(post_title("\u{1F389}\n\nBig news &amp; more\nThe rest").as_deref(), Some("Big news & more"));
+        assert_eq!(post_title("https://t.co/GpgYi9xMJI"), None);
+        let long = post_title(&"word ".repeat(40)).unwrap();
+        assert!(long.ends_with("word…") && long.chars().count() <= 91, "{long}");
+
+        // One video in the post: named after its words, or its author when it has none.
+        let link = link::detect("https://twitter.com/studio/status/11").unwrap();
+        let one: Value = serde_json::from_str(r#"{"id":"90","title":"Studio - Out now... ","description":"Out now https://t.co/x","uploader":"Studio","duration":3.2,"webpage_url":"https://x.com/studio/status/11","formats":[{"format_id":"1"}]}"#).unwrap();
+        let preview = from_ytdlp(&link, &one, false).unwrap();
+        let entry = &preview.entries[0];
+        assert_eq!((entry.provider.as_str(), entry.service.as_str(), entry.title.as_str(), entry.url.as_str()), ("x", "X", "Out now", "https://x.com/studio/status/11"));
+        assert_eq!(entry.creator.as_deref(), Some("Studio"));
+        assert!(entry.downloadable && entry.ytdlp);
+
+        // Several: each has its own address and name, and a photo among them isn't listed.
+        let several = r#"{"_type":"playlist","id":"P","title":"Post by someone","description":"A day out\nwith friends","channel":"someone","entries":[
+            {"id":"A1","title":"Video by someone","webpage_url":"https://www.instagram.com/p/P/","formats":[{"format_id":"1"}]},
+            {"id":"A2","title":"Video by someone","webpage_url":"https://www.instagram.com/p/P/","formats":[]},
+            {"id":"A3","title":"Video by someone","webpage_url":"https://www.instagram.com/p/P/","formats":[{"format_id":"1"}]}]}"#;
+        let link = link::detect("https://www.instagram.com/p/P/").unwrap();
+        let preview = from_ytdlp(&link, &serde_json::from_str(several).unwrap(), false).unwrap();
+        assert_eq!((preview.service.as_str(), preview.title.as_str(), preview.entries.len()), ("Instagram", "A day out", 2));
+        assert_eq!(preview.entries[1].title, "A day out #2");
+        assert_eq!(preview.entries[1].external_id, "A3");
+        assert_eq!(preview.entries[1].download.as_deref(), Some("https://www.instagram.com/p/P/?img_index=2"));
+        assert_eq!(preview.entries[0].creator.as_deref(), Some("someone"));
+        let photos: Value = serde_json::from_str(r#"{"_type":"playlist","id":"P","title":"Post by someone","entries":[{"id":"A1","webpage_url":"https://www.instagram.com/p/P/","formats":[]}]}"#).unwrap();
+        assert!(from_ytdlp(&link, &photos, false).unwrap_err().to_string().contains("no video"));
     }
 }

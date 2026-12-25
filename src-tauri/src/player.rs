@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Child;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -54,6 +54,8 @@ static NEXT_PIPE: AtomicU32 = AtomicU32::new(1);
 #[derive(Default)]
 pub struct PlayerState {
     session: Mutex<Option<Session>>,
+    /// Goes up with every start and every stop: a video still opening knows it isn't wanted any more (D-407).
+    turn: AtomicU64,
 }
 
 struct Session {
@@ -75,6 +77,7 @@ pub async fn start_with(
     options: &[String],
 ) -> AppResult<()> {
     stop(app, state);
+    let turn = state.turn.load(Ordering::SeqCst);
     let app = app.clone();
 
     let window = window.clone();
@@ -87,8 +90,10 @@ pub async fn start_with(
     #[allow(unused_mut)]
     let mut mpv = crate::tools::host_command(mpv_path()?);
     // On Wayland desktops mpv has to draw through X11 (XWayland) to land in our window (`--wid`).
+    // Without the variable, Wayland's library tries `wayland-0`, the usual one, and an mpv such as Ubuntu 22.04's
+    // then opens a window of its own: a name that isn't there leaves it only X11 (D-397).
     #[cfg(target_os = "linux")]
-    mpv.env_remove("WAYLAND_DISPLAY");
+    mpv.env("WAYLAND_DISPLAY", "digitify-uses-x11").env_remove("WAYLAND_SOCKET");
     let spawned = mpv
         .args([
             "--no-config".to_string(),
@@ -117,6 +122,8 @@ pub async fn start_with(
             format!("--log-file={}", log_file.display()),
         ])
         .args(options)
+        // The outputs that draw in our window: without 3D it would try SDL's first, a window of its own (D-397).
+        .args(if cfg!(target_os = "linux") { &["--vo=gpu,x11"][..] } else { &[][..] })
         // The system's media card is Digitify's own (D-058, D-168); only the bundled mpv (Windows) knows this.
         .args(if cfg!(windows) { &["--media-controls=no"][..] } else { &[][..] })
         .spawn();
@@ -157,11 +164,18 @@ pub async fn start_with(
     }
     send(&commands, json!({ "command": ["loadfile", source] }));
 
-    *lock(state)? = Some(Session {
-        child,
-        host,
-        commands,
-    });
+    let session = Session { child, host, commands };
+    // Closed, or another one opened, while this one was opening: it ends here, or it would play on with nobody
+    // to close it.
+    {
+        let mut guard = lock(state)?;
+        if state.turn.load(Ordering::SeqCst) != turn {
+            drop(guard);
+            end(&app, session);
+            return Err(AppError::msg("The video was closed."));
+        }
+        *guard = Some(session);
+    }
     log::info!("video player started (mpv pid {})", lock(state)?.as_ref().map_or(0, |s| s.child.id()));
     Ok(())
 }
@@ -266,9 +280,16 @@ pub fn shutdown(app: &AppHandle) {
 /// Asks mpv to quit, then cleans up on a helper thread so the window thread never blocks:
 /// mpv's window is a child of ours, and tearing it down needs our window thread to respond.
 fn stop(app: &AppHandle, state: &PlayerState) {
-    let Some(mut session) = state.session.lock().ok().and_then(|mut guard| guard.take()) else {
-        return;
-    };
+    let session = state.session.lock().ok().and_then(|mut guard| {
+        state.turn.fetch_add(1, Ordering::SeqCst);
+        guard.take()
+    });
+    if let Some(session) = session {
+        end(app, session);
+    }
+}
+
+fn end(app: &AppHandle, mut session: Session) {
     send(&session.commands, json!({ "command": ["quit"] }));
     let app = app.clone();
     std::thread::spawn(move || {

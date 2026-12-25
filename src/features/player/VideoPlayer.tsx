@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { copyPlaying } from "../../lib/copyFiles";
 import { Marquee } from "../../components/Marquee";
-import { api, artworkUrl, errorText, onLinux, type CastDevice, type WatchTarget } from "../../lib/api";
+import { api, artworkUrl, errorText, onLinux, type CastDevice, type WatchTarget, saidShape } from "../../lib/api";
 import { setVideoNow } from "../../lib/discord";
 import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
 import { useMusic } from "../../lib/music/MusicProvider";
@@ -42,10 +42,11 @@ import { Cover } from "../../components/common";
 import { useCoverShape } from "../../lib/preferences";
 import { useActivity } from "../../lib/activity";
 import { VIDEO_PAD } from "../bigpicture/Launcher";
-import { BpClock, PlayerHints, useButtonNames, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
+import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
 import { WindowButtons } from "../../components/TitleBar";
-import { useBigPicture } from "../../lib/bigpicture";
+import { bigPictureActive, useBigPicture } from "../../lib/bigpicture";
 import { SeekBar } from "../../components/SeekBar";
+import { usePad } from "../../lib/gamepad";
 import { actionFor, hint, isTyping } from "../../lib/shortcuts";
 import { useAutoHide, useFullscreen } from "../reader/chrome";
 import { pip } from "../../lib/pip";
@@ -184,7 +185,7 @@ function Curtain({ itemId, title, shown }: { itemId: number | null; title?: stri
   const shapeOf = useCoverShape();
   const data = itemId != null ? item.data : undefined;
   const backdrop = data ? ((data.metadata as Record<string, unknown>).backdropKey as string | undefined) : undefined;
-  const look = data ? shapeOf({ handler: data.handler, category: data.category, coverShape: (data.metadata as Record<string, unknown>).coverShape as never }) : null;
+  const look = data ? shapeOf({ handler: data.handler, category: data.category, coverShape: saidShape(data.metadata) }) : null;
   return (
     <div className={`watch-curtain${shown ? "" : " gone"}`} aria-hidden={!shown}>
       {(backdrop || data?.coverKey) && (
@@ -318,7 +319,7 @@ function VideoPlayer({ source }: { source: Source }) {
   useEffect(() => {
     if (music.active && !music.paused) music.pause();
   }, []);
-  const { shown, poke, barProps } = useAutoHide();
+  const { shown, poke, hide, barProps } = useAutoHide();
   const [fullscreen, toggleFullscreen] = useFullscreen();
 
   const root = useRef<HTMLDivElement>(null);
@@ -333,6 +334,8 @@ function VideoPlayer({ source }: { source: Source }) {
   const soundKeyRef = useRef(soundKey);
   soundKeyRef.current = soundKey;
   const [error, setError] = useState<string | null>(null);
+  /** Its file opened, and mpv couldn't play it: said in its place, its bar still there for another one. */
+  const [broken, setBroken] = useState(false);
   const [playback, setPlayback] = useState<Playback>(EMPTY);
   const [menu, setMenu] = useState<"speed" | "audio" | "subs" | "chapters" | "marks" | "cast" | null>(null);
   const [castPending, setCastPending] = useState<string | null>(null);
@@ -355,7 +358,7 @@ function VideoPlayer({ source }: { source: Source }) {
     window.setTimeout(
       () => {
         if (window.history.length > 1) window.history.back();
-        else if (source.kind === "disc") void navigate({ to: "/discs" });
+        else if (source.kind === "disc") void (bigPictureActive() ? navigate({ to: "/bp", search: { screen: "library", scope: "discs" } }) : navigate({ to: "/discs" }));
         else void navigate({ to: "/item/$id", params: { id } });
       },
       document.documentElement.dataset.motion === "off" ? 0 : 180,
@@ -391,6 +394,7 @@ function VideoPlayer({ source }: { source: Source }) {
         setPlayback((state) => apply(state, name, payload.data));
       } else if (payload.event === "end-file" && (payload as { reason?: string }).reason === "error") {
         setError("This video can't be played. The file may be damaged, or use a format mpv can't read.");
+        setBroken(true);
       }
     });
     return () => void unlisten.then((stop) => stop());
@@ -401,6 +405,7 @@ function VideoPlayer({ source }: { source: Source }) {
     setTarget(null);
     setReady(false);
     setError(null);
+    setBroken(false);
     // Shown at the volume mpv is told to start at, until mpv reports it.
     setPlayback({ ...EMPTY, volume: preferences.volumes[source.kind === "disc" ? "films" : "video"] });
     setCountdown(null);
@@ -479,7 +484,7 @@ function VideoPlayer({ source }: { source: Source }) {
       const scale = window.devicePixelRatio;
       let { left, top, width, height } = r;
       // On Linux the video window covers the page (D-031): it waits behind the curtain, gives way
-      // to an open menu, and leaves room for the bars while they show.
+      // to an open menu, and leaves room for the bars while they show, and for what's said over it.
       if (onLinux) {
         const bars = latestLayout.current;
         if (!bars.ready || bars.menu) {
@@ -487,11 +492,15 @@ function VideoPlayer({ source }: { source: Source }) {
           top = -10;
           width = 1;
           height = 1;
-        } else if (bars.shown && root.current) {
-          const upper = root.current.querySelector(".reader-bar.top")?.getBoundingClientRect();
-          const lower = root.current.querySelector(".watch-bar")?.getBoundingClientRect();
-          const from = upper ? Math.max(top, upper.bottom) : top;
-          const to = lower ? Math.min(top + height, lower.top - 8) : top + height;
+        } else if (root.current) {
+          // Where each one rests, not where it is on its way in (D-392).
+          const over = root.current.getBoundingClientRect().top;
+          const part = (selector: string) => root.current?.querySelector<HTMLElement>(selector);
+          const upper = bars.shown ? part(".reader-bar.top") : null;
+          const lower = bars.shown ? part(".watch-bar") : null;
+          const said = part(".watch-next, .watch-note");
+          const from = upper ? Math.max(top, over + upper.offsetTop + upper.offsetHeight) : top;
+          const to = Math.min(top + height, ...[lower, said].map((below) => (below ? over + below.offsetTop - 8 : Infinity)));
           top = from;
           height = Math.max(1, to - from);
         }
@@ -566,7 +575,7 @@ function VideoPlayer({ source }: { source: Source }) {
   useEffect(() => () => setVideoNow(null), []);
   // In Big Picture the controller plays, seeks, changes the volume and closes, and A brings the
   // controls to move through like a console (D-071).
-  const driving = usePlayerController(root, VIDEO_PAD, poke);
+  const driving = usePlayerController(root, VIDEO_PAD, { poke, hide }, playback.paused || playback.ended || menu !== null || countdown !== null);
   const bigPicture = useBigPicture();
   // In Videos, previous and next are the videos before and after this one in the library view it
   // was opened from (D-091). Movies & Series stay with what's playing (D-174): a movie has no
@@ -604,12 +613,19 @@ function VideoPlayer({ source }: { source: Source }) {
     if (backCorners) handToCorner();
     void navigate({ to: "/item/$id", params: { id: String(target.itemId) } });
   };
-  const buttons = useButtonNames();
-  const hints = usePlayerHints(driving, [
-    { keys: [buttons.x], label: "Play / pause" },
-    { keys: ["LB", "RB"], label: "Skip" },
-    { keys: ["RT"], label: "Next episode" },
+  const playing = usePlayerHints(driving, [
+    { of: ["x"], label: "Play / pause" },
+    { of: ["lb", "rb"], label: "Skip" },
+    { of: ["rt"], label: "Next episode" },
   ]);
+  // What can't be played has no controls to bring: A and B both go back (D-395).
+  const cannot = broken || (!target && !!error);
+  const hints = cannot ? [{ of: ["accept", "back"] as const, label: "Back" }] : playing;
+  usePad((action) => {
+    if (action !== "back" && action !== "accept") return;
+    close();
+    return true;
+  }, cannot);
 
   // A seek or a wait for data that takes a moment shows a spinner, so it's clear the click landed.
   const waiting = playback.seeking || playback.buffering;
@@ -697,6 +713,8 @@ function VideoPlayer({ source }: { source: Source }) {
           goNext();
           break;
         case "video.close":
+          // Esc closed something of its own over the player, as the sleep timer's menu.
+          if (event.defaultPrevented) return;
           if (menu) setMenu(null);
           else if (fullscreen) void toggleFullscreen();
           else back();
@@ -720,16 +738,16 @@ function VideoPlayer({ source }: { source: Source }) {
   const [fast, setFast] = useState(false);
   // On Linux the video window covers the page where it is: at 2× the bars stay, so the 2× tag in
   // the top bar shows (D-185).
-  const showBars = shown || driving || playback.paused || menu !== null || !target || countdown !== null || (fast && onLinux);
+  const showBars = shown || driving || playback.paused || menu !== null || !target || broken || countdown !== null || (fast && onLinux);
   // In a window the bars are docked, the picture between them; full screen they float over it and
   // hide while it plays (D-288).
   const docked = !fullscreen && !bigPicture;
   const barsHidden = !docked && !showBars;
   // What the Linux video window keeps clear of (see `place`), read when it's placed again.
-  latestLayout.current = { shown: showBars, menu: menu !== null, ready: ready && !leaving };
+  latestLayout.current = { shown: showBars, menu: menu !== null, ready: ready && !leaving && !broken };
   useEffect(() => {
     if (onLinux) placeRef.current?.();
-  }, [showBars, menu, ready, leaving]);
+  }, [showBars, menu, ready, leaving, broken, resumed, countdown !== null]);
   // Picking an option closes its menu.
   const choose = (_: void) => setMenu(null);
   // At the end, the play button starts the video again from the beginning.
@@ -846,7 +864,7 @@ function VideoPlayer({ source }: { source: Source }) {
         </div>
       )}
 
-      {!target && (
+      {(!target || broken) && (
         <div className="reader-message">
           {error ? (
             <>
@@ -891,7 +909,7 @@ function VideoPlayer({ source }: { source: Source }) {
           )}
         </div>
         <div className="reader-title" data-tauri-drag-region>
-          <Marquee className="reader-name" text={target?.title ?? "Opening…"} />
+          <Marquee className="reader-name" text={target?.title ?? (error ? (watched.data?.title ?? "") : "Opening…")} />
           {target?.episode && <Marquee className="reader-sub" text={target.episode} />}
         </div>
         <div className="reader-bar-side end" data-tauri-drag-region>

@@ -11,7 +11,7 @@ import { usePreferences, type ReaderPreferences } from "../../lib/preferences";
 import { libraryChanged } from "../../lib/queries";
 import { useActivity } from "../../lib/activity";
 import { READER_PAD } from "../bigpicture/Launcher";
-import { BpClock, PlayerHints, useButtonNames, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
+import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
 import { actionFor, hint, isTyping } from "../../lib/shortcuts";
 import { WindowButtons } from "../../components/TitleBar";
 import { useBigPicture } from "../../lib/bigpicture";
@@ -87,7 +87,7 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
   const [chapters, setChapters] = useState<Chapter[]>(book.chapters);
   const [direction, setDirection] = useState(book.direction);
   const [zoom, setZoom] = useState(1);
-  const { shown: chrome, setShown: setChrome, poke, barProps } = useAutoHide();
+  const { shown: chrome, setShown: setChrome, poke, hide, barProps } = useAutoHide();
   const [fullscreen, toggleFullscreen] = useFullscreen();
   const [motion, setMotion] = useState<"next" | "prev" | null>(null);
   const [panel, setPanel] = useState<"display" | "bookmarks" | "contents" | null>(null);
@@ -283,13 +283,12 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
   const nudge = useActivity(book.itemId, "read", true);
   // In Big Picture the controller turns pages, zooms and closes, and A brings the controls to move
   // through like a console (D-071).
-  const driving = usePlayerController(root, READER_PAD, poke);
+  const driving = usePlayerController(root, READER_PAD, { poke, hide }, panel !== null);
   const bigPicture = useBigPicture();
-  const buttons = useButtonNames();
   const hints = usePlayerHints(driving, [
-    { keys: ["◀", "▶"], label: "Turn pages" },
-    { keys: ["LT", "RT"], label: "Zoom" },
-    { keys: [buttons.y], label: "Bookmark" },
+    { of: ["left", "right"], label: "Turn pages" },
+    { of: ["lt", "rt"], label: "Zoom" },
+    { of: ["y"], label: "Bookmark" },
   ]);
   useEffect(nudge, [reached, nudge]);
   const latest = useRef(reached);

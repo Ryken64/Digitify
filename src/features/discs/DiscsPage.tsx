@@ -1,40 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BackButton } from "../../components/BackButton";
 import { AudioLines, ChevronRight, Disc3, Download, FileIcon, Film, Folder, FolderOpen, HardDriveDownload, Music, Pause, Play, RefreshCw, ShieldAlert, ShieldCheck, Square, TriangleAlert, Upload, X } from "lucide-react";
-import { api, cdTrackUrl, errorText, type DiscContents, type DiscJob, type DiscTitle, type DriveInfo, driveName, onLinux } from "../../lib/api";
-import { useAmbientHold } from "../../lib/ambient/AmbientProvider";
+import { api, errorText, type DiscContents, type DiscJob, type DiscTitle, type DriveInfo, driveName, onLinux } from "../../lib/api";
 import { DISC_KINDS, useDiscs } from "../../lib/discs";
-import { useMusic } from "../../lib/music/MusicProvider";
 import { bytes, duration } from "../../lib/format";
 import { libraryChanged } from "../../lib/queries";
-import { useKeptVolume } from "../../lib/sound";
-
-function languages(codes: string[]): string {
-  const names = new Intl.DisplayNames(undefined, { type: "language" });
-  const list = codes.map((code) => {
-    if (!code) return "Unknown";
-    try {
-      return names.of(code) ?? code;
-    } catch {
-      return code;
-    }
-  });
-  return list.length ? list.join(", ") : "None";
-}
+import { jobPhase, jobRunning, languages, useDiscAudio } from "./play";
 
 function JobRow({ job }: { job: DiscJob }) {
   const { dismissJob } = useDiscs();
-  const running = job.phase !== "done" && job.phase !== "failed" && job.phase !== "cancelled";
-  const phase = {
-    reading: job.kind === "rip" ? "Reading and verifying" : "Copying",
-    encoding: "Encoding",
-    importing: "Adding to your library",
-    done: "Done",
-    failed: "Failed",
-    cancelled: "Cancelled",
-  }[job.phase];
+  const running = jobRunning(job);
+  const phase = jobPhase(job);
   return (
     <div className={`disc-job ${job.phase}`} role="status">
       <div className="disc-job-head">
@@ -71,10 +49,6 @@ function JobRow({ job }: { job: DiscJob }) {
 }
 
 function AudioDisc({ letter, contents }: { letter: string; contents: Extract<DiscContents, { kind: "audio" }> }) {
-  const music = useMusic();
-  const audio = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState<number | null>(null);
-  const [paused, setPaused] = useState(true);
   const [album, setAlbum] = useState(contents.album ?? "");
   const [artist, setArtist] = useState(contents.artist ?? "");
   const [year, setYear] = useState("");
@@ -82,23 +56,7 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
   const [titles, setTitles] = useState<Record<number, string>>(() => Object.fromEntries(contents.tracks.map((t) => [t.number, t.title ?? ""])));
   const [selected, setSelected] = useState<Set<number>>(() => new Set(contents.tracks.filter((t) => t.audio).map((t) => t.number)));
   const [error, setError] = useState<string | null>(null);
-  useAmbientHold("media", playing !== null && !paused);
-  // An audio CD's tracks play at their kept volume, set in Settings › Sound (D-289).
-  const sound = useKeptVolume("disc");
-
-  const play = (number: number) => {
-    const element = audio.current;
-    if (!element) return;
-    if (playing === number) {
-      if (element.paused) void element.play();
-      else element.pause();
-      return;
-    }
-    if (music.active && !music.paused) music.pause();
-    element.src = cdTrackUrl(letter, number);
-    setPlaying(number);
-    void element.play().catch((reason) => setError(errorText(reason)));
-  };
+  const { playing, paused, play, props: sound } = useDiscAudio(letter, contents.tracks, setError);
   const rip = async () => {
     setError(null);
     try {
@@ -114,7 +72,6 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
       setError(errorText(reason));
     }
   };
-  const audioTracks = contents.tracks.filter((t) => t.audio);
   return (
     <div className="disc-body">
       <div className="field-row three">
@@ -172,21 +129,7 @@ function AudioDisc({ letter, contents }: { letter: string; contents: Extract<Dis
           </li>
         ))}
       </ol>
-      <audio
-        ref={(element) => {
-          audio.current = element;
-          sound.ref(element);
-        }}
-        onVolumeChange={sound.onVolumeChange}
-        onPlay={() => setPaused(false)}
-        onPause={() => setPaused(true)}
-        onEnded={() => {
-          const next = audioTracks.find((t) => t.number > (playing ?? 0));
-          if (next) play(next.number);
-          else setPlaying(null);
-        }}
-        onError={() => playing !== null && setError("This track can't be read from the disc.")}
-      />
+      <audio {...sound} />
       <div className="disc-actions">
         <button type="button" className="btn btn-primary" disabled={selected.size === 0 || !album.trim()} onClick={() => void rip()}>
           <HardDriveDownload size={16} /> Rip {selected.size} track{selected.size === 1 ? "" : "s"} to your library
@@ -409,7 +352,7 @@ function DiscArt({ media, size, missing = false }: { media: DriveInfo["media"] |
 }
 
 /** What a drive does, shown whether there's one or not (D-359); the kind of the disc in lights up. */
-const DISC_CAN = [
+export const DISC_CAN = [
   { key: "audio", icon: Music, title: "Audio CDs", text: "Play them here, or rip them into your music as FLAC or WAV, each track checked as it's read." },
   { key: "video", icon: Film, title: "DVDs and Blu-rays", text: "Home-made ones show their titles, chapters and languages, play, and import as videos." },
   { key: "data", icon: FolderOpen, title: "Data discs", text: "Browse their folders and import the files you pick into your library." },

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Copy, ImagePlus, Move, Trash } from "lucide-react";
-import { api, artworkUrl, errorText, type CoverShape, type ItemDetail } from "../../lib/api";
+import { DropdownMenu } from "radix-ui";
+import { ChevronDown, Copy, ImagePlus, Move, Trash } from "lucide-react";
+import { api, artworkUrl, errorText, type CoverShape, type ItemDetail, saidShape } from "../../lib/api";
 import { coverShapeOf, SHAPE_ASPECT, usePreferences } from "../../lib/preferences";
 import { libraryChanged } from "../../lib/queries";
 import { Cover, coverViewOf } from "../../components/common";
@@ -25,8 +26,7 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
   const [borrowing, setBorrowing] = useState(false);
   const metadata = item.metadata as Record<string, unknown>;
   const backdrop = metadata.backdropKey as string | undefined;
-  const ownShape = metadata.coverShape as CoverShape | undefined;
-  const shape = coverShapeOf({ handler: item.handler, category: item.category, coverShape: ownShape }, preferences.coverShapes);
+  const shape = coverShapeOf({ handler: item.handler, category: item.category, coverShape: saidShape(metadata) }, preferences.coverShapes);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -43,7 +43,7 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
   };
   // One that matches the default isn't stored.
   const setShape = (value: CoverShape) => {
-    const usual = coverShapeOf({ handler: item.handler, category: item.category }, preferences.coverShapes);
+    const usual = coverShapeOf({ handler: item.handler, category: item.category, coverShape: saidShape({ ...metadata, coverShape: undefined }) }, preferences.coverShapes);
     void run(() => api.itemsBulk([item.id], [{ op: "setCoverShape", shape: value === usual ? null : value }]));
   };
   const setColor = (color: string | null) => void run(() => api.itemsBulk([item.id], [{ op: "setCoverColor", color }]));
@@ -86,19 +86,31 @@ export function ItemAppearance({ item }: { item: ItemDetail }) {
           {item.handler !== "image" && (
             <div className="appearance-row">
               <span className="eyebrow">Artwork</span>
-              <button type="button" className="btn btn-sm" onClick={() => void pick("Choose artwork").then((path) => (path ? run(() => api.itemSetCover(item.id, path)) : undefined))}>
-                <ImagePlus size={14} /> Change artwork…
-              </button>
-              {/* Another item's cover, framed as it is there (D-375). */}
-              <button type="button" className="btn btn-sm" onClick={() => setBorrowing(true)}>
-                <Copy size={14} /> From another item…
-              </button>
-              {/* Framed as you like (D-184), as a profile picture is. */}
-              {item.coverKey && (
-                <button type="button" className="btn btn-sm" onClick={() => setAdjusting(true)}>
-                  <Move size={14} /> Adjust…
-                </button>
-              )}
+              {/* One menu for its artwork (D-380), as a game's Cover is in Arcade (D-121). */}
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button type="button" className="btn btn-sm">
+                    <ImagePlus size={14} /> Edit artwork <ChevronDown size={13} />
+                  </button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content className="menu" align="start" sideOffset={6}>
+                    <DropdownMenu.Item className="menu-item" onSelect={() => void pick("Choose artwork").then((path) => (path ? run(() => api.itemSetCover(item.id, path)) : undefined))}>
+                      <ImagePlus size={17} /> Change artwork…
+                    </DropdownMenu.Item>
+                    {/* Another item's cover, framed as it is there (D-375). */}
+                    <DropdownMenu.Item className="menu-item" onSelect={() => setBorrowing(true)}>
+                      <Copy size={17} /> From another item…
+                    </DropdownMenu.Item>
+                    {/* Framed as you like (D-184), as a profile picture is. */}
+                    {item.coverKey && (
+                      <DropdownMenu.Item className="menu-item" onSelect={() => setAdjusting(true)}>
+                        <Move size={17} /> Adjust…
+                      </DropdownMenu.Item>
+                    )}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
             </div>
           )}
           {shapes && (

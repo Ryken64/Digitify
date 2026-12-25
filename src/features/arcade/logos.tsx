@@ -120,17 +120,25 @@ export function LogoMark({ name, size, className = "platform-logo" }: { name: st
   );
 }
 
+/** The same symbol's shapes, to draw it large elsewhere (on the back of a game's case in Big Picture, D-401), in a box of 24 by 24. */
+export function logoShapes(name: string): { path: string; faint?: string; evenOdd: boolean; bolder?: { d: string; width: number; cut?: boolean } } | null {
+  const key = SAME_AS[name] ?? name;
+  return PATHS[key] ? { path: PATHS[key], faint: DEPTH[key], evenOdd: EVEN_ODD.has(key), bolder: BOLDER[key] } : null;
+}
+/** The name of a game's symbol: its store for PC games, else its console. Minecraft's games wear Xbox's (D-236). */
+export function logoOf(game: Pick<ArcadeGame, "platform" | "store">): string {
+  return game.platform === "pc" ? (game.store === "minecraft" ? "xbox" : (game.store ?? "pc")) : game.platform;
+}
+
 /** Whether a game's console or store has a symbol to show (D-148: a badge with the logo alone). */
 export function hasPlatformLogo(game: Pick<ArcadeGame, "platform" | "store">): boolean {
-  const key = game.platform === "pc" ? (game.store === "minecraft" ? "xbox" : (game.store ?? "pc")) : game.platform;
+  const key = logoOf(game);
   return !!PATHS[SAME_AS[key] ?? key];
 }
 
 /** A game's symbol on its badge: its store for PC games (a monitor without one), else its console. */
 export function PlatformLogo({ game }: { game: Pick<ArcadeGame, "platform" | "store"> }) {
-  // Minecraft's games wear Xbox's badge (D-236).
-  const key = game.platform === "pc" ? (game.store === "minecraft" ? "xbox" : (game.store ?? "pc")) : game.platform;
-  return key ? <LogoMark name={key} /> : null;
+  return <LogoMark name={logoOf(game)} />;
 }
 
 /** Each emulator's colour, for its initials when its own icon isn't on this computer (D-123). */

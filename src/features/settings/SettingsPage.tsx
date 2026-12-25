@@ -415,15 +415,16 @@ export function SettingsPage() {
                   ))}
                 </div>
               </Setting>
-              <Setting title="Video covers" text="For Videos: horizontal frames, or vertical posters. Each video can also be set on its own page.">
+              <Setting title="Video covers" text="For Videos. Automatic gives each one the shape it was filmed in, vertical or horizontal; or the same for all. Any video can still have its own, in Edit details.">
                 <div className="segmented" role="group" aria-label="Video covers">
                   {(
                     [
+                      ["auto", "Automatic"],
                       ["landscape", "Horizontal"],
                       ["poster", "Vertical"],
                     ] as const
                   ).map(([value, label]) => (
-                    <button key={value} type="button" aria-pressed={preferences.coverShapes.videos === value} onClick={() => update((c) => ({ coverShapes: { ...c.coverShapes, videos: value } }))}>
+                    <button key={value} type="button" aria-pressed={preferences.coverShapes.videos === value} onClick={() => update((c) => ({ coverShapes: { ...c.coverShapes, videos: value, chosen: true } }))}>
                       {label}
                     </button>
                   ))}

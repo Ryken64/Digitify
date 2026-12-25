@@ -181,13 +181,6 @@ button,
   padding: 40px;
   text-align: center;
 }
-.screen-error.bp {
-  min-height: 100vh;
-}
-.screen-error.bp > svg,
-.screen-error.bp h1 {
-  color: #fff;
-}
 .screen-error p {
   max-width: 640px;
   margin: 0;
@@ -510,6 +503,18 @@ button,
   color: var(--accent-text);
 }
 .menu-item[data-highlighted] {
+  background: var(--accent-soft);
+}
+/* Rows that are buttons of their own (the sleep timer's, a video's bookmarks) look as the rest do. */
+button.menu-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+button.menu-item:is(:hover, :focus-visible) {
   background: var(--accent-soft);
 }
 /* A choice that can't be made now (a game that's already playing) shows faded. */

@@ -12,7 +12,7 @@ import { SLIDESHOW_SECONDS, usePreferences } from "../../lib/preferences";
 import { WindowButtons } from "../../components/TitleBar";
 import { isTyping } from "../../lib/shortcuts";
 import { usePad } from "../../lib/gamepad";
-import { BpClock, PlayerHints, useButtonNames, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
+import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
 import { useAutoHide, useFullscreen } from "../reader/chrome";
 import { bigPictureActive } from "../../lib/bigpicture";
 
@@ -58,7 +58,7 @@ export function PictureViewerPage() {
   const item = useItem(itemId);
   const neighbors = useNeighbors(item.data);
   const { preferences, update } = usePreferences();
-  const { shown, poke, barProps } = useAutoHide();
+  const { shown, poke, hide, barProps } = useAutoHide();
   const [fullscreen, toggleFullscreen] = useFullscreen();
   const bigPicture = bigPictureActive();
   const [info, setInfo] = useState(false);
@@ -239,14 +239,14 @@ export function PictureViewerPage() {
       y: () => setInfo((v) => !v),
       back: () => (infoRef.current ? setInfo(false) : close()),
     },
-    poke,
+    { poke, hide },
+    info,
   );
-  const buttons = useButtonNames();
   const hints = usePlayerHints(driving, [
-    { keys: ["◀", "▶"], label: "Photos" },
-    { keys: [buttons.x], label: "Slideshow" },
-    { keys: ["LB", "RB"], label: "Zoom" },
-    { keys: [buttons.y], label: "Info" },
+    { of: ["left", "right"], label: "Photos" },
+    { of: ["x"], label: "Slideshow" },
+    { of: ["lb", "rb"], label: "Zoom" },
+    { of: ["y"], label: "Info" },
   ]);
   usePad((action) => {
     poke();

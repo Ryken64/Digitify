@@ -1439,6 +1439,7 @@ pub async fn arcade_open_launcher(store: String) -> AppResult<()> {
 /// Opens an emulator by itself, from where it was found (or pointed at by hand).
 #[tauri::command]
 pub async fn arcade_open_emulator(state: State<'_, AppState>, emulator: String) -> AppResult<()> {
+    crate::tools::outside_allowed()?;
     with_library(&state, move |library| {
         let (which, found) = found_emulators(library)?
             .into_iter()

@@ -2,7 +2,7 @@ import { DEFAULT_CONTROLLER, type ControllerSettings } from "./gamepad";
 import { setSteamShape } from "./gameShape";
 import { setDetailsFirst, type DetailsFirst } from "./routes";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, ARCADE_CONSOLES, type ArcadeConsole, type ArcadeEmulator, type ArcadeStore, type CoverShape, type DownloadQuality, type ImportMode, type MusicSource, type Ownership, type PictureKind, type SortKey } from "./api";
+import { api, ARCADE_CONSOLES, type ArcadeConsole, type ArcadeEmulator, type ArcadeStore, type CoverShape, type DownloadQuality, type ImportMode, type MusicSource, type Ownership, type PictureKind, type SortKey, type SaidShape } from "./api";
 import { accentVariables } from "./color";
 import { sanitizeShortcuts, setCustomShortcuts, type ShortcutMap } from "./shortcuts";
 
@@ -10,6 +10,9 @@ export type ThemeChoice = "dark" | "light" | "system";
 export type MotionChoice = "system" | "full" | "reduced" | "off";
 /** How a view lays out its items; `tracks`, one song a row, is Music's alone (D-375). */
 export type Layout = "grid" | "list" | "shelf" | "detailed" | "carousel" | "tracks";
+/** Now playing's visualizer styles (D-384). */
+export const VISUALIZER_STYLES = ["ring", "waves", "particles", "aurora", "off"] as const;
+export type VisualizerStyle = (typeof VISUALIZER_STYLES)[number];
 /** The overall style (D-016, D-023): Breeze, or Cinematic as an option. */
 /** The styles (D-016, D-015, D-149, D-374): Breeze, Cinematic, Frutiger Aero, Minimal and Y2K Chrome. */
 export type Look = "breeze" | "cinematic" | "aero" | "minimal" | "y2k";
@@ -112,8 +115,8 @@ export interface MusicPreferences {
 
 /** What a menu other than the main one plays (D-174). */
 export interface MenuMusic {
-  /** Its own Digitify theme, whatever the main menu plays, the user's own songs, or none (D-208). */
-  source: "original" | "main" | "custom" | "off";
+  /** Its own Digitify theme, the theme Big Picture had before the cube's (D-391), whatever the main menu plays, the user's own songs, or none (D-208). */
+  source: "original" | "classic" | "main" | "custom" | "off";
   sources: MusicSource[];
   shuffle: boolean;
 }
@@ -242,11 +245,12 @@ export interface Preferences {
   sorts: Record<string, SortKey>;
   /** How albums and videos are shown unless an item has its own shape. */
   /** Default cover shapes: music square or CD; Videos, and Movies & Series, horizontal or vertical (D-174). */
-  coverShapes: { audio: "square" | "disc"; videos: "poster" | "landscape"; films: "poster" | "landscape" };
+  coverShapes: { audio: "square" | "disc"; videos: "auto" | "poster" | "landscape"; /** `videos` was chosen with Automatic among the choices (D-403). */ chosen?: boolean; films: "poster" | "landscape" };
   /** Big Picture (D-025): moving with the selection or with a cursor, and the cursor's speed. */
   /** Big Picture: how to move around, the cursor's speed, and its startup animation (D-070). */
   bigPicture: { navigation: "focus" | "cursor"; cursorSpeed: number; intro: boolean };
-  shelfStyle: "covers" | "spines";
+  /** Covers, or things with depth in perspective (D-385). Spines went (D-386): read as Covers. */
+  shelfStyle: "covers" | "3d";
   shelfLook: ShelfLook;
   importMode: "ask" | ImportMode;
   /** What yt-dlp downloads from links (D-133). */
@@ -279,6 +283,10 @@ export interface Preferences {
   wallpaperView: WallpaperView;
   /** Now playing's blurred cover behind it, in its colors (D-258); off, the page's own background. */
   nowPlayingCover: boolean;
+  /** The song's cover beating with the music (D-383): in Now playing, the title bar's player, the floating one and Big Picture. */
+  coverBeat: boolean;
+  /** Now playing's visualizer (D-384), in the song's colors around its cover; or none. */
+  visualizer: VisualizerStyle;
   /** Pictures, Videos and Music opening on their page instead of the viewer, player or Now playing (D-324). */
   detailsFirst: DetailsFirst;
   /** Which panel Now playing opens on (D-321): the one last left (`last`), or always Queue or Lyrics. */
@@ -464,7 +472,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   syncViews: true,
   ownership: {},
   sorts: {},
-  coverShapes: { audio: "square", videos: "landscape", films: "landscape" },
+  coverShapes: { audio: "square", videos: "auto", films: "landscape" },
   bigPicture: { navigation: "focus", cursorSpeed: 1000, intro: true },
   shelfStyle: "covers",
   shelfLook: "breeze",
@@ -484,6 +492,9 @@ const DEFAULT_PREFERENCES: Preferences = {
   homeWallpaper: null,
   wallpaperView: { fit: "fill", zoom: 1, x: 50, y: 50 },
   nowPlayingCover: true,
+  // The music effects start off (D-384): Now playing's effects button or Settings › Sound turns them on.
+  coverBeat: false,
+  visualizer: "off",
   detailsFirst: { pictures: false, videos: false, music: false },
   nowPlayingPanel: "last",
   nowPlayingLastPanel: "queue",
@@ -578,15 +589,15 @@ function sanitizeMusic(raw: unknown): MusicPreferences {
     pauseWhenMinimized: pick("pauseWhenMinimized", isBoolean),
     pauseWhileReading: pick("pauseWhileReading", isBoolean),
     settingsMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.settingsMusic),
-    bigPictureMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.bigPictureMusic),
+    bigPictureMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.bigPictureMusic, true),
     rewindMusic: sanitizeMenuMusic((raw as Raw<MusicPreferences>)?.rewindMusic),
   };
 }
 
-function sanitizeMenuMusic(raw: unknown): MenuMusic {
+function sanitizeMenuMusic(raw: unknown, classic = false): MenuMusic {
   const pick = picker(raw, DEFAULT_MENU_MUSIC);
   return {
-    source: pick("source", (v) => v === "original" || v === "main" || v === "custom" || v === "off"),
+    source: pick("source", (v) => v === "original" || (classic && v === "classic") || v === "main" || v === "custom" || v === "off"),
     sources: pick("sources", Array.isArray).filter(isMusicSource),
     shuffle: pick("shuffle", isBoolean),
   };
@@ -814,10 +825,12 @@ function sanitizeArcadeList(raw: unknown): ArcadePreferences["list"] {
 }
 
 function sanitizeShapes(raw: unknown): Preferences["coverShapes"] {
-  const value = (raw && typeof raw === "object" ? raw : {}) as { audio?: unknown; videos?: unknown; films?: unknown };
+  const value = (raw && typeof raw === "object" ? raw : {}) as { audio?: unknown; videos?: unknown; films?: unknown; chosen?: unknown };
   return {
     audio: value.audio === "disc" ? "disc" : "square",
-    videos: value.videos === "poster" ? "poster" : "landscape",
+    // Horizontal was the default until each video's own shape was (D-403): it's Automatic, unless chosen since.
+    videos: value.videos === "poster" ? "poster" : value.videos === "landscape" && value.chosen === true ? "landscape" : "auto",
+    ...(value.chosen === true ? { chosen: true } : {}),
     films: value.films === "poster" ? "poster" : "landscape",
   };
 }
@@ -829,7 +842,7 @@ export const SLIDESHOW_SECONDS = [3, 5, 8, 12, 20];
 export const FILMS = "video";
 
 /** The shape an item's cover is shown in: its own, or the default for its kind. */
-export function coverShapeOf(item: { handler: string; category?: string | null; coverShape?: CoverShape | null; collection?: unknown }, defaults: Preferences["coverShapes"]): CoverShape | "book" {
+export function coverShapeOf(item: { handler: string; category?: string | null; coverShape?: SaidShape | null; collection?: unknown }, defaults: Preferences["coverShapes"]): CoverShape | "book" {
   // A collection among the items is as wide as a horizontal video (D-030).
   if (item.collection) return "landscape";
   if (item.handler === "audio") return item.coverShape === "disc" || item.coverShape === "square" ? item.coverShape : defaults.audio;
@@ -837,7 +850,8 @@ export function coverShapeOf(item: { handler: string; category?: string | null; 
   if (item.handler === "image") return item.coverShape === "landscape" || item.coverShape === "poster" ? item.coverShape : "square";
   if (item.handler === "video") {
     const own = item.coverShape === "poster" || item.coverShape === "landscape" ? item.coverShape : null;
-    return own ?? (item.category === FILMS ? defaults.films : defaults.videos);
+    if (own || item.category === FILMS) return own ?? defaults.films;
+    return defaults.videos === "auto" ? (item.coverShape === "tall" ? "poster" : "landscape") : defaults.videos;
   }
   return "book";
 }
@@ -847,7 +861,7 @@ export const SHAPE_ASPECT: Record<CoverShape | "book", number> = { square: 1, di
 /** The cover shape of an item, with the user's defaults. */
 export function useCoverShape() {
   const { preferences } = usePreferences();
-  return (item: { handler: string; category?: string | null; coverShape?: CoverShape | null; collection?: unknown; aspect?: number | null }) => {
+  return (item: { handler: string; category?: string | null; coverShape?: SaidShape | null; collection?: unknown; aspect?: number | null }) => {
     const shape = coverShapeOf(item, preferences.coverShapes);
     // A photo keeps its own proportions, so photos side by side share one height (D-073).
     const own = item.handler === "image" && !item.collection && item.aspect && item.aspect > 0 ? item.aspect : null;
@@ -969,7 +983,7 @@ function sanitize(raw: unknown): Preferences {
     sorts: pick("sorts", (v) => !!v && typeof v === "object"),
     coverShapes: sanitizeShapes((raw as Raw<Preferences>)?.coverShapes),
     bigPicture: sanitizeBigPicture((raw as Raw<Preferences>)?.bigPicture),
-    shelfStyle: pick("shelfStyle", (v) => v === "covers" || v === "spines"),
+    shelfStyle: pick("shelfStyle", (v) => v === "covers" || v === "3d"),
     shelfLook: pick("shelfLook", (v) => ["breeze", "wood", "glass", "metal"].includes(v as string)),
     importMode: pick("importMode", (v) => v === "ask" || v === "reference" || v === "copy"),
     downloads: sanitizeDownloads((raw as Raw<Preferences>)?.downloads),
@@ -987,6 +1001,8 @@ function sanitize(raw: unknown): Preferences {
     homeWallpaper: pick("homeWallpaper", (v) => v === null || (typeof v === "number" && Number.isInteger(v) && v > 0)),
     wallpaperView: wallpaperEffectOf(pick("wallpaperView", isWallpaperView)),
     nowPlayingCover: pick("nowPlayingCover", isBoolean),
+    coverBeat: pick("coverBeat", isBoolean),
+    visualizer: pick("visualizer", (v) => (VISUALIZER_STYLES as readonly unknown[]).includes(v)),
     detailsFirst: (() => {
       const p = picker((raw as Raw<Preferences>)?.detailsFirst, DEFAULT_PREFERENCES.detailsFirst);
       return { pictures: p("pictures", isBoolean), videos: p("videos", isBoolean), music: p("music", isBoolean) };

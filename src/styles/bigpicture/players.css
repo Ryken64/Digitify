@@ -1,0 +1,680 @@
+/* Over Big Picture, the parts that aren't its own pages: its round cursor, the readers, the player and the
+   photo viewer opened from it, and the regular app's dialogs (D-071, D-368, D-392). They're made as its
+   panes are: glass of the place they were opened from (`--bp-tint`), big buttons, timelines of little cubes
+   and the controller's own buttons along the bottom. */
+
+.bp-cursor {
+  --u: min(100vh / 1080, 100vw / 1600);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483000;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  margin: calc(-18 * var(--u)) 0 0 calc(-18 * var(--u));
+  border: calc(4 * var(--u)) solid #fff;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bp-tint, #6f62ff) 62%, transparent);
+  box-shadow:
+    0 0 calc(22 * var(--u)) color-mix(in srgb, var(--bp-tint, #6f62ff) 80%, transparent),
+    0 0 0 calc(2 * var(--u)) rgba(0, 0, 0, 0.4),
+    0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  transition: opacity 220ms var(--ease);
+}
+/* With the cursor on (and over readers and the player from Big Picture), the round cursor replaces
+   the system pointer inside the window. */
+html.bp-front,
+html.bp-front *,
+html.bp-cursor-on,
+html.bp-cursor-on * {
+  cursor: none !important;
+}
+.bp-cursor.idle,
+.bp-cursor.hidden {
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------- the readers, the player and the photo viewer */
+
+html.bp-mode :is(.reader, .menu) {
+  --u: min(100vh / 1080, 100vw / 1600);
+  --tint: var(--bp-tint, #2f8dff);
+  --bright: color-mix(in srgb, var(--tint) 55%, #fff);
+  /* Whatever accent the regular app has, here it's the place's color. */
+  --accent: var(--tint) !important;
+  --accent-ink: #fff !important;
+  --accent-bright: var(--bright) !important;
+  --accent-text: var(--bright) !important;
+  --accent-soft: color-mix(in srgb, var(--tint) 34%, transparent) !important;
+  --accent-ring: color-mix(in srgb, var(--bright) 45%, transparent) !important;
+  --accent-glow: color-mix(in srgb, var(--tint) 45%, transparent) !important;
+  --gel: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 82%, #fff), var(--tint) 45%, color-mix(in srgb, var(--tint) 60%, #000));
+  --text: #f4f5ff;
+  --muted: #cfd3e6;
+  --panel: #0a0d18;
+  --field: rgba(3, 4, 10, 0.5);
+  --track: rgba(3, 4, 10, 0.55);
+  --raised: color-mix(in srgb, var(--tint) 30%, rgba(8, 10, 20, 0.9));
+  --line: color-mix(in srgb, var(--bright) 32%, transparent);
+  --line-strong: color-mix(in srgb, var(--bright) 60%, transparent);
+  --gloss: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 58%, #12141f), color-mix(in srgb, var(--tint) 30%, #080a13));
+  --edge: inset 0 0 0 calc(1.6 * var(--u)) color-mix(in srgb, var(--bright) 50%, transparent);
+  --shine: inset 0 calc(3 * var(--u)) calc(6 * var(--u)) calc(-2 * var(--u)) rgba(255, 255, 255, 0.4);
+  /* A pane of the stage's glass; solid enough to read on, whatever passes behind it. */
+  --glass:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--tint) 42%, rgba(8, 10, 20, 0.95)), color-mix(in srgb, var(--tint) 18%, rgba(4, 5, 12, 0.96)));
+  color: var(--text);
+  font-family: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  font-size: calc(21 * var(--u));
+  font-stretch: 116%;
+  font-weight: 600;
+}
+/* The video shows through its player: mpv draws under the page. */
+html.bp-mode .reader:not(.watch) {
+  background-color: #000;
+}
+html.bp-mode .reader-bar {
+  gap: calc(14 * var(--u));
+  padding: calc(12 * var(--u)) calc(18 * var(--u));
+  border: 0;
+  border-radius: calc(26 * var(--u));
+  background: var(--glass);
+  box-shadow:
+    var(--edge),
+    var(--shine),
+    0 calc(18 * var(--u)) calc(50 * var(--u)) rgba(0, 0, 0, 0.65);
+  backdrop-filter: none;
+  text-shadow: 0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0, 0, 0, 0.6);
+  transition:
+    opacity 200ms linear,
+    transform 460ms cubic-bezier(0.2, 1.25, 0.35, 1);
+}
+html.bp-mode .reader-bar.top {
+  top: calc(28 * var(--u));
+  right: calc(44 * var(--u));
+  left: calc(44 * var(--u));
+}
+html.bp-mode .reader-bar.bottom {
+  bottom: calc(88 * var(--u));
+  width: min(calc(1720 * var(--u)), calc(100% - 88 * var(--u)));
+}
+/* The page's slider gives way before anything on the bar overlaps, and only the chosen way says its name. */
+html.bp-mode .reader-bar .reader-bar-middle.grow {
+  min-width: max-content;
+}
+html.bp-mode .reader-bar .reader-slider {
+  min-width: calc(180 * var(--u));
+}
+html.bp-mode .reader-bar .label {
+  display: inline;
+}
+@media (max-aspect-ratio: 17 / 10) {
+  html.bp-mode .reader-bar .segmented button:not([aria-pressed="true"]) .label {
+    display: none;
+  }
+}
+html.bp-mode .reader-bar.hidden {
+  transition:
+    opacity 200ms linear,
+    transform 240ms ease-in;
+}
+html.bp-mode .reader-bar.top.hidden {
+  transform: translateY(calc(-60 * var(--u)));
+}
+html.bp-mode .reader-bar.bottom.hidden {
+  transform: translate(-50%, calc(60 * var(--u)));
+}
+html.bp-mode .reader-bar :is(.reader-bar-side, .reader-bar-middle),
+html.bp-mode .watch-controls > :is(.reader-bar-side, .reader-bar-middle) {
+  gap: calc(12 * var(--u));
+}
+html.bp-mode .reader-title {
+  max-width: calc(760 * var(--u)) !important;
+  padding: 0 calc(10 * var(--u));
+}
+html.bp-mode .reader-title .reader-name {
+  font-size: calc(27 * var(--u));
+  font-weight: 800;
+}
+html.bp-mode .reader-title .reader-sub {
+  font-size: calc(20 * var(--u));
+  font-weight: 600;
+}
+html.bp-mode .reader .bp-clock {
+  min-width: 0;
+  padding: 0 calc(10 * var(--u));
+  font-size: calc(26 * var(--u));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html.bp-mode .reader .pv-divider {
+  width: calc(2 * var(--u));
+  height: calc(28 * var(--u));
+  background: color-mix(in srgb, var(--bright) 34%, transparent);
+}
+
+/* Its buttons. */
+html.bp-mode .reader :is(.round-btn, .icon-btn),
+html.bp-mode .pv-side {
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  border: 0;
+  background: var(--gloss);
+  color: var(--text);
+  box-shadow:
+    var(--edge),
+    var(--shine);
+  transition:
+    transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1),
+    box-shadow 140ms linear;
+}
+html.bp-mode .reader .icon-btn {
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+}
+html.bp-mode .reader :is(.round-btn, .icon-btn) svg {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+}
+html.bp-mode .reader .round-btn:disabled,
+html.bp-mode .reader .icon-btn:disabled {
+  opacity: 0.42;
+}
+html.bp-mode .reader .round-btn[aria-pressed="true"],
+html.bp-mode .reader .round-btn.active {
+  background: var(--gel);
+  color: #fff;
+}
+html.bp-mode .reader .watch-play {
+  width: calc(76 * var(--u));
+  height: calc(76 * var(--u));
+  background: var(--gel);
+}
+html.bp-mode .reader .watch-play svg {
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+}
+html.bp-mode .reader .watch-play svg:not(.lucide-rotate-ccw) {
+  fill: currentColor;
+}
+html.bp-mode .reader .pv-actual {
+  font-size: calc(19 * var(--u));
+}
+html.bp-mode :is(.reader, .menu) :is(.btn, select) {
+  min-height: calc(54 * var(--u));
+  padding: 0 calc(24 * var(--u));
+  border: 0;
+  border-radius: 99px;
+  background: var(--gloss);
+  box-shadow:
+    var(--edge),
+    var(--shine);
+  color: var(--text);
+  font-family: inherit;
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+}
+html.bp-mode .reader select option {
+  background: #0d1120;
+}
+html.bp-mode :is(.reader, .menu) .btn svg {
+  width: calc(23 * var(--u));
+  height: calc(23 * var(--u));
+  color: inherit;
+}
+html.bp-mode :is(.reader, .menu) :is(.btn-primary, .btn[aria-pressed="true"]) {
+  background: var(--gel);
+}
+html.bp-mode .reader .segmented,
+html.bp-mode .reader .reader-zoom {
+  gap: calc(4 * var(--u));
+  padding: calc(5 * var(--u));
+  background: var(--field);
+  box-shadow: inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.5);
+}
+html.bp-mode .reader .segmented button {
+  min-height: calc(46 * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border: 0;
+  color: var(--text);
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+}
+html.bp-mode .reader .segmented button svg {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+html.bp-mode .reader .segmented button[aria-pressed="true"] {
+  background: var(--gel);
+  box-shadow: var(--shine);
+  color: #fff;
+}
+html.bp-mode .reader :is(.reader-zoom-value, .watch-time, .ebook-percent, .pv-fact) {
+  min-width: calc(72 * var(--u));
+  color: var(--text);
+  font-family: inherit;
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html.bp-mode .reader .ebook-percent {
+  margin-right: calc(8 * var(--u));
+}
+html.bp-mode .reader .pv-fact {
+  min-width: 0;
+  color: var(--muted);
+}
+
+/* Where it is, in little cubes: what's gone by lit up. One cube, tiled: WebKit loses some of a long repeating gradient. */
+html.bp-mode .reader .seek {
+  height: calc(34 * var(--u));
+}
+html.bp-mode .reader .seek-track,
+html.bp-mode .reader .seek:is(:hover, :focus-visible, .dragging) .seek-track {
+  overflow: hidden;
+  height: calc(16 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+html.bp-mode .reader .seek-fill {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bright) 45%, #fff), var(--bright) 45%, var(--tint));
+}
+html.bp-mode .reader .seek-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, transparent calc(14 * var(--u)), #070912 calc(14 * var(--u))) 0 0 / calc(18 * var(--u)) 100%;
+}
+html.bp-mode .reader .seek-thumb {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  margin-left: calc(-13 * var(--u));
+  border: 0;
+  border-radius: calc(6 * var(--u));
+  background: linear-gradient(to bottom, #fff 55%, color-mix(in srgb, var(--bright) 70%, #fff));
+  box-shadow:
+    0 0 calc(20 * var(--u)) var(--bright),
+    0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+html.bp-mode .reader .seek-hover {
+  padding: calc(7 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(12 * var(--u));
+  background: rgba(4, 6, 14, 0.94);
+  font-size: calc(20 * var(--u));
+}
+html.bp-mode .reader .seek-hover span {
+  max-width: calc(320 * var(--u));
+  font-size: calc(18 * var(--u));
+}
+html.bp-mode :is(.reader, .menu) input[type="range"] {
+  height: calc(34 * var(--u));
+}
+html.bp-mode :is(.reader, .menu) input[type="range"]::-webkit-slider-runnable-track {
+  height: calc(14 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background:
+    linear-gradient(to right, transparent calc(12 * var(--u)), #070912 calc(12 * var(--u))) 0 0 / calc(16 * var(--u)) 100%,
+    linear-gradient(to right, var(--bright) var(--fill, 0%), rgba(255, 255, 255, 0.17) var(--fill, 0%));
+  box-shadow: none;
+}
+html.bp-mode .reader input[type="range"][dir="rtl"]::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(to left, transparent calc(12 * var(--u)), #070912 calc(12 * var(--u))) 100% 0 / calc(16 * var(--u)) 100%,
+    linear-gradient(to left, var(--bright) var(--fill, 0%), rgba(255, 255, 255, 0.17) var(--fill, 0%));
+}
+html.bp-mode :is(.reader, .menu) input[type="range"]::-webkit-slider-thumb {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  margin-top: calc(-5 * var(--u));
+  border: 0;
+  border-radius: calc(6 * var(--u));
+  background: linear-gradient(to bottom, #fff 55%, color-mix(in srgb, var(--bright) 70%, #fff));
+  box-shadow: 0 0 calc(16 * var(--u)) var(--bright);
+}
+html.bp-mode .reader input[type="range"]:disabled {
+  opacity: 0.45;
+}
+html.bp-mode .reader .watch-volume {
+  width: calc(180 * var(--u));
+}
+html.bp-mode .reader .pv-zoom-slider {
+  width: calc(170 * var(--u));
+}
+html.bp-mode .reader .watch-tick {
+  width: calc(4 * var(--u));
+  height: calc(16 * var(--u));
+  background: #fff;
+}
+
+/* What the controller has chosen: Big Picture's frame of light. */
+html.bp-mode .reader .bp-selected,
+html.bp-mode .menu .bp-selected {
+  outline: none;
+  z-index: 1;
+  box-shadow:
+    var(--shine),
+    0 0 0 calc(4 * var(--u)) #fff,
+    0 0 calc(30 * var(--u)) calc(6 * var(--u)) color-mix(in srgb, var(--bright) 75%, transparent) !important;
+}
+html.bp-mode .reader :is(.round-btn, .icon-btn).bp-selected {
+  transform: scale(1.1);
+}
+html.bp-mode .reader :is([role="slider"], input[type="range"]).bp-selected {
+  border-radius: calc(12 * var(--u));
+}
+
+/* What opens from them. */
+html.bp-mode .menu {
+  min-width: calc(300 * var(--u));
+  padding: calc(14 * var(--u));
+  border: 0;
+  border-radius: calc(24 * var(--u));
+  background: var(--glass);
+  box-shadow:
+    var(--edge),
+    var(--shine),
+    0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0, 0, 0, 0.75);
+}
+/* Clear of the bar they open from. */
+html.bp-mode .menu:is(.watch-menu, .sleep-menu)[data-side="top"] {
+  margin-bottom: calc(72 * var(--u));
+}
+html.bp-mode .menu[data-side="bottom"] {
+  margin-top: calc(14 * var(--u));
+}
+html.bp-mode .menu :is(.menu-item, .toc-item) {
+  gap: calc(14 * var(--u));
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  min-height: calc(54 * var(--u));
+  padding: calc(8 * var(--u)) calc(20 * var(--u));
+  border-radius: calc(14 * var(--u));
+  font-size: calc(21 * var(--u));
+  font-weight: 650;
+}
+html.bp-mode .menu .menu-item svg {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+}
+html.bp-mode .menu :is(.menu-item, .toc-item):is([data-highlighted], [aria-current], .bp-selected) {
+  background: color-mix(in srgb, var(--tint) 55%, transparent);
+  color: #fff;
+}
+html.bp-mode .menu :is(.watch-menu-title, .menu-label) {
+  padding: calc(8 * var(--u)) calc(20 * var(--u)) calc(10 * var(--u));
+  color: var(--muted);
+  font-size: calc(19 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.bp-mode .menu .watch-check {
+  width: calc(26 * var(--u));
+}
+html.bp-mode .menu .watch-check svg {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  color: #fff;
+}
+html.bp-mode .menu :is(.toc-page, .menu-hint, .menu-item small) {
+  margin-left: auto;
+  padding-left: calc(18 * var(--u));
+  color: var(--muted);
+  font-size: calc(19 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+html.bp-mode .menu .menu-separator {
+  margin: calc(8 * var(--u)) calc(12 * var(--u));
+  background: var(--line);
+}
+html.bp-mode .menu :is(.bookmarks-empty, .hint) {
+  margin: calc(8 * var(--u)) calc(12 * var(--u));
+  color: var(--muted);
+  font-size: calc(19 * var(--u));
+}
+html.bp-mode .menu.bookmarks-panel {
+  gap: calc(12 * var(--u));
+  width: min(calc(560 * var(--u)), calc(100vw - 32px));
+  max-height: calc(680 * var(--u));
+  padding: calc(18 * var(--u));
+}
+html.bp-mode .menu .bookmark-go {
+  padding: calc(9 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+html.bp-mode .menu .bookmark-go strong {
+  font-size: calc(21 * var(--u));
+  font-weight: 700;
+}
+html.bp-mode .menu .bookmark-go span {
+  font-size: calc(18 * var(--u));
+}
+html.bp-mode .menu .icon-btn {
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  color: var(--text);
+}
+html.bp-mode .menu .icon-btn svg {
+  width: calc(23 * var(--u));
+  height: calc(23 * var(--u));
+}
+html.bp-mode .menu .video-marks {
+  display: grid;
+  gap: calc(6 * var(--u));
+}
+html.bp-mode .menu :is(.video-mark, .bookmark-row) {
+  gap: calc(14 * var(--u));
+}
+html.bp-mode .menu .video-mark .toc-page {
+  margin-left: 0;
+  padding-left: 0;
+}
+html.bp-mode .menu .video-mark-label {
+  color: var(--text);
+  font-size: calc(20 * var(--u));
+}
+html.bp-mode .menu.watch-menu {
+  max-height: calc(620 * var(--u));
+}
+html.bp-mode .menu.toc-panel {
+  width: min(calc(560 * var(--u)), calc(100vw - 32px));
+  max-height: calc(720 * var(--u));
+}
+html.bp-mode .menu.type-panel {
+  gap: calc(18 * var(--u));
+  width: min(calc(720 * var(--u)), calc(100vw - 32px));
+  padding: calc(24 * var(--u)) calc(28 * var(--u));
+}
+html.bp-mode .menu .type-row > span {
+  flex: none;
+  color: var(--text);
+  font-size: calc(21 * var(--u));
+}
+html.bp-mode .menu .theme-swatches {
+  gap: calc(10 * var(--u));
+}
+html.bp-mode .menu .theme-swatches button {
+  min-width: calc(110 * var(--u));
+  height: calc(50 * var(--u));
+  font-size: calc(19 * var(--u));
+  font-weight: 700;
+}
+html.bp-mode .watch-next,
+html.bp-mode .reader .ebook-link,
+html.bp-mode .reader .pv-info,
+html.bp-mode .reader .pv-notice {
+  border: 0;
+  border-radius: calc(24 * var(--u));
+  background: var(--glass);
+  box-shadow:
+    var(--edge),
+    var(--shine),
+    0 calc(18 * var(--u)) calc(50 * var(--u)) rgba(0, 0, 0, 0.7);
+  backdrop-filter: none;
+  color: var(--text);
+}
+html.bp-mode .watch-next {
+  right: calc(44 * var(--u));
+  bottom: calc(300 * var(--u));
+  gap: calc(14 * var(--u));
+  max-width: calc(620 * var(--u));
+  padding: calc(26 * var(--u)) calc(30 * var(--u));
+}
+html.bp-mode .watch-next .eyebrow {
+  color: color-mix(in srgb, var(--bright) 58%, #fff);
+  font-size: calc(20 * var(--u));
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.bp-mode .watch-next strong {
+  font-size: calc(27 * var(--u));
+  font-weight: 800;
+}
+html.bp-mode .reader .ebook-link {
+  bottom: calc(210 * var(--u));
+  gap: calc(20 * var(--u));
+  max-width: calc(900 * var(--u));
+  padding: calc(14 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u)) calc(28 * var(--u));
+}
+html.bp-mode .reader .ebook-link.watch-note {
+  bottom: calc(300 * var(--u));
+}
+html.bp-mode .reader.watch:has(.watch-menu) :is(.watch-next, .watch-note) {
+  top: calc(140 * var(--u));
+  bottom: auto;
+}
+html.bp-mode .reader .ebook-link span {
+  font-size: calc(19 * var(--u));
+}
+html.bp-mode .reader .next-volume {
+  bottom: calc(210 * var(--u));
+}
+html.bp-mode .reader .pv-notice {
+  bottom: calc(210 * var(--u));
+  padding: calc(16 * var(--u)) calc(30 * var(--u));
+  font-weight: 700;
+}
+html.bp-mode .reader .pv-info {
+  top: calc(140 * var(--u));
+  right: calc(44 * var(--u));
+  bottom: calc(210 * var(--u));
+  width: calc(480 * var(--u));
+  padding: calc(28 * var(--u)) calc(32 * var(--u));
+}
+html.bp-mode .reader .pv-info h2 {
+  margin-bottom: calc(18 * var(--u));
+  font-size: calc(29 * var(--u));
+  font-weight: 800;
+}
+html.bp-mode .reader .pv-info dl {
+  gap: calc(16 * var(--u));
+}
+html.bp-mode .reader .pv-info dt {
+  font-size: calc(18 * var(--u));
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.bp-mode .reader .pv-info dd {
+  font-size: calc(21 * var(--u));
+}
+html.bp-mode .reader .pv-info .pv-path {
+  font-size: calc(18 * var(--u));
+}
+html.bp-mode .pv-side {
+  top: calc(50% - 40 * var(--u));
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  backdrop-filter: none;
+}
+html.bp-mode .pv-side svg {
+  width: calc(42 * var(--u));
+  height: calc(42 * var(--u));
+}
+html.bp-mode .pv-side.left {
+  left: calc(44 * var(--u));
+}
+html.bp-mode .pv-side.right {
+  right: calc(44 * var(--u));
+}
+html.bp-mode .with-info .pv-side.right {
+  right: calc(548 * var(--u));
+}
+html.bp-mode .reader .watch-fast {
+  top: calc(140 * var(--u));
+  padding: calc(12 * var(--u)) calc(26 * var(--u));
+  background: rgba(4, 6, 14, 0.86);
+  font-size: calc(24 * var(--u));
+  font-weight: 800;
+}
+html.bp-mode .reader .watch-busy {
+  width: calc(110 * var(--u));
+  height: calc(110 * var(--u));
+  margin: calc(-55 * var(--u)) 0 0 calc(-55 * var(--u));
+  background: rgba(4, 6, 14, 0.75);
+}
+html.bp-mode .reader .watch-curtain-card {
+  gap: calc(28 * var(--u));
+}
+html.bp-mode .reader .watch-curtain-card strong {
+  max-width: 70vw;
+  font-size: calc(36 * var(--u));
+  font-weight: 800;
+}
+html.bp-mode .reader .watch-curtain-cover {
+  height: calc(480 * var(--u));
+}
+html.bp-mode .watch-bar {
+  gap: calc(16 * var(--u));
+  padding: calc(16 * var(--u)) calc(24 * var(--u));
+}
+html.bp-mode .watch-seek {
+  gap: calc(16 * var(--u));
+}
+
+/* The controller's buttons, on the dark so they're read over any page. */
+.bp-player-hints {
+  --u: min(100vh / 1080, 100vw / 1600);
+  position: absolute;
+  right: calc(44 * var(--u));
+  bottom: calc(22 * var(--u));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: calc(28 * var(--u));
+  height: calc(54 * var(--u));
+  padding: 0 calc(24 * var(--u));
+  border-radius: 99px;
+  background: rgba(4, 6, 14, 0.88);
+  color: #e6e8f5;
+  font-family: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  font-size: calc(21 * var(--u));
+  font-stretch: 116%;
+  font-weight: 600;
+  transition:
+    opacity 200ms linear,
+    transform 260ms var(--ease);
+}
+.bp-player-hints.hidden {
+  opacity: 0;
+  transform: translateY(calc(20 * var(--u)));
+}
+.bp-player-hints.hidden .bp-hint {
+  pointer-events: none;
+}
+.bp-player-hints > span {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+}
+
+/* A dialog of the regular app's over Big Picture (D-368): what the controller selected in it glows. */
+html.bp-mode .dialog :is(a[href], button):focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-bright), 0 0 18px color-mix(in srgb, var(--accent-bright) 55%, transparent);
+}

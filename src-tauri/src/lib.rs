@@ -21,6 +21,7 @@ mod episodes;
 mod error;
 mod files;
 mod floating;
+mod front;
 mod films;
 mod formats;
 mod history;
@@ -46,6 +47,7 @@ mod pdf;
 mod discord;
 mod pictures;
 mod previews;
+mod song_analysis;
 mod updates;
 mod session;
 mod player;
@@ -186,6 +188,8 @@ pub fn run() {
             arcade::game_media::watch(app.handle().clone());
             // The lock screen holds the menu music (D-183).
             session::watch(app.handle().clone());
+            // With a game in front, the controller is the game's (D-395).
+            front::watch(app.handle().clone());
             Ok(())
         })
         // Closing the window can keep Digitify running in the tray (D-059).
@@ -197,6 +201,9 @@ pub fn run() {
                         let _ = floating.destroy();
                     }
                 }
+            }
+            if let tauri::WindowEvent::Focused(now) = event {
+                front::focused(window.app_handle(), *now);
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" && tray::close_to_tray(window.app_handle()) && window.app_handle().tray_by_id("main").is_some() {
@@ -284,6 +291,7 @@ pub fn run() {
             library::item_set_cover_view,
             library::item_set_review,
             library::resume_get,
+            front::in_front,
             tray::app_quit,
             library::item_set_cover,
             library::items_set_cover,
@@ -445,6 +453,7 @@ pub fn run() {
             watch::watch_mark,
             watch::read_mark,
             previews::video_preview,
+            song_analysis::music_analysis,
             discord::discord_available,
             discord::discord_presence,
             updates::update_check,

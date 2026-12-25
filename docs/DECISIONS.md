@@ -105,6 +105,225 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-407 · A video closed while it was still opening ends
+- **Date:** 2026-12-25 · **Approved by:** project owner (a fix, found while testing D-406)
+- **Decision:** leaving the video player, or opening another video, before mpv had finished opening ends that mpv too. Each opening has its turn (`PlayerState.turn`); one that finds its turn gone closes what it started.
+- **Why:** it was left running, unseen, holding its file or its disc.
+
+### D-406 · Discs in Big Picture
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Discs** is Library's last tab, and is in the quick menu: the drives and what's in them, playing a CD or a disc's titles, ripping tracks into Music, importing titles and files, a data disc's folders, and the protected and no-drive messages, all with the controller.
+  - A disc put in while in Big Picture says so at the top, and opens there. A title played comes back to Discs, with the selection where it was.
+  - It's the regular Discs page's own work underneath: what both need is in `features/discs/play.ts`.
+- **Why:** the owner's request.
+
+### D-405 · Sides made as a case's are, and nothing blurred around a cover
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **A case's side** is a solid colour taken from its cover, with a printed spine: a game's has its console's symbol and name and its title; a movie's its title and its disc's band; a book's its title and author between gold lines (`gl/backs.ts`, `drawSpine`). The rest of the sides and the backs without a drawing of their own are that same solid colour.
+  - **A cover that doesn't fill its place** (Fit, or a picture of another shape) sits on a plain card in its colour, with a soft shadow, instead of a blurred copy of itself.
+- **Why:** the owner's request, for games above all: the sides were the cover, smeared.
+
+### D-404 · Big Picture: Show more stays where you are, whole glows, covers that come at once, and the cube at Home
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Show more** adds the next ones below, and the selection goes to the first of them; the screen doesn't go back to the top. Up to 2,000 in one list.
+  - **The selection's glow** isn't cut at the edge of a row: where nothing fades, its window is as wide as the glow needs.
+  - **Many covers at once:** the places on the page are measured again in the frame after a jump, not in turns (whole columns were missing for up to half a second); each cover is asked for once, what's on screen first, a failed one is asked for again soon, and small ones are kept smaller, so a long list takes well under half the memory it did.
+  - **The cube** faces Home every time Big Picture opens, whichever side it was left on.
+- **Why:** the owner's requests.
+
+### D-403 · A video's cover is upright or wide as the video is
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Automatic**, the default: a video filmed upright has an upright cover, any other a wide one, in every view, on Home, in the players and in Big Picture. For videos added from now on and for those already there, from the size Digitify already keeps for each; a video turned by its phone counts as it's seen.
+  - **Settings › Library › Video covers** has Automatic, Horizontal and Vertical, for all of them.
+  - Any one video can still be given its own shape in Edit details, and that one stays, whatever the setting.
+  - Movies and series keep their own setting.
+- **Why:** the owner's request.
+
+### D-402 · Controls that go away sooner, and videos from TikTok
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **The video player's, the readers' and the image viewer's controls** hide 1.4 s after the mouse stops, or 2.6 s after the controller's last press (it was longer). In Big Picture, B with the controls showing puts them away at once.
+  - **TikTok** joins the sites Videos' From a link… takes: saved online, played in TikTok's own player for web pages, or downloaded, to play offline. Public videos only, as with every site: Digitify never signs in.
+  - TikTok can refuse to play a video in its player for a while (too many asking from one connection). Digitify says so and has **Try again**; a downloaded copy doesn't depend on it.
+  - **The online player's page fits the window**, whatever the video's shape: nothing to scroll. In Big Picture an upright video has an upright frame.
+- **Why:** the owner's requests.
+
+### D-401 · Big Picture: every button along the bottom for the mouse, and backs of their own for games, movies and series
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Every button named along the bottom** can be clicked, not only Back (D-400), in Big Picture's screens and in the players and readers. Where two buttons share a name (LB RB, LT RT, the arrows), each is its own. The controller's selection never goes to them, so Open and Favorite are for what was pointed at last. Cursor mode's A presses them too; in the players, Controls isn't named there, since A presses what's under the cursor.
+  - **Turn it**, on a game's or an item's page, turns the thing over to its back with a click, and round again with another. With the stick, it now rests on the side it's let go nearest to. What has no back of its own goes all the way round.
+  - **A game's back** is its console's or its store's: its symbol large on a raised key, the name, "A GameCube game", and the title between a pad's cross and its buttons, over Digitify's tiles in that console's colour. A console without a symbol in Arcade has a controller in little cubes.
+  - **A movie's back** is a cinema: a red curtain, a clapperboard under two lights, and MOVIE on a marquee with its bulbs lit; its title, year and disc below, as on a poster.
+  - **A series' back** is a television at night, SERIES, a row of episodes and a strip of colour bars; the title, year and disc below.
+  - They're drawn by Digitify as they're needed (`gl/backs.ts`), upright, wide or square as the thing is. Books, records, photos and videos stay as they were.
+- **Why:** the owner's request: the back was the front's picture, blurred, and said nothing. Games and what's watched were to look nothing alike.
+
+### D-400 · Big Picture: Home in the quick menu, a steady choice, Back for the mouse, and its sound made over
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Home** is in the quick menu, under Back to the cube, except on Home itself.
+  - What's chosen in a setting stays lit, steady: the only thing that moves is the frame around what's selected. It blinked because a light going out settles around nothing, now above and now below, and the stage draws its panes by how lit they are, so a button went behind its panel and back.
+  - **Back**, along the bottom, can be clicked, in every screen and in the players and readers (there it does what B does, so with their controls out it puts them away). With a pointer on screen it looks like a button; the controller's selection never goes to it, having a button for that. The Cursor mode's A presses it too.
+  - **The effects** (D-391) are made over in the spirit of the GameCube's menu, none of them a copy: round, hollow drops that swim up or down into their note, wet with the room, over soft air and a deep weight. The hint of Digitify is its buttons' two notes a fifth apart: up when something is chosen, down when it's left. When each one plays is as before.
+  - **Digitify Cube Music** is made over too: the theme Big Picture had before (Classic), drifting. Its chords and tune at half their pace on wide pads, its keys as a tide that comes near and goes away, its bell as drops of glass in a large hall, and no beat. It's about 8 dB louder than it was and than the other themes (−22 LUFS against −30, at the same volume), and even. Classic stays as it was.
+- **Why:** the owner's request: the blinking made it hard to tell the choice from the selection, and the music was too quiet and not ambient enough.
+
+### D-399 · Digitify's logo in Big Picture, its startup, and the mouse's cursor
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - The logo stands beside the name on the cube's screen.
+  - At the startup, the little cubes come together into the logo, the glass closes around it, and those same cubes become the icon of the side you're on. One set of cubes from the first moment to the last, solid all along (they grow and shrink, never see-through), and as they fly none grows into the one beside it. The sound is the same, its chord as the glass closes.
+  - The mouse's cursor stays while a button is held and whatever it clicks: only the controller, or a key that does the same, puts it away. A page, the player or a reader opened with a click has it where it was. Pressed on one thing and let go over another, it uses neither.
+- **Why:** the startup flickered because two sets of cubes stood on the same spots, one see-through as it went and the other coming. The cursor went away at any change of what's selected, and a click is one.
+
+### D-398 · In Big Picture, covers as the regular app shows them
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - A cover keeps its own shape, and the framing chosen for it, on every object: the case, the frame or the book is made around it, instead of the cover being cut to fit. A game's cover of another shape than its box shows whole over a blur of itself, as in Arcade; one framed by hand, as it was framed.
+  - The sides of a collection's cube, square, show each cover whole over a blur of itself. The collections of a game's clips and screenshots have its cover in the shape of its box, as in Library.
+- **Why:** covers were cut at the edges, and what Adjust had framed was framed again for another shape.
+
+### D-397 · On Linux, the video always in Digitify's window
+- **Date:** 2026-12-25 · **Approved by:** project owner (a fix, found while checking Big Picture's player there)
+- **Decision:** mpv is started with a Wayland display that doesn't exist, and with only the outputs that draw in another program's window (`gpu`, `x11`).
+- **Why:** taking `WAYLAND_DISPLAY` away wasn't enough: Wayland's library then tries `wayland-0`, the name most desktops use, and Ubuntu 22.04's mpv opened its own window, leaving Digitify's player black. Without 3D it could also end in SDL's output, which ignores the window it's given.
+
+### D-396 · In Big Picture, every thing with its name, and its marks on it
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - Every thing has its name under it, on Home and in every category of Library, in Arcade, Music, Search, a collection and the profile; before, only songs, videos and a few rows did. A name that doesn't fit ends in "…" and slides by while its thing is chosen, one at a time, so a wall of them stays still. The names of a row stand on one line, clear of the frame around what's chosen.
+  - A favorite's heart and the check of what's finished are on the thing's top right corner, each on a small dark tile, so they show on any cover. The stage keeps them there as the thing moves, a book's on its cover as it opens, and they come in with it.
+  - A disc going back into its case ends behind the booklet, clear of the hinge, and never springs past there: it's out of sight before it stops being drawn. A book's cover shuts on its pages, not into them.
+- **Why:** the names were asked for; the marks under each thing looked like part of the next row; and the disc's edge showed through the case, then vanished.
+
+### D-395 · The controller and the mouse are for the program in front
+- **Date:** 2026-12-25 · **Approved by:** project owner (reported it: a game in Dolphin also moved Big Picture)
+- **Decision:**
+  - Digitify listens to a controller only while one of its windows is the one in front, in Big Picture and in the regular app. The core asks Windows itself ten times a second (`front.rs`), because the page isn't always told when another program takes its place; on Linux its windows say it. What's held down on coming back does nothing until it's let go. When a game Digitify started ends, Big Picture takes the front again, so the controller works without touching the mouse.
+  - Left and right stay in their row, and stop at its end; several steps up or down go in a straight line, whatever the widths passed on the way.
+  - The mouse takes the selection only when it really moves, not when the page moves under it; over Big Picture the system's own pointer is hidden, except with another program in front.
+  - In Big Picture, one press of back closes a player or a reader, and the window stays full screen: its full screen is Big Picture's, not the player's. That holds for one still opening, and for what can't be opened, where A goes back too. A damaged video says it can't be played instead of staying black, its bar still there for the next one (also in the regular player).
+  - Opening something to watch, read or see has a short sound of its own; the large one, much like the startup's, is only for games. Whatever's open in Big Picture, its music is still Big Picture's.
+- **Why:** a controller reaches every program at once, so a game's buttons were also pressing Big Picture's; and in a player, back left full screen instead of closing it, which looked like the regular app.
+
+### D-394 · What a player says stays clear of its menus
+- **Date:** 2026-12-25 · **Approved by:** project owner (nothing over anything else, and text that reads well, D-390)
+- **Decision:**
+  - The video player's notices (Next episode, what it resumed from) go to the top while one of its menus is open, in the regular player and in Big Picture's, so neither covers the other.
+  - The sleep timer's choices and a video's bookmarks look as every other menu's rows: being buttons, they had the browser's grey behind their words.
+- **Why:** both were found while checking Big Picture's players (D-392), and were so in 0.16.12.
+
+### D-393 · A test run opens nothing outside Digitify
+- **Date:** 2026-12-25 · **Approved by:** internal (a safeguard for the owner's computer)
+- **Decision:** With `DIGITIFY_NO_LAUNCH` set, the core refuses to start games, launchers and emulators, and to open web pages (`tools::outside_allowed`). Automated runs set it, and block the page's controllers (`navigator.getGamepads`) as well.
+- **Why:** a controller in the owner's hands also reaches a test window in the background: while Big Picture was being tried, it moved through it and Play started a real game.
+
+### D-392 · Players and readers in Big Picture's look
+- **Date:** 2026-12-25 · **Approved by:** project owner (part of D-390)
+- **Decision:**
+  - Opened from Big Picture, the video player, the book and comic readers and the image viewer wear its look: glass bars in the colour of the section they came from (or of the item's cover), large round buttons, where one is in little cubes, menus and hints as in the rest of it. They're the same players and readers as the regular app's (D-071), dressed by `styles/bigpicture/players.css`, so what they can do stays the same in both.
+  - The controller works them as before: A brings the controls, B puts them away and then goes back, with the quick buttons while they're away. In the image viewer, B closes the photo's details first.
+  - On Linux the video is a window over the page: it's placed by where the bars and notices rest, not where they are on their way in, and never over them. In full screen, the regular player's bars and Next episode show there now, too.
+- **Why:** the owner's request: every part of Big Picture apart from the regular mode's look.
+
+### D-391 · Big Picture's own theme and sounds
+- **Date:** 2026-12-25 · **Approved by:** project owner (chose composing a new one, on by default, keeping the old one)
+- **Decision:**
+  - **Digitify Cube Music**, Big Picture's theme, is an original of Digitify's, made live like the others (D-016, D-174): slow wide chords over a deep bass, a figure of struck glass whose echo crosses from side to side, clicks of little cubes and a whistled tune, in four passes of sixteen bars (made over in D-400). It has the other themes' key and beat, so it still comes in step with the one that leaves.
+  - **Digitify Big Picture Music** stays, as **Classic**: Settings › Sound › Big Picture music offers Cube, Classic, the main menu's music, music of yours, or Off. A choice already made is kept; who had Digitify's original gets the new one.
+  - **Sounds of its own:** seventeen effects (moving, turning the cube, going in and back, a tab, a press, a key, favorites, the quick menu, a game starting, the startup…) made by the same synth: struck glass, moving air and deep drums, in the themes' scale, placed left or right by where they happen; each side of the cube has a note of its own. Interface sounds (Settings › Sound, or Options here) turns them off; its volume is the interface sounds'.
+  - Nothing sounds for what's chosen by itself, as when a page opens: only for what one does.
+- **Why:** the owner's request: a gaming system's sound, of 2002, with nothing taken from any other.
+
+### D-390 · Big Picture, a console of its own
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it, in the spirit of the Nintendo GameCube's menu but its own; chose six sides, each thing its own object, and a colour per section)
+- **Decision:**
+  - **Two entities:** Big Picture (D-025) no longer shares screens with the regular app. Its screens, their parts (`kit.tsx`) and styles (`styles/bigpicture/`) are all its own; the old ones are gone. What they share is what's underneath: the library, the player, the queue, the settings.
+  - **The cube:** its main menu is a cube of glass, turned with the stick, with a section on each side: Home, Library, Music and Arcade around it, Profile on top, Options below. Its edges say what's that way. Inside, the section's icon is made of little cubes wearing the library's own covers; going in, they fly out and become its games, books and records, while the cube waits in the corner; going back, they return to it.
+  - **Each thing is the thing it is:** a game in its case or box, in its console's plastic; a film in its DVD or Blu-ray case; a book that opens as it's chosen; an album whose disc slides out, turning; a photo's print with its white border; a video on a small screen that plays its preview (D-179); a collection, a cube with its covers on the sides. An item's page stands it large over a ring of little cubes, turned with the right stick. Figures, the days of the year and a game's time are built of little cubes too.
+  - **A colour per section**, not the accent: indigo, blue, pink, orange, yellow, green, and turquoise for Search, over a black room with a living grid. An item's page takes its cover's colour, and the profile its own (D-365).
+  - **Digitify's own drawing:** WebGL2, with no library added and nothing copied (no models, letters, sounds or marks of any console's): one stage behind the page. The page stays real buttons and text, so the controller, the cursor, the keyboard and the mouse use the same thing one sees.
+  - **Nothing goes through or over anything else, and all text reads well** (the owner's rule). A chosen thing takes only its place's room, wide ones growing and turning less; walls are cut so each row fills the width; dust and light keep off the words; rows end at their last thing. Checked by a program over every screen at four window sizes: things crossing, text covered or cut, and contrast under 4.5 to 1.
+  - **Where one was:** going back finds each page as it was left, the same thing chosen at the same place; leaving a section, the cube shows its side.
+  - **Its parts:** Now playing's visualizer (D-384) in cubes, its lyrics and queue; Search with its keyboard; a series' episodes and pages; Music's songs, playlists, artists and collections; the profile in the order of its page (D-365), its calendar and days; achievements; the year; Options for how one moves (selection or cursor), its sounds, its start and the whole of the controller's settings, with a live test drawn in cubes. The startup is the cubes coming together (it replaces D-070's).
+  - **On any computer:** performance mode draws without glow or dust and at a lower resolution, reduced or no animations draws only what changes, a computer that can't keep up gets a smaller picture by itself, and without WebGL2 the same pages are flat. It draws nothing while a game is in front, or hidden.
+  - A screen that fails says so in Big Picture's own look, with Try again and the way back.
+- **Why:** the owner's request: Big Picture reimagined as a detailed, professional console system of 2002, dynamic, in 3D and with its own sounds, without losing any of what it did.
+- **References:** how the consoles' menus of those years worked and felt ([Vale's essay on console interfaces](https://vale.rocks/posts/game-console-interfaces), [Copetti's GameCube architecture](https://www.copetti.org/writings/consoles/gamecube/)).
+
+### D-389 · Videos from X and Instagram
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - Videos' **From a link…** takes posts of X (Twitter) and posts and reels of Instagram, downloaded like any other site's, through the yt-dlp that Digitify already brings.
+  - Any address of a post works (twitter.com, mobile, the ones people share so it shows in a chat), and what tracks it in the link is dropped. twitter.com and x.com count as the same site, so a video isn't added twice.
+  - A video takes its name from what the post says, without its links; with several in one post, each is listed with its number and can be picked on its own. Photos aren't listed. A video without sound is kept so.
+  - Digitify doesn't sign in: a story, a private post, or one Instagram won't show without an account, is explained and not downloaded. It uses no cookies from your browsers.
+- **Why:** the owner's request: to keep them offline.
+
+### D-388 · 3D items open simply, and the music effects leave on pause
+- **Date:** 2026-12-21 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - Opened on a 3D shelf (D-385), an item no longer comes toward you, which cut it at the view's edge: it has a small press (0.17 s) and its page opens. A book or a comic opens its cover on its spine, showing its first page (drawn, not the book's own), and then its page (0.43 s). Pointed at, every item comes closer by the same share of its size.
+  - Paused, the music effects (D-383, D-384) don't stay on their last frame: the visualizer goes on moving, slower and slower, and dissolves until nothing is left (1.5 s); the cover's beat settles. Played, it comes back in half a second. With motion off, no visualizer is drawn.
+- **Why:** the owner's review: the effect looked frozen when paused, and an opened item grew until it was cut.
+
+### D-387 · No cinema room
+- **Date:** 2026-12-21 · **Approved by:** project owner (asked for it)
+- **Decision:** The cinema room (a video on a screen in a drawn theatre, lit by its own colours, with curtains, seats and credits) was built for 0.16.13, tried by the owner and taken out whole before any release: its button, its setting and FFmpeg's reading of the film. The video player is as it was in 0.16.12.
+- **Why:** the owner didn't like it and found it unnecessary.
+
+### D-386 · Shelf without Spines
+- **Date:** 2026-12-21 · **Approved by:** project owner (asked for it)
+- **Decision:** Library's Shelf has two styles, **Covers** and **3D** (D-385); Spines is gone. A library that was on Spines opens on Covers.
+- **Why:** the owner's request, with 3D there.
+
+### D-385 · Shelf 3D
+- **Date:** 2026-12-21 · **Approved by:** project owner (chosen from proposals)
+- **Decision:**
+  - Shelf (D-073) has another style beside Covers, **3D**: the shelves seen in perspective, each item a thing with depth standing on them, in the shelf's material (Breeze, Wood, Glass, Metal, D-187).
+  - What each is: a book or a comic is a book (its spine in its colour with its title, its pages cream), a song a record sleeve with its record inside (the cover on its label), a film in its Blu-ray or DVD case with the case's colour (blue or black), another video a plain case, a picture in a frame.
+  - They stand in order: in line, evenly apart, their feet level on the shelf's board, each kind with one depth, and all turned the same way (24°, the spine or left side showing). Each has a perspective of its own, as deep as it is wide, so all look alike wherever they are on the shelf. The board and each one's shadow are flat, behind them, so nothing crosses a cover. (First built with each one turned its own way, a floor crossing them and the point of view following the pointer; the owner found it scattered and clipped.)
+  - Pointed at, an item comes forward and faces you, a record sliding out of its sleeve, turning. Opened, its small animation (D-388), then its page; with motion reduced or off, or a modifier held, at once.
+  - Items keep what they have in Covers: the selection's check, ⋯, the source and format tags, video previews, dragging into order.
+  - Library only for now; Arcade's Shelf stays as it is.
+- **Why:** the owner chose it from the proposals: a shelf that looks like one.
+
+### D-384 · A visualizer in Now playing
+- **Date:** 2026-12-21 · **Approved by:** project owner (chosen from proposals)
+- **Decision:**
+  - Now playing (and Big Picture's) draws the music around and behind the cover, in the cover's colours, from the song's analysis (D-382): **Ring** (bars round the cover, bass at the bottom, treble at the top, a glow on each beat), **Waves** (bass, middle, treble and level as lines), **Particles** (bursts on the beats), **Aurora** (veils of light), or **Off**.
+  - The style is chosen from Now playing's **Music effects** button (beside the sleep timer), whose menu also holds Cover beats with the music (D-383), or in Settings › Sound › Now playing › Visualizer. Off until chosen (the owner's request).
+  - It dissolves while paused, and isn't drawn with motion off (D-388); a song with no analysis (online only, or no FFmpeg) has none.
+- **Why:** the owner chose it from the proposals.
+
+### D-383 · Covers beat with the music
+- **Date:** 2026-12-21 · **Approved by:** project owner (chosen from proposals)
+- **Decision:** The playing song's cover swells a little on each beat, in Now playing, the title bar's player, the floating player and Big Picture's Now playing, by the song's analysis (D-382). Off until turned on (the owner's request: the music effects start off), in Now playing's Music effects menu, as **Cover beats with the music**, or in Settings › Sound › Now playing; motion off or reduced, it holds still. Music only: videos and other covers don't.
+- **Why:** the owner chose it from the proposals, for the music only.
+
+### D-382 · Songs heard for the visuals
+- **Date:** 2026-12-21 · **Approved by:** project owner (with D-383 and D-384)
+- **Decision:**
+  - The music plays in mpv (D-020), so the page never hears it. Each song is read once by FFmpeg, the first time a music effect wants it (none with them all off; when it plays, and the next one in the queue while it does), and gone through by the core: 24 bands from 40 Hz to 9 kHz and the whole level, 40 times a second, its beats (where the low bands jump) and its tempo.
+  - Kept in the library's cache as `analysis/<part>-<key>.viz` (about 200 KB for 3 minutes), the key following the file as video previews' do (D-179), so a changed file is heard again; cleaned up with the rest of the cache when its song goes.
+  - The page follows the song's time from mpv's (eased between its reports) and draws from that. A song only online has no file here, so none.
+- **Why:** the beating covers and the visualizer need the music's shape; reading it once is cheap (about 0.2 s for a 3-minute song) and keeps playback untouched.
+
+### D-381 · Library's Refresh looks at the whole library
+- **Date:** 2026-12-21 · **Approved by:** project owner (asked for it)
+- **Decision:** Refresh (D-216) looks at every category at once, whichever one is open: new files in all the watched folders, files gone or back, and files changed where they are. The core already did the whole library when given no category; the button now always asks for that.
+- **Why:** the owner's request: refreshing one category at a time meant doing it again in each.
+
+### D-380 · An item's artwork in one menu
+- **Date:** 2026-12-21 · **Approved by:** project owner (asked for it)
+- **Decision:** In Edit details, Appearance's Artwork row has one button, **Edit artwork ▾**, whose menu holds Change artwork…, From another item… (D-375) and Adjust… (D-184, only when it has artwork), as a game's Cover menu does in Arcade (D-121).
+- **Why:** the owner's request: one dropdown, as for games' covers, instead of three buttons side by side.
+
 ### D-379 · Back from an item, the library is already there
 - **Date:** 2026-12-20 · **Approved by:** project owner (asked for it)
 - **Decision:**

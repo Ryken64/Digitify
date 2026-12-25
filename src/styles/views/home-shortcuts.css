@@ -18,8 +18,7 @@
   padding: 8px 8px 10px;
   border-radius: 24px;
 }
-.shortcuts .tile-screen,
-.bp-shortcut .tile-screen {
+.shortcuts .tile-screen {
   aspect-ratio: 1.6 / 1;
   border-radius: 18px;
   background:
@@ -35,8 +34,7 @@
     --shortcut-light: 85%;
   }
 }
-.shortcuts .tile-screen .tile-cover,
-.bp-shortcut .tile-screen .tile-cover {
+.shortcuts .tile-screen .tile-cover {
   border-radius: 8px;
 }
 /* The shine sweeps across inside the card (its picture moves, not the element), so it never shows
@@ -52,16 +50,14 @@
   background-position: 120% 0;
 }
 .shortcuts .tile:hover .tile-shine,
-.shortcuts .tile:focus-visible .tile-shine,
-.bp-shortcut.bp-selected .tile-shine {
+.shortcuts .tile:focus-visible .tile-shine {
   background-position: -20% 0;
   transition: background-position 900ms var(--ease);
 }
 .tile-badge {
   display: none;
 }
-.shortcuts .tile-badge,
-.bp-shortcut .tile-badge {
+.shortcuts .tile-badge {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
@@ -71,8 +67,7 @@
   background: color-mix(in srgb, var(--accent-bright) 18%, transparent);
   color: var(--accent-bright);
 }
-.shortcuts .tile-label,
-.bp-shortcut .tile-label {
+.shortcuts .tile-label {
   gap: 9px;
   padding: 0 4px;
 }
@@ -97,21 +92,18 @@
 .shortcuts .tile-label strong {
   font-size: 16px;
 }
-.shortcuts .tile-label .count,
-.bp-shortcut .tile-label .count {
+.shortcuts .tile-label .count {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--raised);
   font-size: 12px;
 }
-.shortcuts .tile-label > svg:last-child,
-.bp-shortcut .tile-label > svg:last-child {
+.shortcuts .tile-label > svg:last-child {
   width: 18px;
   height: 18px;
   transition: transform 200ms var(--spring);
 }
-.shortcuts .tile:hover .tile-label > svg:last-child,
-.bp-shortcut.bp-selected .tile-label > svg:last-child {
+.shortcuts .tile:hover .tile-label > svg:last-child {
   transform: translateX(4px);
 }
 .shortcuts .tile:hover .tile-badge {
@@ -119,68 +111,6 @@
 }
 .tile-badge {
   transition: transform 260ms var(--spring);
-}
-
-/* Big Picture's Home Shortcuts: the same cards, bigger, the covers fanning out when selected. */
-.bp-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
-}
-.bp-shortcut {
-  flex: 0 0 calc((100% - (var(--cols, 6) - 1) * 20px) / var(--cols, 6));
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 10px 12px;
-  border: 0;
-  border-radius: 26px;
-  background: var(--bp-panel);
-  color: var(--bp-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 220ms var(--spring);
-  animation: pop-in 380ms var(--spring) both;
-}
-.bp-shortcut .tile-screen {
-  border-radius: 19px;
-}
-.bp-shortcut.bp-selected {
-  transform: scale(1.04);
-}
-.bp-shortcut.bp-selected .tile-cover,
-.bp-shortcut:hover .tile-cover {
-  transform: translate(calc(var(--side, 0) * 16%), calc(var(--drop, 0%) - 7%)) rotate(calc(var(--tilt, 0deg) * 1.7)) scale(1.05);
-}
-.bp-shortcut .tile-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-}
-.bp-shortcut .tile-badge svg {
-  width: 21px;
-  height: 21px;
-}
-.bp-shortcut .tile-label strong {
-  overflow: hidden;
-  font-size: 19px;
-  font-weight: 900;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.bp-shortcut .tile-label .count {
-  margin-left: auto;
-  background: var(--bp-panel-strong);
-  color: var(--bp-muted);
-  font-size: 14px;
-  font-weight: 800;
-}
-/* The selection ring says where A goes: no arrow, so a long name like Movies & Series fits. */
-.bp-shortcut .tile-label > svg:last-child {
-  display: none;
 }
 
 /* ---------------------------------------------------------------- Customize Home (D-184) */
@@ -410,29 +340,23 @@
 /* Home Shortcuts' covers pop out of their card on hover or selection (D-184), in Big Picture too:
    the card clips them while they rest, and lets them rise above its top and past its sides when
    they fan out, bigger. */
-.shortcuts .tile-screen,
-.bp-shortcut .tile-screen {
+.shortcuts .tile-screen {
   overflow: visible;
   clip-path: inset(0 round 18px);
   transition: clip-path 360ms var(--spring);
 }
 .shortcuts .tile:hover .tile-screen,
-.shortcuts .tile:focus-visible .tile-screen,
-.bp-shortcut.bp-selected .tile-screen,
-.bp-shortcut:hover .tile-screen {
+.shortcuts .tile:focus-visible .tile-screen {
   /* Room for any cover, tall boxes and wide frames alike, so none is cut while it pops out. */
   clip-path: inset(-150% -80% -20% -80% round 18px);
 }
 .shortcuts .tile:hover .tile-cover,
-.shortcuts .tile:focus-visible .tile-cover,
-.bp-shortcut.bp-selected .tile-cover,
-.bp-shortcut:hover .tile-cover {
+.shortcuts .tile:focus-visible .tile-cover {
   transform: translate(calc(var(--side, 0) * 22%), calc(var(--drop, 0%) - 20%)) rotate(calc(var(--tilt, 0deg) * 1.9)) scale(1.14);
   box-shadow: 0 16px 30px rgba(10, 20, 40, 0.42);
 }
 .shortcuts .tile:hover,
-.shortcuts .tile:focus-visible,
-.bp-shortcut.bp-selected {
+.shortcuts .tile:focus-visible {
   position: relative;
   z-index: 3;
 }
@@ -474,13 +398,10 @@
 /* The card itself stays exactly as it is while its covers pop out (D-184): no growing or lifting,
    and its gloss keeps the card's rounded corners (it used to show square ones once the clip opened). */
 .shortcuts .tile:hover,
-.shortcuts .tile:focus-visible,
-.bp-shortcut.bp-selected,
-.bp-shortcut:hover {
+.shortcuts .tile:focus-visible {
   transform: none;
 }
-.shortcuts .tile-screen::after,
-.bp-shortcut .tile-screen::after {
+.shortcuts .tile-screen::after {
   border-radius: 18px 18px 0 0;
 }
 
@@ -569,11 +490,6 @@
 }
 :root[data-theme="light"] .tile-screen.tinted {
   --screen: color-mix(in srgb, var(--tile-tint) 30%, #ffffff);
-}
-:root .bp-shortcut .tile-screen.tinted,
-:root[data-theme="light"] .bp-shortcut .tile-screen.tinted {
-  --tile-base: var(--bp-panel);
-  --screen: color-mix(in srgb, var(--tile-tint) 42%, var(--bp-panel));
 }
 
 /* Collections' screen as close under the title as a collection's own bar is (D-184). */
@@ -751,6 +667,7 @@
    its menu is open; the favorite and online marks there make way. */
 .card-art .item-quick,
 .shelf-cover .item-quick,
+.face-front .item-quick,
 .detail-cover .item-quick,
 .carousel-item .item-quick {
   position: absolute;
@@ -760,17 +677,7 @@
   opacity: 0;
   transition: opacity 160ms var(--ease);
 }
-/* The same ⋯ in every Library view (D-207): at the top of a spine on a shelf of spines, and at the
-   end of a list's row. */
-.shelf-item > .item-quick {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  z-index: 6;
-  opacity: 0;
-  transform: translateX(-50%);
-  transition: opacity 160ms var(--ease);
-}
+/* The same ⋯ in every Library view (D-207): at the end of a list's row. */
 .row-quick {
   display: grid;
   place-items: center;
@@ -821,8 +728,7 @@
 .card-art .lib-fav,
 .hero-cover .lib-fav,
 .detail-cover .lib-fav,
-.carousel-item .lib-fav,
-.bp-featured-art .lib-fav {
+.carousel-item .lib-fav {
   z-index: 3;
 }
 .card-art:has(.lib-fav) .card-progress {

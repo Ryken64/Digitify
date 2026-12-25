@@ -52,6 +52,12 @@ pub fn spawn_maintenance(app: AppHandle) {
             Ok(removed) => log::info!("removed {removed} old video previews"),
             Err(e) => log::warn!("video preview clean-up failed: {e}"),
         }
+        // Songs' analyses (D-382) of songs no longer in the library.
+        match crate::song_analysis::prune(&library) {
+            Ok(0) => {}
+            Ok(removed) => log::info!("removed {removed} old song analyses"),
+            Err(e) => log::warn!("song analysis clean-up failed: {e}"),
+        }
         // Copies that were in use last time take their titles now (D-195).
         match crate::copies::follow_all(&library) {
             Ok(report) if report.renamed > 0 => {
@@ -69,7 +75,43 @@ pub fn spawn_maintenance(app: AppHandle) {
             }
             Err(e) => log::warn!("PDF details failed: {e}"),
         }
+        match turned_videos(&library) {
+            Ok(0) => {}
+            Ok(updated) => {
+                log::info!("{updated} videos filmed upright say so");
+                let _ = app.emit("library-changed", ());
+            }
+            Err(e) => log::warn!("video sizes failed: {e}"),
+        }
     });
+}
+
+/// Videos filmed upright with a phone, imported before Digitify read their turn (D-403), have the size
+/// they're seen at, so their covers can be vertical. Each video is read once; the count is the ones changed.
+fn turned_videos(library: &Library) -> AppResult<usize> {
+    let rows: Vec<(i64, String, String)> = library.db.with(|conn| {
+        let rows = conn
+            .prepare(
+                "SELECT i.id, f.path, f.storage FROM items i JOIN categories c ON c.id = i.category_id AND c.key = 'videos' \
+                 JOIN versions v ON v.item_id = i.id AND v.kind = 'digital' JOIN files f ON f.version_id = v.id \
+                 WHERE f.status = 'ok' AND json_extract(i.metadata, '$.width') > json_extract(i.metadata, '$.height') \
+                 AND json_extract(i.metadata, '$.sizeSeen') IS NULL GROUP BY i.id LIMIT 2000",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(rows)
+    })?;
+    let mut updated = 0;
+    for (id, path, storage) in rows {
+        let Some(info) = crate::formats::probe_video(&library.folder.resolve(&path, &storage)) else { continue };
+        let (Some(width), Some(height)) = (info.details["width"].as_i64(), info.details["height"].as_i64()) else { continue };
+        library.db.with(|conn| {
+            conn.execute("UPDATE items SET metadata = json_set(metadata, '$.width', ?2, '$.height', ?3, '$.sizeSeen', json('true')) WHERE id = ?1", params![id, width, height])?;
+            Ok(())
+        })?;
+        updated += usize::from(height > width);
+    }
+    Ok(updated)
 }
 
 /// PDFs imported before Digitify could read them get a cover (when they have none) and a page
