@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
@@ -131,8 +131,9 @@ export interface ThingTileProps {
   completed?: boolean;
   progress?: number | null;
   autofocus?: boolean;
-  /** Its name under it; what doesn't fit slides by while it's chosen. */
+  /** Its name under it; what doesn't fit slides by while it's chosen. `bare` leaves it to the panel at the bottom. */
   name: string;
+  bare?: boolean;
   detail?: string;
   clip?: () => Promise<string | null>;
   children?: ReactNode;
@@ -158,7 +159,7 @@ export function Line({ before, title, sub, end, onOpen, autofocus, label }: { be
 }
 
 /** A thing of the library that can be chosen: a real button, its body on the stage. */
-export function ThingTile({ spec, info, height, width, onOpen, item, game, favorite, completed, progress, autofocus, name, detail, clip, children }: ThingTileProps) {
+export function ThingTile({ spec, info, height, width, onOpen, item, game, favorite, completed, progress, autofocus, name, bare, detail, clip, children }: ThingTileProps) {
   const started = progress != null && progress > 0.01 && progress < 0.999;
   const wide = width ?? height * (spec.aspect ?? 1);
   const line = started && (
@@ -184,9 +185,11 @@ export function ThingTile({ spec, info, height, width, onOpen, item, game, favor
       onClick={onOpen}
     >
       <Thing spec={spec} clip={clip} style={{ height: units(height) }} favorite={favorite} completed={completed} />
-      <span className="bp-tile-name">
-        <Marquee text={name} hover />
-      </span>
+      {!bare && (
+        <span className="bp-tile-name">
+          <Marquee text={name} hover />
+        </span>
+      )}
       {detail && (
         <span className="bp-tile-detail">
           <Marquee text={detail} hover />
@@ -283,8 +286,8 @@ export function spanOf(spec: Pick<ThingSpec, "kind" | "big" | "aspect">, aspect 
 /** How wide a page's wall is, in its units, by the window's size: known before it's drawn from the second time on. */
 const rooms = new Map<string, number>();
 
-/** A wall of things: every row as wide as the page, whatever their shapes, and near `height`. */
-export function Grid<T>({ of, span, height, gap = 38, starts, className = "", children }: { of: T[]; span: (one: T) => Span; height: number; gap?: number; starts?: (index: number) => boolean; className?: string; children: (one: T, index: number, height: number) => ReactNode }) {
+/** A wall of things: every row as wide as the page, whatever their shapes, and near `height`; or `across` in each (D-412), no lower than it. */
+export function Grid<T>({ of, span, height, gap = 38, starts, across, className = "", children }: { of: T[]; span: (one: T) => Span; height: number; gap?: number; starts?: (index: number) => boolean; across?: number; className?: string; children: (one: T, index: number, height: number) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const known = () => rooms.get(`${window.innerWidth}x${window.innerHeight} ${className}`) ?? 0;
   const [room, setRoom] = useState(known);
@@ -306,7 +309,7 @@ export function Grid<T>({ of, span, height, gap = 38, starts, className = "", ch
       window.removeEventListener("resize", measure);
     };
   }, [className]);
-  const heights = room ? wall(of.map(span), room, gap, height, starts) : null;
+  const heights = room ? wall(of.map(span), room, gap, height, starts, across) : null;
   return (
     <div ref={box} className={className ? `bp-grid ${className}` : "bp-grid"} data-bp-ends style={{ columnGap: units(gap) }}>
       {of.map((one, index) => children(one, index, heights?.[index] ?? height))}
@@ -342,7 +345,8 @@ export function Button({ children, icon, onPress, main, on, toggle, disabled, au
     <button
       type="button"
       ref={(element) => describe(element, info)}
-      className={`bp-btn${main ? " main" : ""}${round ? " round" : ""}${on ? " on" : ""}${className ? ` ${className}` : ""}`}
+      // Being on isn't a class: written again as it changes, the selection's own would go with it.
+      className={`bp-btn${main ? " main" : ""}${round ? " round" : ""}${className ? ` ${className}` : ""}`}
       data-bp-focus
       data-bp-autofocus={autofocus || undefined}
       data-bp-quiet={ownSound || undefined}
@@ -362,7 +366,7 @@ export function Button({ children, icon, onPress, main, on, toggle, disabled, au
 export interface Tab {
   key: string;
   name: string;
-  /** A little apart from the one before. */
+  /** Of another kind than the one before: a line between them (D-410). */
   apart?: boolean;
 }
 
@@ -392,10 +396,13 @@ export function Tabs({ tabs, current: at, onChoose, bumpers = true }: { tabs: Ta
       {bumpers && <Key name={buttons.lb} />}
       <div className="bp-tabs-row" role="tablist" ref={row} data-bp-choices data-bp-scroll="x" data-bp-fade="60">
         {tabs.map((tab, i) => (
-          <button key={tab.key} type="button" role="tab" aria-selected={tab.key === at} className={`bp-tab${tab.apart ? " apart" : ""}`} data-bp-focus data-bp-tab onClick={() => choose(i)}>
-            <Pane radius="round" full={0.12} on={tab.key === at} thick={10} />
-            <span className="bp-tab-text">{tab.name}</span>
-          </button>
+          <Fragment key={tab.key}>
+            {tab.apart && <span className="bp-tab-line" aria-hidden />}
+            <button type="button" role="tab" aria-selected={tab.key === at} className="bp-tab" data-bp-focus data-bp-tab onClick={() => choose(i)}>
+              <Pane radius="round" full={0.12} on={tab.key === at} thick={10} />
+              <span className="bp-tab-text">{tab.name}</span>
+            </button>
+          </Fragment>
         ))}
       </div>
       {bumpers && <Key name={buttons.rb} />}

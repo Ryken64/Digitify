@@ -12,6 +12,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.17.1",
+    date: "2026-12-25",
+    added: [
+      { icon: "music", title: "More in Big Picture's Now playing", text: "Read a song's lyrics as it plays, undock the player to have it over your games, and Stop and clear. The player over games is in the quick menu too." },
+      { icon: "monitor", title: "Casting in Big Picture", text: "Its own screen while a film, an episode or a video plays on a Chromecast, all from the controller. The way back to it is at the top and in the quick menu." },
+      { icon: "gamepad", title: "Larger games in Big Picture's Arcade", text: "Eight in a row, closer together and with only their covers. The name of the one you're on is at the bottom." },
+    ],
+    fixed: [
+      "Opening Big Picture again shows the cube at Home with all its sides named.",
+      "In Big Picture, lines divide the tabs at the top of Library, Music and Arcade by kind.",
+      "In Big Picture, a button you switch on or off stays selected.",
+    ],
+  },
+  {
     version: "0.17.0",
     date: "2026-12-25",
     added: [

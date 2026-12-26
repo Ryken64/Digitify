@@ -105,6 +105,45 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-412 · Big Picture's Arcade: eight games in a row, only their covers
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **Eight in a row**, each in its own shape and the row as wide as the page (`across` in `wall.ts`), 30 apart and 32 between rows: what the frame around the chosen one needs, no more.
+  - **No names under them.** The panel at the bottom says the chosen one's, as before. Collections keep theirs, and so do games on Home and in Search.
+  - Where eight wide boxes (Nintendo 64, Super Nintendo) would come out much smaller than they were, fewer go in the row: five, larger than before.
+- **Why:** the owner's request: a clean wall that uses the page.
+
+### D-411 · Casting in Big Picture
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **A screen of its own** (`/bp?screen=cast`) in place of the regular app's `/cast`: the film in its case over its ring, where it plays, how far along, play and pause, back 10 s and forward 30 s, the TV's volume and mute, Next episode (and the next one in 8 s at the end), Watch here and Stop casting.
+  - **The controller:** X plays or pauses, LB and RB skip, LT and RT are the TV's volume.
+  - **The way back** from any screen: a pill at the top with what's playing and where, and an entry in the quick menu, both only while something is cast.
+  - **The player's Cast menu** is in Big Picture's size, and what's found is chosen as it comes, so A casts to it.
+  - Big Picture's own music is silent on this screen.
+  - Both screens share one remote (`features/player/castRemote.ts`). In both, pressing a skip several times adds up, though the TV hasn't said where it is yet.
+- **Why:** the owner's request: it was the regular app's page, and the controller did nothing on it (D-202).
+
+### D-410 · Big Picture's tabs divided by lines
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:** a thin line stands between tabs of different kinds: in Library, Collections | everything and its categories | Favorites | Discs; in Music, Now playing | songs, playlists and artists | Collections; in Arcade, Collections | all games and the consoles.
+- **Why:** the owner's request: a small gap was all there was, and they read as one list.
+
+### D-409 · Big Picture's music: lyrics, the player over games, and Stop and clear
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - Now playing has three more buttons, apart at the end of its controls, each with its name under it while it's chosen: **Lyrics** (only for a song that has them), **Undock over games** and **Stop and clear**.
+  - **The lyrics** take the queue's place. Timed ones follow the song, and a click on a line goes there; plain ones are read. The right stick, down or the wheel moves them; five seconds later they follow the song again. Whether they're shown is remembered with the regular Now playing's panel.
+  - **The floating player** is the same one as in the regular app. In Big Picture it shows while a game, or any other program, is in front, and is set aside while Digitify is: every page there has a player already. Its cover opens Big Picture's Now playing. The quick menu turns it on and off too (**Music player over games**).
+  - After **Stop and clear** the selection waits on Now playing's tab.
+  - A button that's switched on or off keeps the selection's light, here and everywhere in Big Picture: its class was written again as it changed, and the light went with it.
+- **Why:** the owner's request; they were only in the regular app.
+
+### D-408 · Big Picture opens with the cube held at Home
+- **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
+- **Decision:** the startup sets the cube itself facing Home, not only what it calls its front.
+- **Why:** left on another side, it came back named Home but still turned (D-404), so the names on its sides faced away and couldn't be seen.
+
 ### D-407 · A video closed while it was still opening ends
 - **Date:** 2026-12-25 · **Approved by:** project owner (a fix, found while testing D-406)
 - **Decision:** leaving the video player, or opening another video, before mpv had finished opening ends that mpv too. Each opening has its turn (`PlayerState.turn`); one that finds its turn gone closes what it started.

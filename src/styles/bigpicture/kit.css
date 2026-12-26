@@ -123,6 +123,10 @@ html.bp-flat .bp-marks {
   align-items: flex-start;
   gap: calc(42 * var(--u)) calc(38 * var(--u));
 }
+/* Arcade's games, without names under them: only what the frame around the chosen one needs is between rows (D-412). */
+.bp-grid.games {
+  row-gap: calc(32 * var(--u));
+}
 .bp-grid.sets {
   gap: calc(44 * var(--u)) calc(38 * var(--u));
 }
@@ -308,8 +312,15 @@ html.bp-cursor-on .bp-row-arrows {
   font-size: calc(22 * var(--u)) !important;
   font-weight: 700 !important;
 }
-.bp-tab.apart {
-  margin-left: calc(20 * var(--u)) !important;
+/* Between parts of different kinds: Music's Now playing and its songs, the categories and Discs. */
+.bp-tab-line {
+  flex: none;
+  width: calc(3 * var(--u));
+  height: calc(34 * var(--u));
+  margin: 0 calc(12 * var(--u));
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tint) 45%, #fff);
+  opacity: 0.6;
 }
 .bp-tab[aria-selected="true"],
 .bp-tab.bp-selected {

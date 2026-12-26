@@ -201,8 +201,13 @@ export class Cube {
 
   // ---------------------------------------------------------------- the startup
 
-  boot(now: number) {
+  boot(face: Face, now: number) {
     this.place = "menu";
+    // Held with that side in front, however it was left last time (D-408).
+    this.face = this.from = face;
+    this.q = this.q0 = this.q1 = held(face, face);
+    this.turnAt = -10;
+    this.before = null;
     this.bootAt = now;
     this.booted = false;
     this.out.jump(1);

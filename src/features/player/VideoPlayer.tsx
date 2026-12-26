@@ -270,8 +270,13 @@ function CastChoices({ pending, error, onPick }: { pending: string | null; error
     api.castDevices().then(setDevices, (reason) => setFailed(errorText(reason)));
   };
   useEffect(look, []);
+  // In Big Picture, what was found is chosen as it comes: until then there was nothing to press (D-411).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (bigPictureActive() && (devices || failed) && !box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [devices, failed]);
   return (
-    <div className="cast-choices">
+    <div className="cast-choices" ref={box}>
       {devices === null && !failed && (
         <p className="hint cast-looking">
           <LoaderCircle size={14} className="spin" aria-hidden /> Looking for Chromecasts…
@@ -822,7 +827,9 @@ function VideoPlayer({ source }: { source: Source }) {
     try {
       await api.castStart(device.id, target.itemId, target.partId, now.time > 1 && !now.ended ? now.time : 0);
       setMenu(null);
-      void navigate({ to: "/cast", replace: true });
+      // Big Picture has its own (D-411).
+      if (bigPictureActive()) void navigate({ to: "/bp", search: { screen: "cast" }, replace: true, state: { from: "screen" } });
+      else void navigate({ to: "/cast", replace: true });
     } catch (reason) {
       setCastError(errorText(reason));
       setCastPending(null);

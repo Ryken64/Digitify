@@ -6,6 +6,9 @@ import { consoleKey, FILTER_LABELS, useArcade, useArcadeFilters, useLaunch, useS
 import { gameOnSet, gameThing, GameTile, SetTile, SetWall, TILE } from "./library";
 import { Empty, Grid, Page, spanOf, Tabs, useGo, useSection } from "./kit";
 
+/** The games in a row, close together and without their names (D-412). */
+const ACROSS = 8;
+
 const count = (n: number) => `${n.toLocaleString()} ${n === 1 ? "game" : "games"}`;
 
 /** "A", "A and B", "A, B and C" (D-360: the games being played). */
@@ -79,7 +82,7 @@ export function ArcadeSection({ scope }: { scope?: string }) {
         ) : games.data && shown.length === 0 ? (
           <Empty>{games.data.length === 0 ? "No games yet. Set up Arcade from the regular app: Arcade › Configuration." : open ? "No games in this collection." : "No games for this console."}</Empty>
         ) : (
-          <Grid of={shown} span={(game) => spanOf(gameThing(game))} height={TILE} starts={startsConsole}>
+          <Grid of={shown} span={(game) => spanOf(gameThing(game))} height={TILE} across={ACROSS} gap={30} starts={startsConsole} className="games">
             {(game, index, height) => (
               <Fragment key={game.id}>
                 {startsConsole(index) && (
@@ -88,7 +91,7 @@ export function ArcadeSection({ scope }: { scope?: string }) {
                     {FILTER_LABELS[consoleKey(game)]}
                   </h2>
                 )}
-                <GameTile game={game} height={height} autofocus={index === 0} />
+                <GameTile game={game} height={height} autofocus={index === 0} bare />
               </Fragment>
             )}
           </Grid>

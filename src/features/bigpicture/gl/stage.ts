@@ -680,6 +680,12 @@ class Stage {
     return true;
   }
 
+  /** Scrolls to a place of what scrolls. */
+  follow(el: HTMLElement, to: number) {
+    const scroller = this.scroller(el, (el.dataset.bpScroll as "x" | "y" | undefined) ?? "y");
+    this.scroll(el, to - scroller.to);
+  }
+
   /** Something begins (a game, a film): the room moves around it and the ring under it goes up behind it and once round. */
   launch(el: HTMLElement | null) {
     this.flare = 1;
@@ -1074,8 +1080,7 @@ class Stage {
     if (this.booting) {
       const { face, ready } = this.booting;
       this.booting = null;
-      this.cube.face = face;
-      this.cube.boot(now);
+      this.cube.boot(face, now);
       this.onBoot?.();
       this.bootReady = ready;
     } else if (this.bootReady && this.cube.bootDone(now)) {

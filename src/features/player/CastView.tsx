@@ -1,16 +1,12 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Cast, LoaderCircle, MonitorPlay, Pause, Play, RotateCcw, RotateCw, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
-import { api, artworkUrl, errorText, saidShape } from "../../lib/api";
-import { casting, isCasting, useCastStatus } from "../../lib/cast";
-import { useItem } from "../../lib/queries";
+import { artworkUrl, saidShape } from "../../lib/api";
 import { useCoverShape } from "../../lib/preferences";
 import { Cover } from "../../components/common";
 import { BackButton } from "../../components/BackButton";
 import { SeekBar } from "../../components/SeekBar";
-import { NEXT_COUNTDOWN } from "./VideoPlayer";
-
-const control = (action: "play" | "pause" | "seek" | "volume" | "mute", value?: number) => void api.castControl(action, value).catch(() => {});
+import { useCastRemote } from "./castRemote";
 
 /**
  * `/cast` (D-202): a film or an episode playing on a Chromecast, and its remote: play and pause,
@@ -18,52 +14,16 @@ const control = (action: "play" | "pause" | "seek" | "volume" | "mute", value?: 
  * while you browse; the title bar's Casting button comes back here.
  */
 export function CastPage() {
-  const status = useCastStatus();
+  const remote = useCastRemote();
+  const { status, item: data, live, ended, waiting, countdown, playNext } = remote;
   const navigate = useNavigate();
-  const item = useItem(status?.itemId ?? 0, !!status);
   const shapeOf = useCoverShape();
-  const [volume, setVolume] = useState<number | null>(null);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const live = isCasting(status);
-  const data = status ? item.data : undefined;
   const backdrop = data ? ((data.metadata as Record<string, unknown>).backdropKey as string | undefined) : undefined;
   const look = data ? shapeOf({ handler: data.handler, category: data.category, coverShape: saidShape(data.metadata) }) : null;
-
-  // At the end, the next episode in a moment, as in the player.
-  const ended = status?.state === "ended";
-  useEffect(() => setCountdown(ended && status?.next ? NEXT_COUNTDOWN : null), [ended, status?.next]);
-  const playNext = () => {
-    if (!status?.next) return;
-    setCountdown(null);
-    api.castStart(status.deviceId, status.itemId, status.next, null).catch((reason) => setError(errorText(reason)));
-  };
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown <= 0) {
-      playNext();
-      return;
-    }
-    const timer = window.setTimeout(() => setCountdown(countdown - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [countdown]);
-
   const leave = () => {
     if (window.history.length > 1) window.history.back();
     else if (status) void navigate({ to: "/item/$id", params: { id: String(status.itemId) } });
     else void navigate({ to: "/" });
-  };
-  const stop = async () => {
-    await casting.saveNow();
-    await api.castStop().catch(() => {});
-    leave();
-  };
-  // Back on this computer, from where it got to (films and series; videos start over).
-  const watchHere = async () => {
-    if (!status) return;
-    await casting.saveNow();
-    await api.castStop().catch(() => {});
-    void navigate({ to: "/watch/$id", params: { id: String(status.itemId) }, search: status.partId ? { part: status.partId } : {}, replace: true });
   };
 
   if (!status) {
@@ -80,18 +40,6 @@ export function CastPage() {
       </div>
     );
   }
-
-  const shownVolume = volume ?? Math.round(status.volume * 100);
-  const stateText = {
-    connecting: `Connecting to ${status.device}…`,
-    buffering: status.converting ? "Converting for the Chromecast…" : "Loading…",
-    playing: null,
-    paused: "Paused",
-    ended: "Finished",
-    stopped: "Casting stopped",
-    error: status.message ?? "The Chromecast stopped.",
-  }[status.state];
-  const waiting = status.state === "connecting" || status.state === "buffering";
 
   return (
     <div className="library-view">
@@ -118,16 +66,16 @@ export function CastPage() {
             {status.episode && <p className="cast-episode">{status.episode}</p>}
             <p className={`cast-state${status.state === "error" ? " error" : ""}`} role="status">
               {waiting && <LoaderCircle size={15} className="spin" aria-hidden />}
-              {stateText}
-              {error && <span className="error"> {error}</span>}
+              {remote.said}
+              {remote.error && <span className="error"> {remote.error}</span>}
             </p>
             {live && (
               <>
                 <div className="cast-seek">
-                  <SeekBar time={status.time} duration={status.duration} timeClassName="watch-time" onSeek={(seconds, exact) => exact && control("seek", seconds)} />
+                  <SeekBar time={status.time} duration={status.duration} timeClassName="watch-time" onSeek={(seconds, exact) => exact && remote.seek(seconds)} />
                 </div>
                 <div className="cast-controls">
-                  <button type="button" className="round-btn" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => control("seek", Math.max(0, status.time - 10))}>
+                  <button type="button" className="round-btn" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => remote.seekBy(-10)}>
                     <RotateCcw size={17} />
                   </button>
                   <button
@@ -135,15 +83,15 @@ export function CastPage() {
                     className="round-btn cast-play"
                     aria-label={status.state === "paused" ? "Play" : "Pause"}
                     disabled={status.state === "connecting" || ended}
-                    onClick={() => control(status.state === "paused" ? "play" : "pause")}
+                    onClick={remote.toggle}
                   >
                     {status.state === "paused" ? <Play size={20} /> : <Pause size={20} />}
                   </button>
-                  <button type="button" className="round-btn" aria-label="Forward 30 seconds" title="Forward 30 seconds" onClick={() => control("seek", status.time + 30)}>
+                  <button type="button" className="round-btn" aria-label="Forward 30 seconds" title="Forward 30 seconds" onClick={() => remote.seekBy(30)}>
                     <RotateCw size={17} />
                   </button>
                   <span className="cast-gap" />
-                  <button type="button" className="round-btn" aria-label={status.muted ? "Unmute the TV" : "Mute the TV"} onClick={() => control("mute", status.muted ? 0 : 1)}>
+                  <button type="button" className="round-btn" aria-label={status.muted ? "Unmute the TV" : "Mute the TV"} onClick={remote.mute}>
                     {status.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
                   </button>
                   <input
@@ -152,16 +100,13 @@ export function CastPage() {
                     aria-label="The TV's volume"
                     min={0}
                     max={100}
-                    value={shownVolume}
-                    style={{ "--fill": `${shownVolume}%` } as CSSProperties}
-                    onChange={(event) => {
-                      setVolume(Number(event.target.value));
-                      control("volume", Number(event.target.value) / 100);
-                    }}
-                    onPointerUp={() => setVolume(null)}
-                    onBlur={() => setVolume(null)}
+                    value={remote.volume}
+                    style={{ "--fill": `${remote.volume}%` } as CSSProperties}
+                    onChange={(event) => remote.askVolume(Number(event.target.value))}
+                    onPointerUp={remote.releaseVolume}
+                    onBlur={remote.releaseVolume}
                   />
-                  <span className="watch-time">{shownVolume}%</span>
+                  <span className="watch-time">{remote.volume}%</span>
                 </div>
               </>
             )}
@@ -173,7 +118,7 @@ export function CastPage() {
                   <button type="button" className="btn btn-primary" onClick={playNext}>
                     <Play size={16} /> Play now
                   </button>
-                  <button type="button" className="btn" onClick={() => setCountdown(null)}>
+                  <button type="button" className="btn" onClick={remote.cancelNext}>
                     Cancel
                   </button>
                 </div>
@@ -187,10 +132,10 @@ export function CastPage() {
               )}
               {live ? (
                 <>
-                  <button type="button" className="btn" onClick={() => void watchHere()}>
+                  <button type="button" className="btn" onClick={() => void remote.watchHere()}>
                     <MonitorPlay size={16} /> Watch here
                   </button>
-                  <button type="button" className="btn" onClick={() => void stop()}>
+                  <button type="button" className="btn" onClick={() => void remote.stop().then(leave)}>
                     <Square size={14} fill="currentColor" /> Stop casting
                   </button>
                 </>

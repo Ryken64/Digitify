@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
+import { MicVocal, Music, Pause, PictureInPicture2, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square } from "lucide-react";
 import { photoContext } from "../../lib/routes";
-import { api, type Track } from "../../lib/api";
+import { api, type Lyrics, type Track } from "../../lib/api";
 import { duration } from "../../lib/format";
-import { usePad } from "../../lib/gamepad";
+import { usePad, useSticks } from "../../lib/gamepad";
+import { useFloatingMusic } from "../../lib/music/floating";
 import { useMusic } from "../../lib/music/MusicProvider";
 import { usePreferences } from "../../lib/preferences";
 import { keys, useCategories } from "../../lib/queries";
@@ -18,7 +19,8 @@ import { useMore } from "./left";
 import { Collections } from "./LibrarySection";
 import { keepWhileMore, LongWall, MOST, SetTile, SetWall, TILE, useCoverPrints } from "./library";
 import { Button, Empty, Grid, Page, Room, Sideways, spanOf, Tabs, ThingTile, useGo, useSection, type Tab } from "./kit";
-import { bpSound } from "./sounds";
+import { bpSound, quietly } from "./sounds";
+import { stage } from "./gl/stage";
 import { Effects, Thing } from "./Stage";
 
 const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`;
@@ -48,7 +50,7 @@ export function MusicSection({ scope }: { scope?: string }) {
     ...audio.map((c, i) => ({ key: c.key, name: audio.length > 1 ? c.name : "Songs", apart: i === 0 })),
     { key: "playlists", name: "Playlists" },
     { key: "artists", name: "Artists" },
-    ...(collections.data?.children.length ? [{ key: "collections", name: "Collections" }] : []),
+    ...(collections.data?.children.length ? [{ key: "collections", name: "Collections", apart: true }] : []),
   ];
   const at = wanted === "songs" ? (audio[0]?.key ?? "now") : wanted.startsWith("playlist:") ? "playlists" : wanted.startsWith("artist:") ? "artists" : wanted.startsWith("collection:") ? "collections" : wanted;
   const playing = at === "now";
@@ -179,12 +181,35 @@ function usePalette(coverKey: string | null | undefined): string[] {
 /**
  * Now playing in Big Picture (D-072, D-390): the song's case, its disc turning out of it and swelling on
  * the beats, the music's effects around it in cubes, and what comes next in a row of cases along the
- * bottom, from which the next one comes. LB/RB skip songs, LT/RT move 10 seconds, X plays or pauses.
+ * bottom, from which the next one comes, or its lyrics instead (D-409). LB/RB skip songs, LT/RT move 10
+ * seconds, X plays or pauses.
  */
 function NowPlaying() {
   const music = useMusic();
-  const { preferences } = usePreferences();
+  const { preferences, update } = usePreferences();
+  const floating = useFloatingMusic();
   const track = music.current;
+  // Its lyrics, for a song that has them: where the queue is, as the regular Now playing's panel was left (D-321).
+  const [reading, setReading] = useState(() => (preferences.nowPlayingPanel === "last" ? preferences.nowPlayingLastPanel : preferences.nowPlayingPanel) === "lyrics");
+  const lyrics = useQuery({ queryKey: ["lyrics", track?.id], queryFn: () => api.trackLyrics(track!.id), enabled: !!track });
+  // From one song to the next, the button stays until it's known whether this one has them.
+  const had = useRef(false);
+  if (!lyrics.isPending) had.current = !!lyrics.data;
+  const read = () => {
+    const next = reading ? "queue" : "lyrics";
+    setReading(!reading);
+    if (next !== preferences.nowPlayingLastPanel) update({ nowPlayingLastPanel: next });
+  };
+  // The lyrics' button goes with a song that has none: the selection goes on to Play, not away with it.
+  const cursor = preferences.bigPicture.navigation === "cursor";
+  useLayoutEffect(() => {
+    if (!cursor && !had.current && document.activeElement === document.body) quietly(() => document.querySelector<HTMLElement>(".bp-playing-controls [data-bp-autofocus]")?.focus({ preventScroll: true }));
+  }, [cursor, had.current]);
+  // Nothing is left to choose after it: the selection waits on Now playing's tab.
+  const stop = () => {
+    if (!cursor) quietly(() => document.querySelector<HTMLElement>('.bp-tab[aria-selected="true"]')?.focus({ preventScroll: true }));
+    music.stop();
+  };
   const colors = usePalette(track?.coverKey);
   // The room takes the cover's colour, unless Settings › Appearance turns the cover behind off (D-258).
   useSection("music", preferences.nowPlayingCover ? (colors[0] ?? null) : null);
@@ -238,27 +263,87 @@ function NowPlaying() {
             <Button round main className="xl" autofocus icon={music.paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />} label={music.paused ? "Play" : "Pause"} onPress={music.toggle} />
             <Button round className="lg" icon={<SkipForward fill="currentColor" />} label="Next track" onPress={music.next} />
             <Button round icon={music.repeat === "one" ? <Repeat1 /> : <Repeat />} label={`Repeat: ${music.repeat}`} toggle on={music.repeat !== "off"} onPress={music.cycleRepeat} />
+            <span className="bp-playing-more">
+              {had.current && <Button round icon={<MicVocal />} label={reading ? "Hide the lyrics" : "Lyrics"} toggle on={reading} onPress={read} />}
+              <Button round icon={<PictureInPicture2 />} label={floating.undocked ? "Dock the player" : "Undock over games"} toggle on={floating.undocked} onPress={floating.toggleDocked} />
+              <Button round icon={<Square fill="currentColor" />} label="Stop and clear" onPress={stop} />
+            </span>
           </div>
         </div>
-        <section className="bp-next">
-          <h2 className="bp-row-title">Up next</h2>
-          {next.length === 0 ? (
-            <p className="bp-next-none">{music.repeat === "all" ? "The queue starts over after this one." : "This is the last track."}</p>
-          ) : (
-            <Sideways className="bp-next-row" fade={60}>
-              {next.map((entry, i) => (
-                <button key={`${entry.id}-${music.index + 1 + i}`} type="button" className="bp-next-one" data-bp-focus aria-label={`Play ${entry.title}`} onClick={() => music.jump(music.index + 1 + i)}>
-                  <Thing spec={trackThing(entry)} />
-                  <span>
-                    <strong>{entry.title}</strong>
-                    <small>{entry.artist ?? ""}</small>
-                  </span>
-                </button>
-              ))}
-            </Sideways>
-          )}
-        </section>
+        {reading && had.current ? (
+          <Words key={track.id} lyrics={lyrics.data} time={music.time} onSeek={music.seek} />
+        ) : (
+          <section className="bp-next">
+            <h2 className="bp-row-title">Up next</h2>
+            {next.length === 0 ? (
+              <p className="bp-next-none">{music.repeat === "all" ? "The queue starts over after this one." : "This is the last track."}</p>
+            ) : (
+              <Sideways className="bp-next-row" fade={60}>
+                {next.map((entry, i) => (
+                  <button key={`${entry.id}-${music.index + 1 + i}`} type="button" className="bp-next-one" data-bp-focus aria-label={`Play ${entry.title}`} onClick={() => music.jump(music.index + 1 + i)}>
+                    <Thing spec={trackThing(entry)} />
+                    <span>
+                      <strong>{entry.title}</strong>
+                      <small>{entry.artist ?? ""}</small>
+                    </span>
+                  </button>
+                ))}
+              </Sideways>
+            )}
+          </section>
+        )}
       </div>
     </Page>
+  );
+}
+
+/** How long the lyrics stay where they were moved to before they follow the song again. */
+const LET_GO = 5000;
+
+/**
+ * A song's lyrics in Big Picture (D-409): timed ones follow it, the line being sung lit in the middle, and a
+ * click on one goes there; plain ones are read. The right stick, down or the wheel moves them.
+ */
+function Words({ lyrics, time, onSeek }: { lyrics: Lyrics | null | undefined; time: number; onSeek: (seconds: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { preferences } = usePreferences();
+  const cursor = preferences.bigPicture.navigation === "cursor";
+  const moved = useRef(-LET_GO);
+  const lines = lyrics?.synced ?? null;
+  // The stage moves them, and fades their ends, from the start.
+  useLayoutEffect(() => stage.follow(box.current!, 0), []);
+  let now = -1;
+  if (lines) for (let i = 0; i < lines.length && lines[i].time <= time + 0.15; i++) now = i;
+  useEffect(() => {
+    const element = box.current;
+    const line = element?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!element || !line || performance.now() - moved.current < LET_GO) return;
+    const [outer, own] = [element.getBoundingClientRect(), line.getBoundingClientRect()];
+    stage.follow(element, own.top - outer.top + element.scrollTop - (outer.height - own.height) / 2);
+  }, [now, lyrics]);
+  const move = (by: number) => {
+    moved.current = performance.now();
+    return !!box.current && stage.scroll(box.current, by);
+  };
+  useSticks((sticks, dt) => {
+    if (!cursor && sticks.ry) move(sticks.ry * 1500 * dt);
+  });
+  // Down goes on through them; up comes back, and from there to what's over them.
+  usePad((action) => {
+    if (cursor || !box.current || !document.activeElement?.closest(".bp-playing-controls")) return;
+    const page = box.current.clientHeight * 0.6;
+    if (action === "down") return move(page) || undefined;
+    if (action === "up" && (!lines || performance.now() - moved.current < LET_GO)) return move(-page) || undefined;
+  });
+  return (
+    <div ref={box} className={`bp-lyrics${lines ? "" : " plain"}`} data-bp-scroll="y" data-bp-fade="80" aria-label="Lyrics" onWheel={() => (moved.current = performance.now())}>
+      {lines
+        ? lines.map((line, i) => (
+            <button key={`${i}:${line.time}`} type="button" tabIndex={-1} aria-current={i === now ? "true" : undefined} className={i < now ? "sung" : undefined} onClick={() => onSeek(line.time)}>
+              {line.text || "♪"}
+            </button>
+          ))
+        : lyrics?.plain}
+    </div>
   );
 }

@@ -261,7 +261,7 @@ export function ItemTile({ item, height = TILE, autofocus, detail, children }: {
 }
 
 /** A game to choose; it opens its page, where it's played from (D-120). */
-export function GameTile({ game, height = TILE, autofocus, detail, children }: { game: ArcadeGame; height?: number; autofocus?: boolean; detail?: string; children?: ReactNode }) {
+export function GameTile({ game, height = TILE, autofocus, bare, detail, children }: { game: ArcadeGame; height?: number; autofocus?: boolean; bare?: boolean; detail?: string; children?: ReactNode }) {
   const go = useGo();
   return (
     <ThingTile
@@ -273,6 +273,7 @@ export function GameTile({ game, height = TILE, autofocus, detail, children }: {
       completed={!!game.completedAt}
       autofocus={autofocus}
       name={game.title}
+      bare={bare}
       detail={detail}
       onOpen={() => go({ screen: "game", id: game.id })}
     >

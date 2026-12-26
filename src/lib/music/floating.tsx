@@ -4,6 +4,9 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { Window } from "@tauri-apps/api/window";
 import { api, type Track } from "../api";
 import { useMinimized } from "../ambient/AmbientProvider";
+import { bigPictureActive, useBigPicture } from "../bigpicture";
+import { inFront } from "../front";
+import { useStore } from "../store";
 import { usePreferences } from "../preferences";
 import { useMusic, type Repeat } from "./MusicProvider";
 
@@ -13,6 +16,8 @@ import { useMusic, type Repeat } from "./MusicProvider";
  * buttons ask (`floating-music-do`). Undocked, the title bar's player gives way to a Dock button.
  * While Now playing is on screen (D-332) it's set aside: the player is back in the bar, and it floats
  * again once Now playing is left or Digitify is minimized or hidden, so the two are never shown at once.
+ * Big Picture (D-409) has its own player on every screen: there it floats over what's in front of Digitify,
+ * a game, and is set aside while Digitify is.
  */
 
 /** What the floating player shows. */
@@ -56,7 +61,7 @@ export function saveFloatingPosition(x: number, y: number) {
 interface FloatingContext {
   /** The floating player is open: the title bar shows Dock in place of its player. */
   undocked: boolean;
-  /** Undocked, but set aside while Now playing is on screen (D-332): the bar has its player again. */
+  /** Undocked, but set aside while Now playing is on screen (D-332), or Big Picture (D-409): the player is there. */
   parked: boolean;
   undock: () => void;
   dock: () => void;
@@ -104,7 +109,9 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
   // floats again even there.
   const onNowPlaying = useRouterState({ select: (state) => state.location.pathname === "/now-playing" });
   const away = useAway();
-  const parked = undocked && onNowPlaying && !away;
+  const bigPicture = useBigPicture();
+  const front = useStore(inFront);
+  const parked = undocked && !away && (bigPicture ? front : onNowPlaying);
   useEffect(() => {
     if (undocked) void api.musicFloatShown(!parked).catch(() => {});
   }, [undocked, parked]);
@@ -198,7 +205,7 @@ export function FloatingMusicProvider({ children }: { children: ReactNode }) {
         // The song's page in Digitify: Now playing, the window brought back.
         case "open":
           void api.appShow().catch(() => {});
-          void navigate({ to: "/now-playing" });
+          void (bigPictureActive() ? navigate({ to: "/bp", search: { screen: "music", scope: "now" } }) : navigate({ to: "/now-playing" }));
           break;
       }
     });

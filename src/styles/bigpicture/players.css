@@ -454,6 +454,21 @@ html.bp-mode .menu .bookmark-go strong {
 html.bp-mode .menu .bookmark-go span {
   font-size: calc(18 * var(--u));
 }
+/* The Chromecasts found (D-411). */
+html.bp-mode .menu .cast-choices {
+  gap: calc(6 * var(--u));
+  min-width: calc(460 * var(--u));
+  max-width: calc(560 * var(--u));
+}
+html.bp-mode .menu :is(.cast-looking, .cast-none, .cast-choices .error) {
+  margin: calc(8 * var(--u)) calc(14 * var(--u));
+}
+html.bp-mode .menu .cast-choices .toc-item:disabled {
+  opacity: 0.5;
+}
+html.bp-mode .menu .cast-choices .watch-check svg {
+  opacity: 1;
+}
 html.bp-mode .menu .icon-btn {
   width: calc(46 * var(--u));
   height: calc(46 * var(--u));

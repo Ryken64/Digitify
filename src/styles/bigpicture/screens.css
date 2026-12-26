@@ -691,6 +691,75 @@
   align-items: center;
   gap: calc(20 * var(--u));
 }
+/* The lyrics, the player over games and Stop and clear, apart at the end; each says its name while it's chosen. */
+.bp-playing-more {
+  display: flex;
+  gap: calc(20 * var(--u));
+  margin-left: auto;
+}
+.bp-playing-controls .bp-btn {
+  position: relative;
+  flex: none;
+}
+/* On a screen nearly square, closer together: all of them whole. */
+@media (max-aspect-ratio: 159 / 100) {
+  .bp-playing-controls,
+  .bp-playing-more {
+    gap: calc(7 * var(--u));
+  }
+}
+.bp-playing-more .bp-btn::after {
+  position: absolute;
+  top: calc(100% + 14 * var(--u));
+  right: 0;
+  color: #fff;
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  content: attr(aria-label);
+  pointer-events: none;
+}
+.bp-playing-more .bp-btn:is(.bp-selected, :hover)::after {
+  opacity: 1;
+}
+.bp-lyrics {
+  --fade-a: 0px;
+  --fade-b: 0px;
+  height: calc(332 * var(--u));
+  overflow: hidden auto;
+  color: #e6e8f4;
+  font-size: calc(30 * var(--u));
+  font-weight: 650;
+  line-height: 1.4;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%);
+}
+.bp-lyrics.plain {
+  white-space: pre-wrap;
+}
+.bp-lyrics button {
+  display: block;
+  width: 100%;
+  padding: calc(7 * var(--u)) 0;
+  color: rgba(255, 255, 255, 0.62);
+  font: inherit;
+  font-size: calc(33 * var(--u));
+  font-weight: 750;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: color 200ms;
+}
+.bp-lyrics button.sung {
+  color: rgba(255, 255, 255, 0.42);
+}
+.bp-lyrics button:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+.bp-lyrics button[aria-current="true"] {
+  color: #fff;
+}
 .bp-btn.round.lg {
   width: calc(74 * var(--u));
   min-height: calc(74 * var(--u));
@@ -1491,4 +1560,67 @@
 .bp-disc-can p,
 .bp-disc-none p {
   color: var(--bp-soft);
+}
+
+/* ---------------------------------------------------------------- casting to a TV (D-411) */
+
+.bp-one-words > .bp-cast {
+  align-self: stretch;
+}
+.bp-cast-state {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  min-height: calc(32 * var(--u));
+  color: #d3d6e8;
+  font-size: calc(23 * var(--u));
+}
+.bp-cast-state.error {
+  color: #ff9d96;
+}
+.bp-cast-state svg {
+  flex: none;
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+}
+.bp-cast .bp-playing-controls {
+  margin-bottom: calc(40 * var(--u));
+}
+.bp-cast-volume {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  margin-left: auto;
+}
+.bp-cast-volume b {
+  min-width: calc(76 * var(--u));
+  font-size: calc(24 * var(--u));
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.bp-cast-next {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  margin: calc(8 * var(--u)) 0 calc(28 * var(--u)) !important;
+}
+.bp-cast-next span {
+  color: color-mix(in srgb, var(--bright) 58%, #fff);
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+}
+.bp-cast-next strong {
+  font-size: calc(30 * var(--u));
+  font-weight: 800;
+}
+/* On its way back from anywhere, at the top. */
+.bp-casting {
+  padding-left: calc(18 * var(--u)) !important;
+}
+.bp-casting > svg {
+  position: relative;
+  flex: none;
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  color: #6df04f;
 }

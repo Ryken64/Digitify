@@ -127,7 +127,7 @@ const routeTree = rootRoute.addChildren([
     path: "/bp",
     // Big Picture's screens; without one, its main menu (D-390).
     validateSearch: (search: Record<string, unknown>): BigPictureSearch => {
-      const screen = ["home", "library", "item", "search", "online", "arcade", "music", "game", "achievements", "year", "profile", "options", "controller"].includes(String(search.screen)) ? (search.screen as BigPictureSearch["screen"]) : undefined;
+      const screen = ["home", "library", "item", "search", "online", "cast", "arcade", "music", "game", "achievements", "year", "profile", "options", "controller"].includes(String(search.screen)) ? (search.screen as BigPictureSearch["screen"]) : undefined;
       const id = Number(search.id);
       return {
         ...(screen ? { screen } : {}),

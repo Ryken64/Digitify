@@ -26,7 +26,7 @@ import { Figure, Thing } from "./Stage";
  * little cubes, turned with the right stick (or dragged); beside it what it is and what to do with it. The
  * room takes its cover's colour.
  */
-function One({ spec, clip, section, color, mark, eyebrow, title, sub, children, below }: { spec: ThingSpec; clip?: () => Promise<string | null>; section: Section; color: string | null; mark: { item?: number; game?: number; favorite: boolean }; eyebrow: ReactNode; title: string; sub?: string | null; children: ReactNode; below?: ReactNode }) {
+export function One({ spec, clip, section, color, mark, eyebrow, title, sub, children, below }: { spec: ThingSpec; clip?: () => Promise<string | null>; section: Section; color: string | null; mark: { item?: number; game?: number; favorite: boolean }; eyebrow: ReactNode; title: string; sub?: string | null; children: ReactNode; below?: ReactNode }) {
   useSection(section, glowing(color));
   const sleeve = spec.kind === "jewel" || spec.kind === "record";
   // The mouse turns it by dragging.
@@ -187,6 +187,15 @@ export function GamePage({ id }: { id: number }) {
   );
 }
 
+/** An item as the thing it is, from its page's details; a picture in its own proportions (D-178), as in its tile. */
+export function useDetailThing() {
+  const thingOf = useItemThing();
+  return (data: ItemDetail): ThingSpec => {
+    const metadata = (data.metadata ?? {}) as Record<string, unknown>;
+    return thingOf({ id: data.id, title: data.title, year: data.year, kind: isSeries(data) ? "series" : null, handler: data.handler, category: data.category, coverKey: data.coverKey, coverColor: data.coverColor, coverShape: saidShape(metadata), coverView: metadata.coverView, aspect: data.handler === "image" ? photoAspect(metadata) : null, discFormat: data.versions.find((version) => version.kind === "physical" && version.format)?.format ?? null } as never);
+  };
+}
+
 /** An item's page: a film, a book, a song, a picture. */
 export function ItemPage({ id }: { id: number }) {
   const navigate = useNavigate();
@@ -194,7 +203,7 @@ export function ItemPage({ id }: { id: number }) {
   const queryClient = useQueryClient();
   const music = useMusic();
   const { preferences } = usePreferences();
-  const thingOf = useItemThing();
+  const thingOf = useDetailThing();
   const item = useQuery({ queryKey: ["item", id], queryFn: () => api.item(id) });
   const blurb = useQuery({ queryKey: ["blurb", id], queryFn: () => api.blurbs([id]).then((list) => list[0] ?? null) });
   const data = item.data;
@@ -214,8 +223,7 @@ export function ItemPage({ id }: { id: number }) {
   // A track is its own item (D-027): its one part is what the music player plays.
   const songs = data.handler === "audio" ? data.parts.filter((part) => part.kind === "track").map((part) => part.id) : [];
   const playing = songs.length > 0 && music.current?.id === songs[0] && !music.paused;
-  // A picture in its own proportions (D-178), as in its tile.
-  const base = thingOf({ id: data.id, title: data.title, year: data.year, kind: isSeries(data) ? "series" : null, handler: data.handler, category: data.category, coverKey: data.coverKey, coverColor: data.coverColor, coverShape: saidShape(metadata), coverView: metadata.coverView, aspect: data.handler === "image" ? photoAspect(metadata) : null, discFormat: data.versions.find((version) => version.kind === "physical" && version.format)?.format ?? null } as never);
+  const base = thingOf(data);
   const done = async () => {
     if (readable) await api.readMark(id, !finished);
     else await api.watchMark(id, null, !finished);

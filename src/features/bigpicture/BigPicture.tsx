@@ -16,6 +16,7 @@ import { useProfile } from "../profile/data";
 import { ProfileAvatar } from "../profile/Picture";
 import { useArcade } from "../arcade/shared";
 import { ArcadeSection } from "./ArcadeSection";
+import { CastHints, CastPage, CastPill } from "./CastPage";
 import { CubeMenu, cubeSide, setCubeSide } from "./CubeMenu";
 import { Cursor, forgetMouse } from "./Cursor";
 import { faceOf, stage } from "./gl/stage";
@@ -35,7 +36,7 @@ import { forgetSearch, SearchSection } from "./SearchSection";
 import { allowSounds, bpSound, quietly } from "./sounds";
 import { Pane, StageHost, Thing, useWorn } from "./Stage";
 
-type BigPictureScreen = "home" | "library" | "item" | "search" | "online" | "arcade" | "music" | "game" | "achievements" | "year" | "profile" | "options" | "controller";
+type BigPictureScreen = "home" | "library" | "item" | "search" | "online" | "cast" | "arcade" | "music" | "game" | "achievements" | "year" | "profile" | "options" | "controller";
 export interface BigPictureSearch {
   /** Without one, the cube: Big Picture's main menu. */
   screen?: BigPictureScreen;
@@ -49,6 +50,7 @@ const SECTION: Record<BigPictureScreen, Section | null> = {
   library: "library",
   item: null,
   online: null,
+  cast: null,
   search: "search",
   arcade: "arcade",
   game: "arcade",
@@ -395,8 +397,8 @@ export function BigPicturePage() {
         go({ screen: "search" }, screen ? "deeper" : "cube");
         break;
       case "x":
-        // The online player plays and pauses its own media with X.
-        if (screen === "search" || screen === "online" || !music.active) return;
+        // The online player and the casting play and pause their own media with X.
+        if (screen === "search" || screen === "online" || screen === "cast" || !music.active) return;
         bpSound(music.paused ? "on" : "off");
         music.toggle();
         break;
@@ -488,6 +490,7 @@ export function BigPicturePage() {
           )}
           <div className="bp-top-right">
             <DiscPill quiet={discs} />
+            <CastPill quiet={screen === "cast"} />
             <MusicPill quiet={playing} />
             <span className={`bp-pad${buttons.kind ? " on" : ""}`} title={buttons.kind === "playstation" ? "PlayStation controller" : buttons.kind ? "Xbox controller" : "No controller"}>
               <Gamepad2 aria-label={buttons.kind ? "Controller connected" : "No controller"} />
@@ -509,6 +512,7 @@ export function BigPicturePage() {
           {screen === "item" && search.id != null && <ItemPage key={search.id} id={search.id} />}
           {screen === "search" && <SearchSection />}
           {screen === "online" && search.id != null && <OnlinePage id={search.id} />}
+          {screen === "cast" && <CastPage />}
           {screen === "music" && <MusicSection scope={search.scope} />}
           {screen === "game" && search.id != null && <GamePage key={search.id} id={search.id} />}
           {(screen === "profile" || screen === "achievements" || screen === "year") && <ProfileSection screen={screen} year={search.id ?? new Date().getFullYear()} />}
@@ -528,6 +532,7 @@ export function BigPicturePage() {
               <Hint of={["lb", "rb"]} label="10 seconds" onPress={press} />
             </>
           )}
+          {screen === "cast" && <CastHints onPress={press} />}
           {screen && PARTS[screen] && !(playing && music.active) && <Hint of={["lb", "rb"]} label={screen === "arcade" ? "Consoles" : screen === "library" ? "Categories" : "Parts"} onPress={press} />}
           {playing && music.active && (
             <>
@@ -542,14 +547,14 @@ export function BigPicturePage() {
             </>
           )}
           {(screen === "item" || screen === "game") && <Hint of={["rs"]} icon={<i className="bp-stick right" aria-hidden />} label="Turn it" onPress={() => stage.turnOver()} />}
-          {music.active && screen !== "online" && screen !== "search" && <Hint of={["x"]} label={music.paused ? "Play" : "Pause"} onPress={press} />}
+          {music.active && screen !== "online" && screen !== "cast" && screen !== "search" && <Hint of={["x"]} label={music.paused ? "Play" : "Pause"} onPress={press} />}
           {(screen === "item" || screen === "game" || (told && lovable)) && <Hint of={["select"]} label="Favorite" onPress={press} />}
           {screen !== "search" && <Hint of={["y"]} label="Search" onPress={press} />}
           <Hint of={["start"]} label="Quick menu" onPress={press} />
           {screen && <Hint of={["back"]} label={toCube ? "The cube" : "Back"} onPress={press} />}
           <Hint of={["accept"]} label={screen ? "Open" : "Enter"} onPress={press} />
         </footer>
-        {menu && <QuickMenu inMenu={!screen} atHome={screen === "home"} atDiscs={discs} onClose={() => setMenu(false)} onLeave={leave} />}
+        {menu && <QuickMenu inMenu={!screen} atHome={screen === "home"} atDiscs={discs} atCast={screen === "cast"} onClose={() => setMenu(false)} onLeave={leave} />}
       </StageHost>
       {/* In selection mode the mouse still gets Big Picture's round cursor (the selection stays the controller's). */}
       <Cursor key={cursor ? "cursor" : "mouse"} speed={preferences.bigPicture.cursorSpeed} mouseOnly={!cursor} />
