@@ -198,6 +198,7 @@ SOFTWARE.
 | sysinfo (recognizing a running game, D-037) | MIT |
 | tiny_http (Linux: YouTube's host page, D-032) | MIT or Apache-2.0 |
 | souvlaki (media keys and system media controls, D-058) | MIT |
+| Input Prompts 1.5 by Kenney (<https://kenney.nl/assets/input-prompts>): the controller buttons, keys and mouse in Big Picture and Settings › Controller, D-413 | CC0-1.0 |
 | Simple Icons (the Steam, Epic Games, Xbox, GameCube, GOG, PlayStation, Ubisoft, EA, Battle.net, Rockstar Games, Riot Games, Amazon, itch.io, Lutris, Nintendo Switch, Nintendo 3DS, Sega and RetroArch symbols in Arcade, D-097, D-101, D-119, D-123); the marks belong to their owners | CC0-1.0 |
 | tauri-plugin-single-instance (one Digitify at a time, D-077) | MIT or Apache-2.0 |
 | tauri-plugin-global-shortcut and global-hotkey (the music's keys outside Digitify, D-329) | MIT or Apache-2.0 |

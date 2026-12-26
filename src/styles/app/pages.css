@@ -1816,10 +1816,8 @@
   font-weight: 800;
 }
 .controller-button-name {
-  min-width: 64px;
-  padding: 2px 10px;
-  border-radius: var(--pill);
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  --input: 32px;
+  min-width: 40px;
   text-align: center;
 }
 .controller-slider {
@@ -1841,12 +1839,6 @@
   width: 280px;
   min-width: 160px;
   text-overflow: ellipsis;
-}
-.controller-none {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
 }
 .controller-test {
   margin-top: 12px;
@@ -1881,74 +1873,45 @@
   font-size: 12px;
   font-weight: 700;
 }
-/* Two sticks, then the triggers over the buttons: fixed columns, so nothing moves as values change. */
-.controller-test-body {
+/* The controller, and beside it what it sends in figures: fixed columns, so nothing moves as values change. */
+.controller-test-body,
+.controller-none {
   display: grid;
-  grid-template-columns: 128px 128px minmax(0, 1fr);
-  align-items: start;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
 }
-.controller-stick {
+.controller-none p {
   display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 128px;
+  gap: 4px;
   margin: 0;
-}
-.controller-stick-pad {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 104px;
-  height: 104px;
-  border: 2px solid var(--line-strong, var(--line));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-}
-.controller-stick-cross,
-.controller-stick-cross::before {
-  position: absolute;
-  inset: 50% 12px auto;
-  height: 1px;
-  background: var(--line);
-  content: "";
-}
-.controller-stick-cross::before {
-  inset: auto;
-  left: 50%;
-  top: -40px;
-  width: 1px;
-  height: 80px;
-}
-.controller-stick-dot {
-  position: absolute;
-  top: calc(50% - 9px);
-  left: calc(50% - 9px);
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
-}
-.controller-stick figcaption {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  width: 100%;
-  font-size: 12px;
-}
-.controller-stick figcaption b {
-  font-weight: 800;
-}
-.controller-stick-values {
   color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+}
+.controller-none strong {
+  color: var(--text);
+  font-size: 17px;
 }
 .controller-test-side {
+  --input: 32px;
   display: grid;
-  gap: 14px;
+  gap: 18px;
   min-width: 0;
+}
+.controller-sticks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 0;
+}
+.controller-sticks dt {
+  font-weight: 800;
+}
+.controller-sticks dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .controller-triggers {
   display: grid;
@@ -1957,13 +1920,10 @@
 }
 .controller-trigger {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 40px;
+  grid-template-columns: 32px minmax(0, 1fr) 40px;
   align-items: center;
   gap: 8px;
   font-size: 12px;
-}
-.controller-trigger b {
-  font-weight: 800;
 }
 .controller-trigger-track {
   height: 10px;
@@ -1983,42 +1943,157 @@
   font-variant-numeric: tabular-nums;
 }
 .controller-buttons {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .controller-buttons li {
-  box-sizing: border-box;
-  height: 30px;
-  overflow: hidden;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  line-height: 28px;
-  text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 800;
-  font-size: 12px;
-  transition:
-    background 80ms linear,
-    border-color 80ms linear,
-    color 80ms linear;
+  opacity: 0.45;
+  transition: opacity 80ms linear;
 }
 .controller-buttons li.down {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  opacity: 1;
+  filter: drop-shadow(0 0 6px var(--accent-bright));
+}
+
+/* The controller itself (D-413), as in The RYKEN Collection: its own colours in every style. */
+.controller-pad {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  justify-self: center;
+  overflow: visible;
+  filter: drop-shadow(0 10px 12px rgba(0, 20, 40, 0.35));
+  transition: opacity 250ms;
+}
+.controller-pad[data-connected="false"] {
+  opacity: 0.55;
+}
+.pad-body {
+  stroke: rgba(10, 40, 66, 0.55);
+  stroke-width: 1.5;
+}
+.pad-shine {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 6;
+}
+.controller-pad:not([data-model="xbox"]) .pad-shine {
+  stroke: rgba(255, 255, 255, 0.28);
+}
+.pad-touch {
+  stroke: rgba(10, 30, 50, 0.4);
+  stroke-width: 1.5;
+}
+.pad-lamp {
+  fill: #57b8ff;
+  stroke: #57b8ff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+rect.pad-lamp {
+  stroke: none;
+}
+.pad-trigger path,
+.pad-bumper path {
+  stroke: rgba(10, 40, 66, 0.45);
+  stroke-width: 1.5;
+}
+/* A trigger goes down as far as it's pulled. */
+.pad-trigger {
+  translate: 0 calc(var(--push, 0) * 9px);
+}
+.pad-bumper {
+  translate: 0 calc(var(--push, 0) * 4px);
+}
+.pad-wing {
+  stroke: rgba(10, 30, 50, 0.35);
+  stroke-width: 2;
+}
+.pad-dip {
+  fill: rgba(20, 50, 80, 0.07);
+  stroke: rgba(20, 50, 80, 0.1);
+  stroke-width: 1.5;
+}
+.controller-pad[data-model="dualshock"] .pad-dip {
+  fill: rgba(0, 0, 0, 0.22);
+  stroke: rgba(255, 255, 255, 0.07);
+}
+.pad-socket {
+  fill: rgba(8, 20, 32, 0.42);
+}
+.pad-small {
+  fill: #1f262f;
+}
+.pad-guide {
+  fill: #f7fbfe;
+  stroke: #a9bac8;
+  stroke-width: 2;
+}
+.controller-pad[data-family="playstation"] .pad-guide {
+  fill: #1b2129;
+  stroke: #55606d;
+}
+.pad-rim {
+  stroke: rgba(10, 30, 50, 0.5);
+  stroke-width: 1.5;
+}
+.pad-grip {
+  fill: none;
+  stroke: #0f1318;
+  stroke-width: 4;
+  stroke-dasharray: 2 2.2;
+}
+.pad-dish {
+  fill: rgba(0, 0, 0, 0.2);
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1.5;
+}
+.pad-mark {
+  fill: #e8f0f6;
+}
+.pad-arm .pad-mark {
+  fill: rgba(255, 255, 255, 0.45);
+}
+.pad-gloss {
+  fill: #fff;
+  opacity: 0.13;
+}
+.controller-pad[data-family="xbox"] [data-face="0"] .pad-mark { fill: #8fdc3f; }
+.controller-pad[data-family="xbox"] [data-face="1"] .pad-mark { fill: #ff6658; }
+.controller-pad[data-family="xbox"] [data-face="2"] .pad-mark { fill: #55aeff; }
+.controller-pad[data-family="xbox"] [data-face="3"] .pad-mark { fill: #ffc93c; }
+.controller-pad[data-family="playstation"] [data-face="0"] .pad-mark { fill: #8db4ff; }
+.controller-pad[data-family="playstation"] [data-face="1"] .pad-mark { fill: #ff7078; }
+.controller-pad[data-family="playstation"] [data-face="2"] .pad-mark { fill: #f79be0; }
+.controller-pad[data-family="playstation"] [data-face="3"] .pad-mark { fill: #4fe0ac; }
+.pad-names text {
+  fill: #fff;
+  font: 700 15px "Segoe UI", Arial, sans-serif;
+  text-anchor: middle;
+}
+.pad-names text[data-dark] {
+  fill: #2b3743;
+}
+/* Pressed: lime, with its own light. */
+.controller-pad [data-on="true"]:is(.pad-key, .pad-trigger, .pad-bumper) > :is(circle, rect, path:first-child),
+.controller-pad [data-on="true"].pad-stick > circle:first-child,
+.controller-pad :is(.pad-guide, .pad-touch)[data-on="true"] {
+  fill: #8fe02a;
+}
+.controller-pad [data-on="true"] {
+  filter: drop-shadow(0 0 7px rgba(170, 255, 60, 0.95));
+}
+.controller-pad .pad-key[data-on="true"] .pad-mark {
+  fill: #12340a;
 }
 @media (max-width: 760px) {
-  .controller-test-body {
-    grid-template-columns: 128px 128px;
-  }
-  .controller-test-side {
-    grid-column: 1 / -1;
+  .controller-test-body,
+  .controller-none {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

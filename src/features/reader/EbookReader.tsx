@@ -12,7 +12,8 @@ import { libraryChanged } from "../../lib/queries";
 import { useActivity } from "../../lib/activity";
 import { READER_PAD } from "../bigpicture/Launcher";
 import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
-import { actionFor, hint, isTyping } from "../../lib/shortcuts";
+import { actionFor, firstKeys, hint, isTyping } from "../../lib/shortcuts";
+import { hearInput } from "../../lib/input";
 import { Switch } from "../../components/common";
 import { WindowButtons } from "../../components/TitleBar";
 import { useBigPicture } from "../../lib/bigpicture";
@@ -150,10 +151,10 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
   const driving = usePlayerController(root, READER_PAD, { poke, hide }, panel !== null);
   const bigPicture = useBigPicture();
   const hints = usePlayerHints(driving, [
-    { of: ["left", "right"], label: "Turn pages" },
-    { of: ["lt", "rt"], label: "Zoom" },
-    { of: ["y"], label: "Bookmark" },
-  ]);
+    { of: ["left", "right"], label: "Turn pages", keys: firstKeys("readers.left", "readers.right") },
+    { of: ["lt", "rt"], label: "Zoom", keys: firstKeys("readers.zoomOut", "readers.zoomIn") },
+    { of: ["y"], label: "Bookmark", keys: firstKeys("readers.bookmark") },
+  ], firstKeys("readers.close")[0]);
   const [state, setState] = useState<{ status: "opening" | "ready" } | { status: "failed"; message: string }>({ status: "opening" });
   const [toc, setToc] = useState<TocItem[]>([]);
   const [rtl, setRtl] = useState(false);
@@ -322,6 +323,7 @@ export function EbookReader({ book, onClose, next: nextVolume, onNext }: {
     };
     const onLoad = (event: Event) => {
       const { doc } = (event as CustomEvent<{ doc: Document }>).detail;
+      hearInput(doc);
       doc.addEventListener("keydown", (e) => input.current.key(e));
       doc.addEventListener("click", (e) => input.current.click(e, doc));
       doc.addEventListener("wheel", (e) => input.current.wheel(e), { passive: false });

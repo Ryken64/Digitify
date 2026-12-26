@@ -154,7 +154,7 @@ export function CastPage() {
 /** What the controller's buttons do there, along the bottom. */
 export function CastHints({ onPress }: { onPress: (action: PadAction) => void }) {
   const status = useCastStatus();
-  const turn = <Hint of={["rs"]} icon={<i className="bp-stick right" aria-hidden />} label="Turn it" onPress={() => stage.turnOver()} />;
+  const turn = <Hint of={["rs"]} label="Turn it" onPress={() => stage.turnOver()} />;
   if (!isCasting(status)) return status && turn;
   return (
     <>

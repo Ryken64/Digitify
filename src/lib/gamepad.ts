@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { inFront } from "./front";
+import { inputNow, used } from "./input";
 import { keysFor, type ShortcutId } from "./shortcuts";
 
 /**
@@ -107,11 +108,9 @@ export function buttonName(index: number | undefined, kind = glyphKind()): strin
   return (kind === "playstation" ? PS_NAMES : XBOX_NAMES)[index] ?? `Button ${index + 1}`;
 }
 
-/** The names of the buttons Big Picture's hints name, as set up now. */
-export function buttonNames(s: ControllerSettings = settings) {
-  const kind = glyphKind(s);
-  const name = (action: PadAction) => buttonName(buttonFor(action, s), kind);
-  return { kind, a: name("accept"), b: name("back"), x: name("x"), y: name("y"), start: name("start"), view: name("select"), lb: name("lb"), rb: name("rb"), lt: name("lt"), rt: name("rt") };
+/** Whose buttons are drawn: Xbox's, for any controller that isn't PlayStation's. */
+export function padFamily(s: ControllerSettings = settings): "xbox" | "playstation" {
+  return glyphKind(s) === "playstation" ? "playstation" : "xbox";
 }
 
 /** While a button is being chosen for an action, the controller does nothing else (D-183). */
@@ -169,6 +168,15 @@ export function act(action: PadAction) {
   }
 }
 
+/** The controller used last, whose buttons are the ones named. */
+let hand = "";
+function inHand(pad: Gamepad) {
+  used("pad");
+  if (hand === pad.id) return;
+  hand = pad.id;
+  connectionListeners.forEach((l) => l());
+}
+
 function poll(now: number) {
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
   last = now;
@@ -182,9 +190,15 @@ function poll(now: number) {
   // Actions whose button was already down last frame: when a press changes which action a button
   // has (swapping confirm and back), the button still held mustn't do the new one too (D-184).
   const stale = new Set<PadAction>();
+  // The one being used: a button just pressed, or a stick pushed well out (not one that drifts).
+  let by: Gamepad | null = null;
   for (const pad of chosen.length ? chosen : pads) {
+    if (pad.axes.slice(0, 4).some((v) => Math.abs(deadZone(v)) > 0.35)) by = pad;
     pad.buttons.forEach((button, index) => {
-      if (button.pressed || button.value > 0.6) raw.add(index);
+      if (button.pressed || button.value > 0.6) {
+        raw.add(index);
+        if (!rawHeld.has(index)) by = pad;
+      }
       const action = map.get(index);
       if (action && (button.pressed || button.value > 0.6)) {
         pressed.add(action);
@@ -204,6 +218,7 @@ function poll(now: number) {
     frame = requestAnimationFrame(poll);
     return;
   }
+  if (by) inHand(by);
   // A button being chosen for an action (Settings › Controller): only that, nothing else happens.
   if (rawListeners.size) {
     for (const index of raw) if (!rawHeld.has(index)) rawListeners.forEach((l) => l(index));
@@ -275,6 +290,7 @@ if (typeof window !== "undefined") {
   });
   window.addEventListener("gamepaddisconnected", (event) => {
     connected.delete(event.gamepad.id + event.gamepad.index);
+    if (!connected.size && inputNow() === "pad") used("mouse");
     connectionListeners.forEach((l) => l());
     stop();
   });
@@ -292,9 +308,10 @@ export function simulatePad(action: PadAction) {
   emit(action);
 }
 
-/** Whether a controller is connected, and which kind ("xbox", "playstation" or "other"). */
+/** Whether a controller is connected, and which kind the one used last is ("xbox", "playstation" or "other"). */
 export function controllerKind(): "xbox" | "playstation" | "other" | null {
-  const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected);
+  const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p?.connected);
+  const pad = pads.find((p) => p?.id === hand) ?? pads[0];
   if (!pad) return null;
   const id = pad.id.toLowerCase();
   if (/054c|playstation|dualsense|dualshock|wireless controller/.test(id)) return "playstation";

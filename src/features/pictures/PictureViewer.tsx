@@ -243,10 +243,10 @@ export function PictureViewerPage() {
     info,
   );
   const hints = usePlayerHints(driving, [
-    { of: ["left", "right"], label: "Photos" },
-    { of: ["x"], label: "Slideshow" },
-    { of: ["lb", "rb"], label: "Zoom" },
-    { of: ["y"], label: "Info" },
+    { of: ["left", "right"], label: "Photos", keys: ["ArrowLeft", "ArrowRight"] },
+    { of: ["x"], label: "Slideshow", keys: ["Space"] },
+    { of: ["lb", "rb"], label: "Zoom", keys: ["-", "+"] },
+    { of: ["y"], label: "Info", keys: ["I"] },
   ]);
   usePad((action) => {
     poke();

@@ -47,7 +47,8 @@ import { WindowButtons } from "../../components/TitleBar";
 import { bigPictureActive, useBigPicture } from "../../lib/bigpicture";
 import { SeekBar } from "../../components/SeekBar";
 import { usePad } from "../../lib/gamepad";
-import { actionFor, hint, isTyping } from "../../lib/shortcuts";
+import { actionFor, firstKeys, hint, isTyping } from "../../lib/shortcuts";
+import { useInput } from "../../lib/input";
 import { useAutoHide, useFullscreen } from "../reader/chrome";
 import { pip } from "../../lib/pip";
 import { viewList } from "../../lib/routes";
@@ -618,14 +619,15 @@ function VideoPlayer({ source }: { source: Source }) {
     if (backCorners) handToCorner();
     void navigate({ to: "/item/$id", params: { id: String(target.itemId) } });
   };
+  const held = useInput();
   const playing = usePlayerHints(driving, [
-    { of: ["x"], label: "Play / pause" },
-    { of: ["lb", "rb"], label: "Skip" },
-    { of: ["rt"], label: "Next episode" },
-  ]);
+    { of: ["x"], label: "Play / pause", keys: firstKeys("video.playPause") },
+    held === "pad" ? { of: ["lb", "rb"], label: "Skip" } : { of: ["left", "right"], label: "Skip", keys: firstKeys("video.back", "video.forward") },
+    { of: ["rt"], label: "Next episode", keys: firstKeys("video.nextEpisode") },
+  ], firstKeys("video.close")[0]);
   // What can't be played has no controls to bring: A and B both go back (D-395).
   const cannot = broken || (!target && !!error);
-  const hints = cannot ? [{ of: ["accept", "back"] as const, label: "Back" }] : playing;
+  const hints = cannot ? [{ of: held === "pad" ? (["accept", "back"] as const) : (["back"] as const), label: "Back", keys: held === "pad" ? undefined : firstKeys("video.close") }] : playing;
   usePad((action) => {
     if (action !== "back" && action !== "accept") return;
     close();

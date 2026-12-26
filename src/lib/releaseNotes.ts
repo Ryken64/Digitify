@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.17.2",
+    date: "2026-12-26",
+    added: [
+      { icon: "gamepad", title: "Big Picture shows what you're using", text: "The buttons at the bottom become the keyboard's and the mouse's when you use them, and your controller's when you pick it up, Xbox or PlayStation. All with new drawings." },
+      { icon: "keyboard", title: "Keys for all of Big Picture", text: "Q and E change tabs, S searches, F marks a favorite, P plays or pauses, M opens the quick menu and R turns what's in front of you." },
+      { icon: "gamepad", title: "A new controller test", text: "Settings › Controller draws the controller you have connected, Xbox, DualSense or DualShock 4, lighting up as you press it." },
+    ],
+    fixed: [],
+  },
+  {
     version: "0.17.1",
     date: "2026-12-25",
     added: [

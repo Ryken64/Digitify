@@ -5,10 +5,9 @@ import { act, pressShortcut, usePad, type PadAction } from "../../lib/gamepad";
 import { usePreferences } from "../../lib/preferences";
 import type { ShortcutId } from "../../lib/shortcuts";
 import { REST_MS } from "../reader/chrome";
-import { Hint, useButtonNames } from "./kit";
+import { useInput } from "../../lib/input";
+import { Hint } from "./kit";
 import { allowSounds, bpSound } from "./sounds";
-
-export { useButtonNames };
 
 /** The controls a player's bars (and its open menus) offer to the controller. */
 const CONTROLS = [".reader-bar", ".menu", "[data-radix-popper-content-wrapper]"]
@@ -198,25 +197,28 @@ interface Named {
   /** The controller's buttons for it. */
   of: readonly PadAction[];
   label: string;
+  /** The keys for each of them, there. */
+  keys?: readonly string[];
 }
 
 /** Big Picture's button hints at the bottom right of a player, shown with its bars. The mouse presses them too (D-401). */
 export function PlayerHints({ shown, hints }: { shown: boolean; hints: Named[] }) {
   const active = useBigPicture();
-  const { kind } = useButtonNames();
   if (!active) return null;
   return (
-    <div className={`bp-player-hints${shown ? "" : " hidden"}`} data-pad={kind ?? undefined}>
+    <div className={`bp-player-hints${shown ? "" : " hidden"}`}>
       {hints.map((hint) => (
-        <Hint key={hint.label} of={hint.of} label={hint.label} onPress={act} />
+        <Hint key={hint.label} of={hint.of} label={hint.label} keys={hint.keys} onPress={act} />
       ))}
     </div>
   );
 }
 
-/** The hints most players share. */
-export function usePlayerHints(driving: boolean, extra: Named[]): Named[] {
+/** The hints most players share; `close` is the key that leaves. */
+export function usePlayerHints(driving: boolean, extra: Named[], close = "Escape"): Named[] {
   const { preferences } = usePreferences();
+  // The mouse goes to the controls by itself, and the keyboard has a key for each thing (D-413).
+  if (useInput() !== "pad") return [...extra, { of: ["back"], label: "Back", keys: [close] }];
   // With the cursor, A presses what it points at: there are no controls to go to.
   if (preferences.bigPicture.navigation !== "focus") return [...extra, { of: ["back"], label: "Back" }];
   return driving

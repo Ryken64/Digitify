@@ -83,6 +83,9 @@ export function keysFor(id: ShortcutId, map: ShortcutMap = custom): readonly str
   return map[id] ?? DEFAULTS.get(id) ?? [];
 }
 
+/** The first key of each, as the hints along the bottom name them (D-413). */
+export const firstKeys = (...ids: ShortcutId[]) => ids.map((id) => keysFor(id)[0] ?? "");
+
 const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph", "CapsLock", "NumLock", "OS"]);
 
 /** The combination a key press makes, e.g. "Ctrl+Shift+ArrowRight"; null for a lone modifier. */

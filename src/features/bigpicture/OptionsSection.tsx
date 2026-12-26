@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Gamepad2, MousePointer2, RotateCcw } from "lucide-react";
 import { useAmbient } from "../../lib/ambient/AmbientProvider";
 import { buttonFor, buttonName, DEFAULT_CONTROLLER, onRawButton, type PadAction } from "../../lib/gamepad";
+import { PadGlyph } from "../../components/InputGlyph";
 import { usePreferences } from "../../lib/preferences";
 import { CONTROLLER_ACTIONS } from "../settings/ControllerSettings";
 import { drawing, icon, logo, type Cell } from "./gl/glyphs";
 import { padCells, PAD_SIZE, type PadKind } from "./gl/pad";
-import { Button, Choice, Key, Page, Panel, Stepper, Tabs, useGo, useSection, useTold } from "./kit";
+import { Button, Choice, Page, Panel, Stepper, Tabs, useController, useGo, useSection, useTold } from "./kit";
 import { allowSounds, bpSound } from "./sounds";
 import { Blocks } from "./Stage";
 
@@ -148,15 +149,13 @@ function usePads(): Pad[] {
   return pads;
 }
 
-/** The button for an action, printed as on the controller. */
-const TONES = ["a", "b", "x", "y"] as const;
-
 /** Settings › Controller, made for the controller itself (D-184): a look at what it sends, and everything it does. */
 function ControllerOptions() {
   const { preferences, update } = usePreferences();
   const c = preferences.controller;
   const set = (patch: Partial<typeof c>) => update((p) => ({ controller: { ...p.controller, ...patch } }));
   const names = c.glyphs === "auto" ? undefined : c.glyphs;
+  const { family } = useController();
   const [choosing, setChoosing] = useState<PadAction | null>(null);
 
   // The next button pressed takes the action; none within six seconds leaves it as it was.
@@ -209,7 +208,7 @@ function ControllerOptions() {
             return (
               <Button key={action} on={choosing === action} label={`${label}: ${buttonName(index, names)}`} onPress={() => setChoosing(action)}>
                 <span>{label}</span>
-                {choosing === action ? <b>Press a button…</b> : <Key name={buttonName(index, names)} tone={index == null ? undefined : TONES[index]} />}
+                {choosing === action ? <b>Press a button…</b> : <PadGlyph index={index} family={family} />}
               </Button>
             );
           })}
@@ -298,7 +297,7 @@ function PadTest({ listens, onListen, back, names }: { listens: string | null; o
                   <p className="bp-pad-pressed">
                     {pad.buttons.map((value, i) => (
                       <span key={i} className={value > 0.5 ? "on" : undefined}>
-                        {name(i)}
+                        <PadGlyph index={i} family={names ?? (pad.kind === "playstation" ? "playstation" : "xbox")} />
                       </span>
                     ))}
                   </p>

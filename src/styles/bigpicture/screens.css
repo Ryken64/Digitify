@@ -577,9 +577,6 @@
   font-size: calc(26 * var(--u));
   text-wrap: balance;
 }
-.bp-stick.right {
-  transform: scaleX(-1);
-}
 
 /* ---------------------------------------------------------------- music */
 
@@ -1301,18 +1298,13 @@
   gap: calc(9 * var(--u));
 }
 .bp-pad-pressed span {
-  min-width: calc(44 * var(--u));
-  padding: calc(5 * var(--u)) calc(13 * var(--u));
-  border-radius: 99px;
-  background: rgba(0, 0, 0, 0.34);
-  color: #d3d6e8;
-  font-size: calc(19 * var(--u));
-  text-align: center;
+  opacity: 0.5;
 }
+/* Pressed: whole, larger and lit. */
 .bp-pad-pressed span.on {
-  background: #fff;
-  color: #101320;
-  text-shadow: none;
+  opacity: 1;
+  scale: 1.16;
+  filter: drop-shadow(0 0 calc(9 * var(--u)) var(--tint, #fff));
 }
 .bp-pad-actions {
   display: grid;

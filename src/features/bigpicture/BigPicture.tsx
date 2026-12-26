@@ -21,7 +21,11 @@ import { CubeMenu, cubeSide, setCubeSide } from "./CubeMenu";
 import { Cursor, forgetMouse } from "./Cursor";
 import { faceOf, stage } from "./gl/stage";
 import { SECTIONS, type Section } from "./gl/sections";
-import { Button, Hint, STAGE, tell, useButtonNames, useCameFrom, useGo, useLayered, usePlace, useTold } from "./kit";
+import { MouseGlyph, StickGlyph } from "../../components/InputGlyph";
+import { useInput } from "../../lib/input";
+import { isTyping } from "../../lib/shortcuts";
+import { letterOf, LETTERS } from "./keys";
+import { Button, Hint, STAGE, tell, useCameFrom, useController, useGo, useLayered, usePlace, useTold } from "./kit";
 import { DiscPill } from "./DiscsSection";
 import { HomeSection } from "./HomeSection";
 import { chosenAgain, leftAt, rememberChosen, useHere } from "./left";
@@ -173,6 +177,9 @@ function useRestInGames() {
   }, [playing]);
 }
 
+/** What goes on while its key is held: tabs, skipping. */
+const STEPS: (PadAction | "rs")[] = ["lb", "rb", "lt", "rt"];
+
 /**
  * `/bp`: Big Picture (D-025, reimagined in D-390): a console's own system on the TV, apart from the regular
  * app. Its main menu is a cube of glass with a section on each side; what the library holds is there as the
@@ -185,7 +192,8 @@ export function BigPicturePage() {
   const go = useGo();
   const music = useMusic();
   const { preferences } = usePreferences();
-  const buttons = useButtonNames();
+  const { kind } = useController();
+  const input = useInput();
   const profile = useProfile();
   const queryClient = useQueryClient();
   // View marks as a favorite only what can be one.
@@ -435,7 +443,7 @@ export function BigPicturePage() {
     return () => document.removeEventListener("pointerdown", down);
   }, [screen]);
 
-  // A keyboard works as the controller does: the arrows move, Enter opens, Esc goes back. With a dialog of
+  // A keyboard works as the controller does: the arrows move, Enter opens, Esc goes back, and letters do the rest. With a dialog of
   // the regular app's open, Esc closes only that (D-368): whether one was open is noted before it hears it.
   const dialogAtEsc = useRef(false);
   useEffect(() => {
@@ -456,11 +464,19 @@ export function BigPicturePage() {
       } else if (event.key === "Escape" && !dialogAtEsc.current) {
         event.preventDefault();
         simulatePad("back");
+      } else if (screen !== "search" && !event.shiftKey && !isTyping(event) && !document.querySelector('.dialog[role="dialog"][data-state="open"]')) {
+        // The rest of the controller's buttons have a letter each (D-413). Held, only what steps goes on.
+        const action = LETTERS[letterOf(event)];
+        if (!action || (event.repeat && !STEPS.includes(action))) return;
+        event.preventDefault();
+        if (action === "rs") {
+          if (screen === "item" || screen === "game" || screen === "cast") stage.turnOver();
+        } else simulatePad(action);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [screen]);
 
   // The readers and the player opened from here wear its color (D-392).
   const tint = (section && place.own) || SECTIONS[section ?? cubeSide()].color;
@@ -473,7 +489,7 @@ export function BigPicturePage() {
   const name = section ? SECTIONS[section].name : "Digitify";
 
   return (
-    <div ref={shell} className={`bp${cursor ? " bp-cursor-mode" : ""}${layered ? " behind" : ""}`} data-section={section ?? "menu"} data-screen={screen ?? "menu"} data-pad={buttons.kind ?? undefined} style={{ ["--tint" as string]: tint }}>
+    <div ref={shell} className={`bp${cursor ? " bp-cursor-mode" : ""}${layered ? " behind" : ""}`} data-section={section ?? "menu"} data-screen={screen ?? "menu"} style={{ ["--tint" as string]: tint }}>
       <StageHost>
         <header className="bp-top" data-bp-still>
           {screen ? (
@@ -492,8 +508,8 @@ export function BigPicturePage() {
             <DiscPill quiet={discs} />
             <CastPill quiet={screen === "cast"} />
             <MusicPill quiet={playing} />
-            <span className={`bp-pad${buttons.kind ? " on" : ""}`} title={buttons.kind === "playstation" ? "PlayStation controller" : buttons.kind ? "Xbox controller" : "No controller"}>
-              <Gamepad2 aria-label={buttons.kind ? "Controller connected" : "No controller"} />
+            <span className={`bp-pad${kind ? " on" : ""}`} title={kind === "playstation" ? "PlayStation controller" : kind ? "Xbox controller" : "No controller"}>
+              <Gamepad2 aria-label={kind ? "Controller connected" : "No controller"} />
             </span>
             <Clock />
             <button type="button" className="bp-me" data-bp-focus data-bp-quiet aria-label="Your profile" onClick={() => { bpSound("enter", { section: "profile" }); if (!screen) stage.cube.enter(); go({ screen: "profile" }, screen ? "deeper" : "cube"); }}>
@@ -522,10 +538,10 @@ export function BigPicturePage() {
         <footer className="bp-hints" data-bp-still>
           {cursor && (
             <span>
-              <i className="bp-stick" aria-hidden /> Point
+              {input === "pad" ? <StickGlyph stick="ls" /> : <MouseGlyph of="move" />} Point
             </span>
           )}
-          {!screen && (cursor ? <Hint of={["lb", "rb"]} label="Turn the cube" onPress={press} /> : <Hint of={["right"]} icon={<i className="bp-stick" aria-hidden />} label="Turn the cube" onPress={press} />)}
+          {!screen && (cursor ? <Hint of={["lb", "rb"]} label="Turn the cube" onPress={press} /> : <Hint of={input === "pad" ? ["right"] : ["left", "right"]} glyph={input === "pad" ? <StickGlyph stick="ls" /> : undefined} label="Turn the cube" onPress={press} />)}
           {screen === "online" && (
             <>
               <Hint of={["x"]} label="Play / pause" onPress={press} />
@@ -542,11 +558,11 @@ export function BigPicturePage() {
           )}
           {screen === "search" && (
             <>
-              <Hint of={["x"]} label="Delete" onPress={press} />
-              <Hint of={["y"]} label="Space" onPress={press} />
+              <Hint of={["x"]} label="Delete" keys={["Backspace"]} onPress={press} />
+              <Hint of={["y"]} label="Space" keys={["Space"]} onPress={press} />
             </>
           )}
-          {(screen === "item" || screen === "game") && <Hint of={["rs"]} icon={<i className="bp-stick right" aria-hidden />} label="Turn it" onPress={() => stage.turnOver()} />}
+          {(screen === "item" || screen === "game") && <Hint of={["rs"]} label="Turn it" onPress={() => stage.turnOver()} />}
           {music.active && screen !== "online" && screen !== "cast" && screen !== "search" && <Hint of={["x"]} label={music.paused ? "Play" : "Pause"} onPress={press} />}
           {(screen === "item" || screen === "game" || (told && lovable)) && <Hint of={["select"]} label="Favorite" onPress={press} />}
           {screen !== "search" && <Hint of={["y"]} label="Search" onPress={press} />}

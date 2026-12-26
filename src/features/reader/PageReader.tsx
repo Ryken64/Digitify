@@ -12,7 +12,7 @@ import { libraryChanged } from "../../lib/queries";
 import { useActivity } from "../../lib/activity";
 import { READER_PAD } from "../bigpicture/Launcher";
 import { BpClock, PlayerHints, usePlayerController, usePlayerHints } from "../bigpicture/consoleControls";
-import { actionFor, hint, isTyping } from "../../lib/shortcuts";
+import { actionFor, firstKeys, hint, isTyping } from "../../lib/shortcuts";
 import { WindowButtons } from "../../components/TitleBar";
 import { useBigPicture } from "../../lib/bigpicture";
 import { BookmarksMenu, toggleBookmark, useBookmarks } from "./Bookmarks";
@@ -286,10 +286,10 @@ export function PageReader({ book, startPage, onClose, next: nextVolume, onNext 
   const driving = usePlayerController(root, READER_PAD, { poke, hide }, panel !== null);
   const bigPicture = useBigPicture();
   const hints = usePlayerHints(driving, [
-    { of: ["left", "right"], label: "Turn pages" },
-    { of: ["lt", "rt"], label: "Zoom" },
-    { of: ["y"], label: "Bookmark" },
-  ]);
+    { of: ["left", "right"], label: "Turn pages", keys: firstKeys("readers.left", "readers.right") },
+    { of: ["lt", "rt"], label: "Zoom", keys: firstKeys("readers.zoomOut", "readers.zoomIn") },
+    { of: ["y"], label: "Bookmark", keys: firstKeys("readers.bookmark") },
+  ], firstKeys("readers.close")[0]);
   useEffect(nudge, [reached, nudge]);
   const latest = useRef(reached);
   const moved = useRef(false);

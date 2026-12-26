@@ -4,7 +4,10 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { createStore, useStore } from "../../lib/store";
 import { focusFirst, moveFocus, type Reveal } from "../../lib/bigpicture";
-import { buttonNames, controllerKind, onControllerChange, usePad, useSticks, type PadAction } from "../../lib/gamepad";
+import { buttonFor, controllerKind, onControllerChange, padFamily, usePad, useSticks, type PadAction } from "../../lib/gamepad";
+import { useInput } from "../../lib/input";
+import { KeyGlyph, MouseGlyph, PadGlyph, StickGlyph } from "../../components/InputGlyph";
+import { KEY_OF } from "./keys";
 import { usePreferences } from "../../lib/preferences";
 import { stage, type Passage } from "./gl/stage";
 import type { Section } from "./gl/sections";
@@ -31,12 +34,12 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** Button names as printed on the controller in use, and as set up in Options › Controller (D-183). */
-export function useButtonNames() {
+/** Which controller there is, and whose buttons are drawn: the one used last, or the one chosen in Options › Controller (D-183). */
+export function useController() {
   const [kind, setKind] = useState(controllerKind);
-  useEffect(() => onControllerChange(() => setKind(controllerKind())), []);
   const { preferences } = usePreferences();
-  return { ...buttonNames(preferences.controller), kind };
+  useEffect(() => onControllerChange(() => setKind(controllerKind())), []);
+  return { kind, settings: preferences.controller, family: padFamily(preferences.controller) };
 }
 
 /** Goes to another of Big Picture's screens, everything passing the way it should: into the cube's side, deeper, to the next tab. */
@@ -373,7 +376,6 @@ export interface Tab {
 /** The parts of a section, along the top; LB and RB go from one to the next. */
 export function Tabs({ tabs, current: at, onChoose, bumpers = true }: { tabs: Tab[]; current: string; onChoose: (key: string, how: "left" | "right") => void; bumpers?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
-  const buttons = useButtonNames();
   const index = tabs.findIndex((tab) => tab.key === at);
   const choose = (to: number) => {
     const next = tabs[(to + tabs.length) % tabs.length];
@@ -393,7 +395,7 @@ export function Tabs({ tabs, current: at, onChoose, bumpers = true }: { tabs: Ta
   }, [at]);
   return (
     <div className="bp-tabs">
-      {bumpers && <Key name={buttons.lb} />}
+      {bumpers && <ActionGlyph action="lb" />}
       <div className="bp-tabs-row" role="tablist" ref={row} data-bp-choices data-bp-scroll="x" data-bp-fade="60">
         {tabs.map((tab, i) => (
           <Fragment key={tab.key}>
@@ -405,7 +407,7 @@ export function Tabs({ tabs, current: at, onChoose, bumpers = true }: { tabs: Ta
           </Fragment>
         ))}
       </div>
-      {bumpers && <Key name={buttons.rb} />}
+      {bumpers && <ActionGlyph action="rb" />}
     </div>
   );
 }
@@ -557,30 +559,29 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-const NAMED: Partial<Record<PadAction, ["a" | "b" | "x" | "y" | "lb" | "rb" | "lt" | "rt" | "start" | "view", ("a" | "b" | "x" | "y")?]>> = {
-  accept: ["a", "a"],
-  back: ["b", "b"],
-  x: ["x", "x"],
-  y: ["y", "y"],
-  lb: ["lb"],
-  rb: ["rb"],
-  lt: ["lt"],
-  rt: ["rt"],
-  start: ["start"],
-  select: ["view"],
-};
-const ARROWS: Partial<Record<PadAction, string>> = { left: "◀", right: "▶", up: "▲", down: "▼" };
+/**
+ * What does `action`, as it looks: the controller's button, or with the keyboard or the mouse in use, the key (D-413).
+ * A click opens what's pointed at; `combo` is another key than Big Picture's own.
+ */
+export function ActionGlyph({ action, combo }: { action: PadAction | "rs"; combo?: string }) {
+  const input = useInput();
+  const { family, settings } = useController();
+  if (input !== "pad") {
+    if (action === "accept" && input === "mouse") return <MouseGlyph of="left" />;
+    return <KeyGlyph combo={combo ?? KEY_OF[action] ?? ""} />;
+  }
+  return action === "rs" ? <StickGlyph stick="rs" /> : <PadGlyph index={buttonFor(action, settings)} family={family} />;
+}
 
 /**
- * What one of the controller's buttons does, named along the bottom. The mouse and the cursor press it there as
- * the controller does its own (D-401): with two buttons, each is its own. The controller's selection never goes to it.
+ * What one of the controller's buttons does, or the key that does it, named along the bottom. The mouse and the
+ * cursor press it there as the controller does its own (D-401): with two buttons, each is its own. The
+ * controller's selection never goes to it. `keys` are the keys for `of`, one each, where they aren't Big Picture's own.
  */
-export function Hint<A extends PadAction | "rs">({ of, label, icon, onPress }: { of: readonly A[]; label: string; icon?: ReactNode; onPress: (action: A) => void }) {
-  const buttons = useButtonNames();
+export function Hint<A extends PadAction | "rs">({ of, label, keys, glyph, onPress }: { of: readonly A[]; label: string; keys?: readonly string[]; glyph?: ReactNode; onPress: (action: A) => void }) {
   return (
     <span className="bp-hint-of">
       {of.map((action, i) => {
-        const named = NAMED[action as PadAction];
         const last = i === of.length - 1;
         return (
           <button
@@ -597,20 +598,11 @@ export function Hint<A extends PadAction | "rs">({ of, label, icon, onPress }: {
               onPress(action);
             }}
           >
-            {icon ?? <Key name={named ? buttons[named[0]] : (ARROWS[action as PadAction] ?? "")} tone={named?.[1]} />}
+            {glyph ?? <ActionGlyph action={action} combo={keys?.[i]} />}
             {last && label}
           </button>
         );
       })}
     </span>
-  );
-}
-
-/** A button of the controller, as it looks: round and in its colour for the four, plain for the rest. */
-export function Key({ name, tone }: { name: string; tone?: "a" | "b" | "x" | "y" }) {
-  return (
-    <b className="bp-key" data-tone={tone}>
-      {name}
-    </b>
   );
 }

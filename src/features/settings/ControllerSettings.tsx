@@ -2,7 +2,9 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Gamepad2, RotateCcw } from "lucide-react";
 import { Switch } from "../../components/common";
 import { usePreferences } from "../../lib/preferences";
-import { buttonFor, buttonName, DEFAULT_CONTROLLER, onControllerChange, onRawButton, setControllerSettings, type PadAction } from "../../lib/gamepad";
+import { buttonFor, buttonName, DEFAULT_CONTROLLER, onRawButton, padFamily, setControllerSettings, type PadAction } from "../../lib/gamepad";
+import { PadGlyph } from "../../components/InputGlyph";
+import { ControllerPad } from "./ControllerPad";
 import { Setting } from "./Setting";
 
 /** Keeps the controller module working as Settings › Controller says (D-183); mounted once. */
@@ -89,7 +91,7 @@ export function ControllerSettings() {
           {CONTROLLER_ACTIONS.map(([action, label]) => (
             <li key={action}>
               <span>{label}</span>
-              <b className="controller-button-name">{choosing === action ? "Press a button…" : buttonName(buttonFor(action, c), c.glyphs === "auto" ? undefined : c.glyphs)}</b>
+              <b className="controller-button-name">{choosing === action ? "Press a button…" : <PadGlyph index={buttonFor(action, c)} family={padFamily(c)} />}</b>
               <button type="button" className="btn btn-sm" onClick={() => setChoosing(choosing === action ? null : action)}>
                 {choosing === action ? "Cancel" : "Change"}
               </button>
@@ -152,7 +154,7 @@ export function ControllerSettings() {
   );
 }
 
-/** A live look at each connected controller (D-183): which buttons are down, where the sticks are. */
+/** A live look at each connected controller (D-183), drawn as it is (D-413): which buttons are down, where the sticks are. */
 function ControllerTest({ chosen, onChoose }: { chosen: string | null; onChoose: (pad: string | null) => void }) {
   const [pads, setPads] = useState<Gamepad[]>([]);
   useEffect(() => {
@@ -162,20 +164,20 @@ function ControllerTest({ chosen, onChoose }: { chosen: string | null; onChoose:
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    const off = onControllerChange(() => undefined);
-    return () => {
-      cancelAnimationFrame(frame);
-      off();
-    };
+    return () => cancelAnimationFrame(frame);
   }, []);
   return (
     <section className="panel">
       <h2>Controller test</h2>
       <p className="muted">Press buttons and move the sticks: what each controller sends shows here, so a drifting stick or a button that doesn't answer is easy to find.</p>
       {pads.length === 0 ? (
-        <p className="controller-none">
-          <Gamepad2 size={20} /> No controller connected. Connect one (wired or Bluetooth) and press a button.
-        </p>
+        <div className="controller-test controller-none">
+          <ControllerPad pad={null} name="No controller connected" />
+          <p>
+            <strong>No controller connected</strong>
+            Connect one (wired or Bluetooth) and press a button.
+          </p>
+        </div>
       ) : (
         <>
           {pads.length > 1 && (
@@ -204,32 +206,29 @@ function ControllerTest({ chosen, onChoose }: { chosen: string | null; onChoose:
                 </div>
                 {/* Every part keeps its size and place whatever the controller sends (D-235). */}
                 <div className="controller-test-body">
-                  {(
-                    [
-                      [lx, ly, "Left stick"],
-                      [rx, ry, "Right stick"],
-                    ] as [number, number, string][]
-                  ).map(([x, y, label]) => (
-                    <figure key={label} className="controller-stick">
-                      <span className="controller-stick-pad">
-                        <span className="controller-stick-cross" />
-                        <span className="controller-stick-dot" style={{ transform: `translate(${(x * 42).toFixed(2)}px, ${(y * 42).toFixed(2)}px)` }} />
-                      </span>
-                      <figcaption>
-                        <b>{label}</b>
-                        <span className="controller-stick-values">
-                          X {signed(x)} · Y {signed(y)}
-                        </span>
-                      </figcaption>
-                    </figure>
-                  ))}
+                  <ControllerPad pad={pad} name={pad.id} />
                   <div className="controller-test-side">
+                    <dl className="controller-sticks">
+                      {(
+                        [
+                          [lx, ly, "Left stick"],
+                          [rx, ry, "Right stick"],
+                        ] as [number, number, string][]
+                      ).map(([x, y, label]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>
+                            X {signed(x)} · Y {signed(y)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
                     <div className="controller-triggers">
                       {[6, 7].map((i) => {
                         const value = Math.round((pad.buttons[i]?.value ?? 0) * 100);
                         return (
                           <span key={i} className="controller-trigger">
-                            <b>{buttonName(i, kind)}</b>
+                            <PadGlyph index={i} family={kind} />
                             <span className="controller-trigger-track">
                               <span style={{ transform: `scaleX(${value / 100})` }} />
                             </span>
@@ -241,8 +240,8 @@ function ControllerTest({ chosen, onChoose }: { chosen: string | null; onChoose:
                     <ul className="controller-buttons">
                       {pad.buttons.map((b, i) =>
                         i === 6 || i === 7 ? null : (
-                          <li key={i} className={b.pressed ? "down" : undefined}>
-                            {buttonName(i, kind)}
+                          <li key={i} className={b.pressed ? "down" : undefined} title={buttonName(i, kind)}>
+                            <PadGlyph index={i} family={kind} />
                           </li>
                         ),
                       )}

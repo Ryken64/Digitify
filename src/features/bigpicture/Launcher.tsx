@@ -3,10 +3,14 @@ import { enterBigPicture, useBigPicture } from "../../lib/bigpicture";
 import { usePreferences } from "../../lib/preferences";
 import { Cursor } from "./Cursor";
 import { simulatePad, usePad, type PadAction } from "../../lib/gamepad";
+import { used } from "../../lib/input";
 import type { ShortcutId } from "../../lib/shortcuts";
 
 // Lets automated tests press controller buttons without a controller.
-(window as unknown as { __digitifyPad?: (action: PadAction) => void }).__digitifyPad = simulatePad;
+(window as unknown as { __digitifyPad?: (action: PadAction) => void }).__digitifyPad = (action) => {
+  used("pad");
+  simulatePad(action);
+};
 
 /**
  * Opens Big Picture with the Xbox / PS button (or Start + Select) from anywhere in the app, when

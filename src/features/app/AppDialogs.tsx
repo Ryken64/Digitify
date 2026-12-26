@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { Dialog as RadixDialog } from "radix-ui";
-import { Brush, BookmarkCheck, ChartColumn, Check, Download, Gamepad2, Image as ImageIcon, LibraryBig, MonitorSmartphone, Music, Power, Search, ShieldCheck, Wrench, X, type LucideProps, Film, Disc3 } from "lucide-react";
+import { Brush, BookmarkCheck, ChartColumn, Check, Download, Gamepad2, Keyboard, Image as ImageIcon, LibraryBig, MonitorSmartphone, Music, Power, Search, ShieldCheck, Wrench, X, type LucideProps, Film, Disc3 } from "lucide-react";
 import { api, errorText, type AppUpdate } from "../../lib/api";
 import { usePreferences } from "../../lib/preferences";
 import { date } from "../../lib/format";
@@ -60,6 +60,7 @@ export function CloseConfirm() {
 
 const ICONS: Record<string, ComponentType<LucideProps>> = {
   gamepad: Gamepad2,
+  keyboard: Keyboard,
   music: Music,
   image: ImageIcon,
   library: LibraryBig,

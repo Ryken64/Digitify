@@ -1,0 +1,72 @@
+/* The controller's buttons, the keys and the mouse as they look (D-413): `--input` is how tall. */
+.input-glyph {
+  flex: none;
+  display: inline-block;
+  width: var(--input, 1.9em);
+  height: var(--input, 1.9em);
+  vertical-align: middle;
+  overflow: visible;
+}
+.input-edge {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.input-plate {
+  fill: #29313b;
+}
+.input-mark {
+  fill: #fff;
+}
+.input-lit {
+  fill: #5cb0ff;
+}
+/* The four, each in its colour: the whole button on an Xbox controller, the symbol on a PlayStation one. */
+.input-glyph[data-tone="x0"] .input-plate { fill: #3f8a12; }
+.input-glyph[data-tone="x1"] .input-plate { fill: #cf3023; }
+.input-glyph[data-tone="x2"] .input-plate { fill: #1769c4; }
+.input-glyph[data-tone="x3"] .input-plate { fill: #f0a500; }
+.input-glyph[data-tone="x3"] .input-mark { fill: #2b1c00; }
+.input-glyph[data-tone="p0"] .input-mark { fill: #8db4ff; }
+.input-glyph[data-tone="p1"] .input-mark { fill: #ff7078; }
+.input-glyph[data-tone="p2"] .input-mark { fill: #f79be0; }
+.input-glyph[data-tone="p3"] .input-mark { fill: #4fe0ac; }
+/* A key: pale, its letter dark, with a line under it for its depth. */
+.input-glyph.key .input-edge {
+  stroke: rgba(10, 14, 26, 0.55);
+  stroke-width: 3;
+}
+.input-glyph.key .input-plate {
+  fill: #f1f4fb;
+}
+.input-glyph.key .input-mark {
+  fill: #1b2130;
+}
+.input-glyph.mouse .input-mark {
+  stroke: rgba(10, 14, 26, 0.55);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.input-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+}
+.input-named {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: calc(var(--input, 1.9em) * 0.86);
+  height: calc(var(--input, 1.9em) * 0.86);
+  padding: 0 0.5em;
+  border-radius: 0.4em;
+  background: #f1f4fb;
+  box-shadow: 0 0 0 1px rgba(10, 14, 26, 0.35);
+  color: #1b2130;
+  font-size: 0.85em;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: none;
+}

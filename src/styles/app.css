@@ -4,6 +4,7 @@
 @import "./app/base.css";
 @import "./app/shell.css";
 @import "./app/pages.css";
+@import "./app/inputs.css";
 @import "./app/readers.css";
 @import "./app/viewer.css";
 @import "./app/arcade.css";

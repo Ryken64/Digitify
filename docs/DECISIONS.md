@@ -105,6 +105,15 @@ The decisions of versions 0.1 to 0.11, D-015 to D-184, are in [decisions/0.1-0.1
   - Book scripts never run: chapters load in frames that inherit Digitify's Content Security Policy, which allows no inline or `blob:` scripts.
   - Copy-protected books (an `encryption.xml` that encrypts more than fonts, or a MOBI/AZW header that declares encryption) are refused with an explanation. Nothing is decrypted (D-007).
 
+### D-413 · Big Picture's hints follow what you use, with Kenney's drawings
+- **Date:** 2026-12-26 · **Approved by:** project owner (asked for it)
+- **Decision:**
+  - **The hints are those of what was used last** (`lib/input.ts`): the controller, the keyboard or the mouse, in Big Picture and its players and readers. The first press, stick push, key or real mouse movement changes them; media and modifier keys don't. With two controllers, the one pressed last says whether they're Xbox's or PlayStation's; Settings' Button names can still fix one.
+  - **The drawings** are Kenney's Input Prompts 1.5 (CC0), only the ones used, as paths in `lib/inputArt.ts`. A button or key with no drawing (the Xbox and PS buttons, the touchpad) shows its name on a key.
+  - **The keyboard gets a key for each button** in Big Picture, or its hints would have nothing to show: Q and E (LB, RB), Z and C (LT, RT), P (play or pause), S (search), F (favorite), M (quick menu), R (turn it). Not while typing, nor on the Search page, where letters write. The players and readers show the shortcuts they already had, as changed in Settings › Keyboard.
+  - **Settings › Controller's test** draws the controller as The RYKEN Collection (the owner's own project) does: Xbox, DualSense or DualShock 4, as connected, its buttons lit, sticks and triggers moving; faded with none. The figures, every button and Listen to stay beside it, fixed in place (D-235).
+- **Why:** the owner's request. Buttons of a controller nobody is holding say nothing.
+
 ### D-412 · Big Picture's Arcade: eight games in a row, only their covers
 - **Date:** 2026-12-25 · **Approved by:** project owner (asked for it)
 - **Decision:**
